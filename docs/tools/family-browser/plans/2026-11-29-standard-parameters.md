@@ -30,18 +30,28 @@
 
 ---
 
-### Task 0: Revit check — can a shared parameter's group be changed? (Daniel, in Revit 2024)
+### Task 0: Revit check of every Revit-only assumption (Daniel, in Revit 2024)
 
-Throwaway, **never committed**. Decides whether the rest of the plan goes ahead (spec, "The run", step 3).
+Throwaway, **never committed**. **Execution stops after this task until Daniel reports the result.** It decides whether the rest goes ahead (spec, "The run", step 3) and how Task 4 saves.
 
 **Files:**
-- Modify (temporarily): `src/RVTuk.Revit/Application.cs` — one extra button "Probe Group" on the RVTuk panel.
-- Create (temporarily): `src/RVTuk.Revit/FamilyBrowser/Commands/ProbeGroupCommand.cs`
+- Modify (temporarily): `src/RVTuk.Revit/Application.cs` — one extra button "Probe Std" on the RVTuk panel.
+- Create (temporarily): `src/RVTuk.Revit/FamilyBrowser/Commands/ProbeStandardizeCommand.cs`
 
-- [ ] **Step 1:** Write `ProbeGroupCommand : IExternalCommand` (`[Transaction(TransactionMode.Manual)]`). In the active document (must be a family document, else a TaskDialog says "Open a family first"): find the first `FamilyParameter` with `IsShared == true`; in a transaction call `((InternalDefinition)fp.Definition).SetGroupTypeId(GroupTypeId.IdentityData)`; commit; show a TaskDialog with the parameter's name, its group label before and after (`LabelUtils.GetLabelForGroup(fp.Definition.GetGroupTypeId())`), or the exception message.
+- [ ] **Step 1:** Write `ProbeStandardizeCommand : IExternalCommand` (`[Transaction(TransactionMode.Manual)]`). It asks for an `.rfa` (OpenFileDialog) and, writing every step's result into one text, then shows it in a TaskDialog and copies it to the clipboard:
+  1. the folder's file list before; `BasicFileInfo.Extract(path).Format`;
+  2. `app.Application.OpenDocumentFile(path)` (the family is not open on screen);
+  3. each shared parameter's name, GUID, `GetGroupTypeId().TypeId` and `IsInstance` (shows whether TypeIds carry a `-x.y.z` version part);
+  4. in one transaction: `((InternalDefinition)fp.Definition).SetGroupTypeId(GroupTypeId.IdentityData)` on the first shared parameter; and, with `SharedParametersFilename` swapped to `<library>\.Template\Shared Parameters-2025.txt` (restored after), `AddParameter(<_Version definition>, GroupTypeId.IdentityData, false)` if `_Version` is missing (else add `_Length` if missing);
+  5. `doc.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true })`; if that throws, the message, then try `doc.Save()`; `doc.Close(false)`;
+  6. the folder's file list after (which backup files appeared).
 - [ ] **Step 2:** Build `dotnet build RVTuk.sln -c Release2024`, then ask Daniel to deploy `.\Deploy.ps1 2024` (elevated) from `family-browser`.
-- [ ] **Step 3:** Daniel opens a **copy** of a library family with a shared parameter (e.g. one with `_Version` under Sub-Division) in the Family Editor, presses Probe Group, then checks Family Types: the parameter is under Identity Data.
-- [ ] **Step 4:** Revert both files (`git checkout -- src/RVTuk.Revit/Application.cs`, delete `ProbeGroupCommand.cs`). **If the move failed: stop here and report to Daniel** (the tool would shrink to adding only; his call). If it worked, record the result in Task 4's commit message body and go on.
+- [ ] **Step 3:** Daniel copies one **2024** and one **2023** library family to a scratch folder, runs Probe Std on each, pastes the two texts back, and opens both copies in the Family Editor: the moved parameter is under Identity Data, the added one exists, type/instance unchanged.
+- [ ] **Step 4:** Revert both files (`git checkout -- src/RVTuk.Revit/Application.cs`, delete the probe). Then:
+  - **Group move failed:** stop and report to Daniel (the tool would shrink to adding only; his call).
+  - **TypeIds carry a version part** (e.g. `…group:dimensions-1.0.0`): in Task 1 compare group ids without the trailing `-<digits>.<digits>.<digits>` (`StandardizePlanner.SameGroup(string?, string?)`) and add the test `Group_DiffersOnlyByVersion_IsAlreadyFine`; otherwise a list edited from another Revit year would re-save every family on every run.
+  - **`SaveAs` failed on the upgraded 2023 copy but `Save()` worked:** Task 4 step 7 uses `Save()` for upgraded files.
+  - Record the texts' findings in Task 4's commit message body.
 
 ---
 
@@ -243,13 +253,13 @@ public StandardizeViewModel(BrowserRepository repo, string libraryRoot, IReadOnl
 // FileError (string?), AvailableParameters, Rows (ObservableCollection<StandardRowViewModel>: Name, DataType,
 // Group (ParameterGroupOption), IsInstance), Groups, PreviewText, RunBlockedReason (string?), ReportText, IsRunning.
 // Commands: BrowseFileCommand, AddParameterCommand(SharedParameterDefinition), RemoveRowCommand, SaveListCommand,
-// RunCommand, CancelCommand, CopyReportCommand.
+// RunCommand, CancelCommand, CopyReportCommand. SaveIfChanged() is called by the window's Closing.
 ```
-Window: file path + Browse; the rows grid (Name, Data type, Group drop-down, Type/Instance drop-down, ✕); "Add parameter…" opens a searchable list of the file's parameters (grouped by `GroupName`), hiding ones already on the list; the preview text; Run / Close; after a run, the report in a read-only `TextBox` with `FlowDirection="LeftToRight"` and Copy. Defaults: file = `<library>\.Template\Shared Parameters-2025.txt` when no saved value and it exists; a new row starts as Type, in `Identity Data` for TEXT, `Dimensions` for LENGTH, else `Other` (Claude's call, editable). Changing the list saves it (`SaveStandardList`) and refreshes the preview.
+Window: file path + Browse; the rows grid (Name, Data type, Group drop-down, Type/Instance drop-down, ✕); "Add parameter…" opens a searchable list of the file's parameters (grouped by `GroupName`), hiding ones already on the list; the preview text; Run / Close; after a run, the report in a read-only `TextBox` with `FlowDirection="LeftToRight"` and Copy. Defaults: file = `<library>\.Template\Shared Parameters-2025.txt` when no saved value and it exists; a new row starts as Type, in `Identity Data` for TEXT, `Dimensions` for LENGTH, else `Other` (Claude's call, editable). Changing the list refreshes the preview; the list is saved (`SaveStandardList`, one write of the shared DB) only when Run is pressed or the window closes with changes, so each drop-down change doesn't rewrite the DB and make Desktop Connector upload it again. No `SaveListCommand`.
 
 Run (background thread, like `LoadFamiliesSequentially`): confirmation `"Save up to N library families? Each changed family is saved over its library file."`; for each batch family not skipped by year: progress `"Standardizing n of N — <name>"`, `host.StandardizeFamily(request)`; on `Saved` call `rescanFamily(id, fullPath)` (a rescan error is added to that family's report line); Cancel stops after the current family; at the end `StandardizeReport.Format`, written to the window and appended to `%LOCALAPPDATA%\RVTuk\standardize.log`, then the browser re-reads its list (`SyncCommand`).
 
-Browser: `StandardizeCommand` enabled when `CanEdit && Standardize != null`; the batch = `FilteredItems.Where(i => !i.IsModelOnly).Select(i => i.Model)`; libraryYear = `LibraryYear.From` over every non-model-only item's `Model.RevitYear`. Footer button with the Tabler `adjustments` icon (add its path to `TablerIcons.PathData`), tooltip `"Standardize parameters of the families shown"`.
+Browser: `StandardizeCommand` enabled when `CanEdit && Standardize != null`; the batch = `FilteredItems.Where(i => !i.IsModelOnly).Select(i => i.Model)`; libraryYear = `LibraryYear.From` over `_allItems` (the browser's full list, **not** `FilteredItems`: a search showing only 2023 families must not make 2023 the library's year), non-model-only, `Model.RevitYear`. Footer button with the Tabler `adjustments` icon (add its path to `TablerIcons.PathData`), tooltip `"Standardize parameters of the families shown"`.
 
 - [ ] **Step 1: Write the failing tests** (`StandardizeViewModelTests`, temp library + DB as in `SearchPopupWindowTests`, a fake host recording calls):
   - `LoadsTheSavedList_AndFile`.
@@ -259,6 +269,7 @@ Browser: `StandardizeCommand` enabled when `CanEdit && Standardize != null`; the
   - `Run_CallsHostPerFamily_SkipsNewer_RescansSaved`: 3 families (2024, 2023, 2025), host returns Saved/Unchanged → host called twice (not for 2025), `rescanFamily` called once with the saved one's id and full path.
   - `Run_FailedFamily_DoesNotStopTheRun` (Review Focus 2): host throws `RevitBusyException` for the first → second still called, report line `"<name> — failed: Revit is busy …"`.
   - `SavingRelativePath`: a file inside the library is stored as `.Template\Shared Parameters-2025.txt`.
+  - `ListIsSavedOnRun_NotOnEachChange`: change a row's group → DB unchanged; Run → DB holds the new group.
 - [ ] **Step 2: Run** `dotnet test tests\RVTuk.UI.Tests\RVTuk.UI.Tests.csproj -c Release2025 --filter FullyQualifiedName~Standardize` → FAIL.
 - [ ] **Step 3: Implement** host, view model, window, the browser command and button.
 - [ ] **Step 4: Run** the filter → PASS; `.\build\Test-All.ps1` → all pass.
