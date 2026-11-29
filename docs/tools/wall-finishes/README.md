@@ -11,8 +11,14 @@ else the wall type's outermost layer on that side. Lines meet cleanly at the cor
   those cannot be set aside for the read (another user has them borrowed in a workshared
   model), the lines break at each opening instead, and the tool says so.
 - **Free ends are wrapped**, in the end's paint, or else the finish of the side the line turns from.
-- **Re-runnable.** A second run in the same view replaces that view's lines: every line on a
-  `_DP-Mat …` style in the view is deleted first, including any drawn by hand on those styles.
+- **Re-runnable.** A second run in the same view replaces the lines the tool drew there, hidden
+  ones too. A line drawn by hand on a `_DP-Mat …` style is kept (a copy of one of the tool's
+  lines counts as the tool's and is replaced). In a dependent view the run is
+  its primary view's, which owns the lines.
+- **Storefronts.** A curtain wall embedded in a wall is not crossed: the lines stop at it.
+- **Narrow gaps.** In a gap or niche narrower than 20 cm, and between walls less than 20 cm
+  apart, no line is drawn where it would come nearer than 10 cm to a wall, and some corners
+  there may not meet. The tool says so.
 - **Legend.** Each run rebuilds the drafting view **RVTuk Wall Finishes** (1:50): one sample line
   per finish style that has a line anywhere in the project, with the material's name. Place it
   on a sheet like any view.
@@ -22,7 +28,8 @@ appears, in the material's own colour with a solid pattern. Set a pattern (or a 
 white finishes) once in Object Styles; the tool never changes a style that exists.
 
 **Not handled:** linked models, curtain walls, walls the cut plane does not cut, columns
-interrupting a face (the line follows the wall's own outline).
+interrupting a face (the line follows the wall's own outline), walls of one build-up that do not
+touch (even a 1 mm gap leaves each wall with its own lines).
 
 **Status:** built, Revit 2024–2027, **not yet checked in Revit** — see the plan's checklists.
 Behind `RegisterWallFinishes` (on) in `src/RVTuk.Revit/Application.cs`. Not in KKarea (2023).

@@ -51,8 +51,17 @@ namespace RVTuk.Revit.WallFinishes
             var walls = CollectWalls(doc, view);
             if (walls.Count == 0) return new FinishOutlineResult();
 
-            var inserts = new HashSet<ElementId>(
-                walls.SelectMany(w => w.FindInserts(true, false, true, true)));
+            // What is set aside for the read: doors, windows and openings, never a wall. A wall
+            // embedded in another is itself one of the walls being read, and an embedded curtain
+            // wall is glazing, which the line must stop at rather than cross.
+            var wallIds = new HashSet<ElementId>(walls.Select(w => w.Id));
+            var inserts = new HashSet<ElementId>();
+            var embedded = new HashSet<ElementId>();
+            foreach (var id in walls.SelectMany(w => w.FindInserts(true, false, true, true)))
+            {
+                if (!(doc.GetElement(id) is Wall)) inserts.Add(id);
+                else if (!wallIds.Contains(id)) embedded.Add(id);
+            }
 
             using (var tx = new Transaction(doc, "Wall Finishes — read"))
             {
@@ -81,7 +90,7 @@ namespace RVTuk.Revit.WallFinishes
                         // so a geometry failure in the read is not mistaken for it.
                         setAside = false;
                     }
-                    if (setAside) return ReadWalls(doc, view, walls, inserts, dropInsertFaces: false);
+                    if (setAside) return ReadWalls(doc, view, walls, embedded, null);
                 }
                 finally
                 {
@@ -89,7 +98,7 @@ namespace RVTuk.Revit.WallFinishes
                 }
             }
 
-            var result = ReadWalls(doc, view, walls, inserts, dropInsertFaces: true);
+            var result = ReadWalls(doc, view, walls, embedded, inserts);
             result.UsedFallback = true;
             return result;
         }
@@ -110,8 +119,10 @@ namespace RVTuk.Revit.WallFinishes
             return walls.Values.ToList();
         }
 
+        /// <param name="embedded">Curtain walls embedded in the walls: the faces they cut get no line.</param>
+        /// <param name="inserts">The fallback only: the inserts left in place, whose faces get no line.</param>
         private static FinishOutlineResult ReadWalls(
-            Document doc, ViewPlan view, List<Wall> walls, HashSet<ElementId> inserts, bool dropInsertFaces)
+            Document doc, ViewPlan view, List<Wall> walls, HashSet<ElementId> embedded, HashSet<ElementId>? inserts)
         {
             var result = new FinishOutlineResult();
             double z = CutHeight(doc, view);
@@ -169,7 +180,7 @@ namespace RVTuk.Revit.WallFinishes
                         foreach (var curve in curveLoop)
                         {
                             foreach (var piece in SplitAtFaceEnds(curve.CreateTransformed(lift), faces))
-                                loop.Edges.Add(Classify(doc, piece, faces, inserts, dropInsertFaces));
+                                loop.Edges.Add(Classify(doc, piece, faces, embedded, inserts));
                         }
                         result.EdgesWithoutMaterial += FillFreeEnds(loop);
                         result.Loops.Add(loop);
@@ -221,32 +232,67 @@ namespace RVTuk.Revit.WallFinishes
         }
 
         private static FinishEdge Classify(
-            Document doc, Curve edge, List<WallFaces> walls, HashSet<ElementId> inserts, bool dropInsertFaces)
+            Document doc, Curve edge, List<WallFaces> walls, HashSet<ElementId> embedded, HashSet<ElementId>? inserts)
         {
             var mid = edge.Evaluate(0.5, true);
             var result = new FinishEdge { Edge = edge };
 
             foreach (var candidate in walls.Where(w => w.Near(mid)))
             {
-                var hit = candidate.FaceAt(mid, out var layerIndex);
+                var hit = candidate.FaceAt(mid, out var exterior);
                 if (hit == null) continue;
 
-                if (dropInsertFaces && candidate.Wall.GetGeneratingElementIds(hit).Any(inserts.Contains))
+                ElementId paint;
+                if (MadeBy(candidate.Wall, hit.Whole, embedded) || (inserts != null && MadeBy(candidate.Wall, hit.Whole, inserts)))
                 {
                     result.Skip = true;
                 }
-                else if (doc.IsPainted(candidate.Wall.Id, hit))
+                else if ((paint = Paint(doc, candidate.Wall, hit)) != ElementId.InvalidElementId)
                 {
-                    result.MaterialId = doc.GetPaintedMaterial(candidate.Wall.Id, hit);
+                    result.MaterialId = paint;
                 }
-                else if (layerIndex != null)
+                else if (exterior != null)
                 {
-                    result.MaterialId = LayerMaterial(doc, candidate.Wall, layerIndex.Value);
+                    result.MaterialId = LayerMaterial(doc, candidate.Wall, hit.Whole, exterior.Value);
                 }
                 // A free end (neither side face) with no paint: FillFreeEnds gives it its neighbour's.
                 return result;
             }
             return result;
+        }
+
+        private static bool MadeBy(Wall wall, Face face, HashSet<ElementId> makers)
+        {
+            if (makers.Count == 0) return false;
+            try
+            {
+                return wall.GetGeneratingElementIds(face).Any(makers.Contains);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The paint on the face at this spot. A face cut up with Split Face is painted region by
+        /// region, and only its regions answer for their paint.
+        /// </summary>
+        private static ElementId Paint(Document doc, Wall wall, FacePiece hit)
+        {
+            try
+            {
+                return doc.IsPainted(wall.Id, hit.Face)
+                    ? doc.GetPaintedMaterial(wall.Id, hit.Face)
+                    : ElementId.InvalidElementId;
+            }
+            catch (Exception) when (!ReferenceEquals(hit.Face, hit.Whole))
+            {
+                // The region would not answer: the whole face's paint, as before regions were read.
+                return doc.IsPainted(wall.Id, hit.Whole)
+                    ? doc.GetPaintedMaterial(wall.Id, hit.Whole)
+                    : ElementId.InvalidElementId;
+            }
         }
 
         /// <summary>
@@ -290,13 +336,18 @@ namespace RVTuk.Revit.WallFinishes
             return pieces;
         }
 
-        private static ElementId LayerMaterial(Document doc, Wall wall, int which)
+        private static ElementId LayerMaterial(Document doc, Wall wall, Face face, bool exterior)
         {
             var structure = wall.WallType.GetCompoundStructure();
             var id = ElementId.InvalidElementId;
             if (structure != null && structure.LayerCount > 0)
             {
-                id = structure.GetMaterialId(which < 0 ? structure.LayerCount - 1 : which);
+                // A wall type with different layers at different heights: which layer is outermost
+                // depends on the height, and only the face itself knows what it is made of there.
+                if (structure.IsVerticallyCompound && doc.GetElement(face.MaterialElementId) is Material)
+                    id = face.MaterialElementId;
+                else
+                    id = structure.GetMaterialId(exterior ? 0 : structure.LayerCount - 1);
             }
             if (id == ElementId.InvalidElementId)
             {
@@ -344,27 +395,39 @@ namespace RVTuk.Revit.WallFinishes
             }
         }
 
+        /// <summary>
+        /// A face as the material rule sees it: the face itself, or one region of a face that was
+        /// cut up with Split Face, and then also the whole face it is a region of.
+        /// </summary>
+        private sealed class FacePiece
+        {
+            public readonly Face Face;
+            public readonly Face Whole;
+            public FacePiece(Face face, Face whole) { Face = face; Whole = whole; }
+        }
+
         /// <summary>A wall's faces, sorted the way the material rule needs them.</summary>
         private sealed class WallFaces
         {
             public readonly Wall Wall;
             private readonly BoundingBoxXYZ? _box;
-            private readonly List<Face> _exterior;
-            private readonly List<Face> _interior;
-            private readonly List<Face> _all;
+            private readonly List<FacePiece> _exterior;
+            private readonly List<FacePiece> _interior;
+            private readonly List<FacePiece> _all;
 
             public WallFaces(Wall wall, List<Solid> solids)
             {
                 Wall = wall;
                 _box = wall.get_BoundingBox(null);
-                _exterior = SideFaces(wall, ShellLayerType.Exterior);
-                _interior = SideFaces(wall, ShellLayerType.Interior);
-                _all = solids.SelectMany(s => s.Faces.Cast<Face>()).ToList();
+                _exterior = SideFaces(wall, ShellLayerType.Exterior).SelectMany(Pieces).ToList();
+                _interior = SideFaces(wall, ShellLayerType.Interior).SelectMany(Pieces).ToList();
+                _all = solids.SelectMany(s => s.Faces.Cast<Face>()).SelectMany(Pieces).ToList();
             }
 
             /// <summary>Every corner of the wall's faces: where a face can end along an outline edge.</summary>
             public IEnumerable<XYZ> Vertices =>
-                _all.SelectMany(f => f.EdgeLoops.Cast<EdgeArray>().SelectMany(loop => loop.Cast<Edge>()))
+                _all.Concat(_exterior).Concat(_interior)
+                    .SelectMany(f => f.Face.EdgeLoops.Cast<EdgeArray>().SelectMany(loop => loop.Cast<Edge>()))
                     .SelectMany(e => { var c = e.AsCurve(); return new[] { c.GetEndPoint(0), c.GetEndPoint(1) }; });
 
             public bool Overlaps(XYZ a, XYZ b) =>
@@ -378,25 +441,44 @@ namespace RVTuk.Revit.WallFinishes
                 && p.Y >= _box.Min.Y - Tolerance && p.Y <= _box.Max.Y + Tolerance;
 
             /// <summary>
-            /// The face <paramref name="p"/> lies on. <paramref name="layerIndex"/>: 0 for the
-            /// exterior side, −1 for the interior side (the last layer), null for any other face.
+            /// The face <paramref name="p"/> lies on. <paramref name="exterior"/>: true on the
+            /// exterior side, false on the interior side, null for any other face.
             /// </summary>
-            public Face? FaceAt(XYZ p, out int? layerIndex)
+            public FacePiece? FaceAt(XYZ p, out bool? exterior)
             {
-                layerIndex = 0;
-                var hit = _exterior.FirstOrDefault(f => On(f, p));
+                exterior = true;
+                var hit = _exterior.FirstOrDefault(f => On(f.Face, p));
                 if (hit != null) return hit;
-                layerIndex = -1;
-                hit = _interior.FirstOrDefault(f => On(f, p));
+                exterior = false;
+                hit = _interior.FirstOrDefault(f => On(f.Face, p));
                 if (hit != null) return hit;
-                layerIndex = null;
-                return _all.FirstOrDefault(f => On(f, p) && !(f is PlanarFace pf && Math.Abs(pf.FaceNormal.Z) > 0.99));
+                exterior = null;
+                return _all.FirstOrDefault(f => On(f.Face, p) && !(f.Face is PlanarFace pf && Math.Abs(pf.FaceNormal.Z) > 0.99));
             }
 
             private static bool On(Face face, XYZ p)
             {
                 var projection = face.Project(p);
                 return projection != null && projection.Distance < Tolerance;
+            }
+
+            /// <summary>
+            /// The face, or its regions when Split Face cut it up: smallest first, so a spot
+            /// inside a region finds the region before whatever stands for the rest of the face.
+            /// </summary>
+            private static IEnumerable<FacePiece> Pieces(Face face)
+            {
+                IList<Face>? regions = null;
+                try
+                {
+                    if (face.HasRegions) regions = face.GetRegions();
+                }
+                catch (Exception)
+                {
+                    // read as one face
+                }
+                if (regions == null || regions.Count == 0) return new[] { new FacePiece(face, face) };
+                return regions.OrderBy(r => r.Area).Select(r => new FacePiece(r, face)).ToList();
             }
 
             private static List<Face> SideFaces(Wall wall, ShellLayerType side)

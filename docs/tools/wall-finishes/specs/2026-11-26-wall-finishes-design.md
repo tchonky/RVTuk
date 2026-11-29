@@ -121,6 +121,32 @@ whose material was renamed or is no longer used drops off), sorted by name, a
 - The thin box's thickness, and nudging the cut height when it lands exactly on a wall's top.
 - Whether a wall that fails the boolean still gets its own lines (step 7 assumes it does).
 
+## Changes, 2026-11-29
+
+From a code review after the build (Daniel: fix them before the first Revit try). Where these
+differ from the steps above, these hold.
+
+- **Step 2.** Walls are never deleted for the read: `FindInserts` also returns walls embedded in
+  other walls, which are themselves being read. An embedded curtain wall stays in place and the
+  faces it cuts get no line, so the line stops at a storefront instead of crossing the glazing.
+- **Step 4.** Paint is read per Split Face region (`Face.GetRegions`), since Revit keeps a split
+  face as one face with regions. A vertically compound wall type takes the side face's own
+  material, since the outermost layer depends on the height.
+- **Step 5.** Both offset sides are tried, and the side is judged 3 mm off the wall face, not at
+  the offset line (which in a wall of 10 cm or a narrow gap is already on the far side). A loop
+  Revit cannot offset whole is offset edge by edge, straight neighbours trimmed or extended to
+  meet, so one narrow niche no longer costs the whole outline. Either way every line is then
+  tested every 5 cm against all faces of all loops, and only the parts that keep 10 cm from
+  every face are drawn (two walls less than 20 cm apart are two loops, each offset well enough
+  alone). The report counts the loops this touched. An offset curve finds its edge at its
+  middle or just inside either end, since the offset of an edge shorter than about 17 cm between
+  a concave and a convex corner lies past the edge's end.
+- **Step 6.** The tool's lines carry an Extensible Storage mark (`RVTukWallFinishesLine`), and a
+  re-run deletes the marked lines owned by the view, hidden or not; hand-drawn lines on a
+  `_DP-Mat …` style stay. A dependent view is run as its primary view, which owns the lines:
+  the whole primary is read and drawn. A run that finds no walls still removes the earlier
+  run's lines. The legend is rebuilt in a sub-transaction, so its failure keeps the plan's lines.
+
 ## To check in Revit
 
 - Paint survives the rolled-back deletion of a wall's inserts (step 2), so it reads right.

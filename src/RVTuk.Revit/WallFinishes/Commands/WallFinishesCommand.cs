@@ -29,8 +29,21 @@ namespace RVTuk.Revit.WallFinishes.Commands
                 return Result.Cancelled;
             }
 
+            // A dependent view shares its annotation with its primary, which owns the lines; so
+            // the run is the primary's, or two dependents would wipe each other's lines.
+            if (doc.GetElement(view.GetPrimaryViewId()) is ViewPlan primary && primary.GenLevel != null)
+                view = primary;
+
+            // With no walls left, a run still has the earlier run's lines to take away.
             var outline = FinishOutline.Read(doc, view);
-            if (outline.Loops.Count == 0)
+            bool empty = outline.Loops.Count == 0;
+            if (empty && outline.BooleanFailures > 0)
+            {
+                // Walls are cut, but none could be read: not a reason to take the old lines away.
+                TaskDialog.Show(Title, "The walls in this view could not be read. Nothing was changed.");
+                return Result.Failed;
+            }
+            if (empty && FinishLineStore.Find(doc, view.Id).Count == 0)
             {
                 TaskDialog.Show(Title, "No walls are cut in this view.");
                 return Result.Cancelled;
@@ -38,31 +51,32 @@ namespace RVTuk.Revit.WallFinishes.Commands
 
             // Detail lines lie in the view's plane, at its level.
             var flatten = Transform.CreateTranslation(new XYZ(0, 0, view.GenLevel.ProjectElevation));
-            int failedLoops = 0, notDrawn = 0;
+            int roughLoops = 0, notDrawn = 0;
             var lines = new List<FinishEdge>();
+            var allEdges = outline.Loops.SelectMany(l => l.Edges).ToList();
             foreach (var loop in outline.Loops)
             {
-                var offset = FinishOffset.Apply(loop, out bool failed);
-                if (failed) failedLoops++;
+                var offset = FinishOffset.Apply(loop, allEdges, out bool rough);
+                if (rough) roughLoops++;
                 lines.AddRange(offset.Where(e => !e.Skip && e.MaterialId != ElementId.InvalidElementId));
             }
 
+            bool legendFailed = false;
             using (var tx = new Transaction(doc, Title))
             {
                 tx.Start();
 
-                var old = new FilteredElementCollector(doc, view.Id)
-                    .OfClass(typeof(CurveElement))
-                    .Cast<CurveElement>()
-                    .Where(c => c.OwnerViewId == view.Id && c.LineStyle is GraphicsStyle s && FinishStyleName.IsFinishStyle(s.Name))
-                    .Select(c => c.Id)
-                    .ToList();
+                // Only the lines an earlier run marked: a line drawn by hand on a finish style
+                // stays, and a marked line hidden in the view still goes.
+                var old = FinishLineStore.Find(doc, view.Id);
                 if (old.Count > 0) doc.Delete(old);
 
+                var mark = FinishLineStore.NewMark();
                 var styles = new Dictionary<ElementId, GraphicsStyle?>();
                 foreach (var line in lines)
                 {
                     // One sliver or one refused style name must not cost the whole run.
+                    DetailCurve? drawn = null;
                     try
                     {
                         if (!styles.TryGetValue(line.MaterialId, out var style))
@@ -73,30 +87,57 @@ namespace RVTuk.Revit.WallFinishes.Commands
 
                         var curve = line.Edge.CreateTransformed(
                             flatten.Multiply(Transform.CreateTranslation(new XYZ(0, 0, -line.Edge.GetEndPoint(0).Z))));
-                        doc.Create.NewDetailCurve(view, curve).LineStyle = style;
+                        drawn = doc.Create.NewDetailCurve(view, curve);
+                        drawn.SetEntity(mark);
+                        drawn.LineStyle = style;
                     }
                     catch (Exception)
                     {
+                        // A line made but not finished must not stay behind on the wrong style.
+                        try { if (drawn != null && drawn.IsValidObject) doc.Delete(drawn.Id); } catch (Exception) { }
                         styles[line.MaterialId] = styles.TryGetValue(line.MaterialId, out var known) ? known : null;
                         notDrawn++;
                     }
                 }
 
-                FinishLegend.Rebuild(doc);
-                tx.Commit();
+                // The legend must not cost the plan its lines.
+                using (var legend = new SubTransaction(doc))
+                {
+                    try
+                    {
+                        legend.Start();
+                        FinishLegend.Rebuild(doc);
+                        legend.Commit();
+                    }
+                    catch (Exception)
+                    {
+                        legendFailed = true;
+                        if (legend.HasStarted() && !legend.HasEnded()) legend.RollBack();
+                    }
+                }
+
+                if (tx.Commit() != TransactionStatus.Committed)
+                {
+                    TaskDialog.Show(Title, "Nothing was changed: Revit did not accept the new lines.");
+                    return Result.Failed;
+                }
             }
 
             var report = new List<string>();
+            if (empty)
+                report.Add("No walls are cut in this view; the lines of the earlier run were removed.");
+            if (legendFailed)
+                report.Add("The legend view \"RVTuk Wall Finishes\" could not be updated.");
             if (outline.UsedFallback)
                 report.Add("The doors and windows could not be set aside for the read, so the lines break at each opening.");
             if (notDrawn > 0)
                 report.Add($"{notDrawn} line(s) could not be drawn.");
             if (outline.BooleanFailures > 0)
-                report.Add($"{outline.BooleanFailures} wall(s) could not be merged with their neighbours and were drawn on their own.");
+                report.Add($"{outline.BooleanFailures} wall(s) could not be read or merged with their neighbours: such a wall has no line, or lines of its own where it touches another.");
             if (outline.EdgesWithoutMaterial > 0)
                 report.Add($"{outline.EdgesWithoutMaterial} face(s) have no material and got no line.");
-            if (failedLoops > 0)
-                report.Add($"{failedLoops} outline(s) could not be offset 10 cm (a gap narrower than 20 cm) and got no line.");
+            if (roughLoops > 0)
+                report.Add($"{roughLoops} outline(s) have a gap or niche narrower than 20 cm, or stand nearer than 20 cm to another wall. No line was drawn where it would come nearer than 10 cm to a wall, and some corners there may not meet.");
             if (report.Count > 0) TaskDialog.Show(Title, string.Join("\n\n", report));
 
             return Result.Succeeded;

@@ -55,10 +55,14 @@ public class FrozenIdentifierTests
         1|SizeField = "FileSize"
         1|ModifiedField = "ModifiedUtc"
         1|PathField = "LibraryPath"
+        1|new Guid("653e7d69-b6c7-424e-abe7-5163ca2c9eb4")
+        1|SchemaName = "RVTukWallFinishesLine"
+        1|MarkField = "Drawn"
+        1|AddSimpleField(MarkField, typeof(bool))
         5|AddSimpleField(FieldName, typeof(string))
-        9|builder.SetVendorId("KnafoKlimor");
-        9|builder.SetReadAccessLevel(AccessLevel.Public);
-        9|builder.SetWriteAccessLevel(AccessLevel.Public);
+        10|builder.SetVendorId("KnafoKlimor");
+        10|builder.SetReadAccessLevel(AccessLevel.Public);
+        10|builder.SetWriteAccessLevel(AccessLevel.Public);
         1|OurVendorId = "KnafoKlimor"
         1|new DockablePaneId(new Guid("e5d47b31-2c8a-4f16-b0d9-73a5e91c46f2"))
         1|new DockablePaneId(new Guid("88a9c4fa-9c6a-4b02-b169-701be8358090"))
@@ -92,6 +96,7 @@ public class FrozenIdentifierTests
         1|"AutoDimensions"
         1|"TopoTools"
         1|"RoomFloors"
+        1|"WallFinishes"
         1|"NeoProperties"
         1|"FloorTopoConvert"
         1|"TopoDrawLines"
