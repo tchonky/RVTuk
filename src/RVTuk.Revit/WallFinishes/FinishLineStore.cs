@@ -7,9 +7,10 @@ using Autodesk.Revit.DB.ExtensibleStorage;
 namespace RVTuk.Revit.WallFinishes
 {
     /// <summary>
-    /// Marks the detail lines Wall Finishes drew, so a re-run replaces exactly those: a line
-    /// someone drew by hand on a finish style is kept, and a line hidden in the view is still
-    /// found. The Lines category cannot take a parameter, hence Extensible Storage.
+    /// Marks the detail lines Wall Finishes drew, and the material codes written on them, so a
+    /// re-run replaces exactly those: a line or text someone drew by hand is kept, and one hidden
+    /// in the view is still found. The Lines category cannot take a parameter, hence Extensible
+    /// Storage.
     /// </summary>
     public static class FinishLineStore
     {
@@ -25,13 +26,14 @@ namespace RVTuk.Revit.WallFinishes
             return entity;
         }
 
-        /// <summary>Every marked line owned by the view, hidden or not.</summary>
+        /// <summary>Every marked line and text owned by the view, hidden or not.</summary>
         public static List<ElementId> Find(Document doc, ElementId viewId)
         {
             if (Schema.Lookup(SchemaGuid) == null) return new List<ElementId>();
 
             return new FilteredElementCollector(doc)
-                .OfClass(typeof(CurveElement))
+                .WherePasses(new LogicalOrFilter(
+                    new ElementClassFilter(typeof(CurveElement)), new ElementClassFilter(typeof(TextNote))))
                 .WherePasses(new ExtensibleStorageFilter(SchemaGuid))
                 .Where(e => e.OwnerViewId == viewId)
                 .Select(e => e.Id)

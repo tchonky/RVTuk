@@ -11,8 +11,9 @@ namespace RVTuk.Revit.WallFinishes.Commands
 {
     /// <summary>
     /// Wall Finishes: in the active floor plan, a detail line 10 cm off every exposed wall face,
-    /// on a line style named after the face's finish, then the legend view rebuilt. Re-running
-    /// replaces this view's lines. One undo step; runs in the command's API context.
+    /// on a line style named after the face's finish, with the material's Mark written in its
+    /// middle when it fits, then the legend view rebuilt. Re-running replaces this view's lines
+    /// and their texts. One undo step; runs in the command's API context.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class WallFinishesCommand : IExternalCommand
@@ -51,7 +52,7 @@ namespace RVTuk.Revit.WallFinishes.Commands
 
             // Detail lines lie in the view's plane, at its level.
             var flatten = Transform.CreateTranslation(new XYZ(0, 0, view.GenLevel.ProjectElevation));
-            int roughLoops = 0, notDrawn = 0;
+            int roughLoops = 0, notDrawn = 0, marksFailed = 0;
             var lines = new List<FinishEdge>();
             var allEdges = outline.Loops.SelectMany(l => l.Edges).ToList();
             foreach (var loop in outline.Loops)
@@ -73,10 +74,13 @@ namespace RVTuk.Revit.WallFinishes.Commands
 
                 var mark = FinishLineStore.NewMark();
                 var styles = new Dictionary<ElementId, GraphicsStyle?>();
+                var marks = new Dictionary<ElementId, string>();
+                TextNoteType? markType = null;
                 foreach (var line in lines)
                 {
                     // One sliver or one refused style name must not cost the whole run.
                     DetailCurve? drawn = null;
+                    Curve? placed = null;
                     try
                     {
                         if (!styles.TryGetValue(line.MaterialId, out var style))
@@ -90,6 +94,7 @@ namespace RVTuk.Revit.WallFinishes.Commands
                         drawn = doc.Create.NewDetailCurve(view, curve);
                         drawn.SetEntity(mark);
                         drawn.LineStyle = style;
+                        placed = curve;
                     }
                     catch (Exception)
                     {
@@ -97,6 +102,25 @@ namespace RVTuk.Revit.WallFinishes.Commands
                         try { if (drawn != null && drawn.IsValidObject) doc.Delete(drawn.Id); } catch (Exception) { }
                         styles[line.MaterialId] = styles.TryGetValue(line.MaterialId, out var known) ? known : null;
                         notDrawn++;
+                    }
+
+                    // The code is extra: a text that fails costs only itself, never its line.
+                    if (placed == null) continue;
+                    TextNote? note = null;
+                    try
+                    {
+                        if (!marks.TryGetValue(line.MaterialId, out var code))
+                            code = marks[line.MaterialId] = MarkOf(doc, line.MaterialId);
+                        if (code.Length == 0) continue;
+                        markType ??= FinishMarkTextType.EnsureExists(doc);
+                        if (markType == null) continue;
+                        note = WriteMark(doc, view, placed, code, markType);
+                        note?.SetEntity(mark);
+                    }
+                    catch (Exception)
+                    {
+                        try { if (note != null && note.IsValidObject) doc.Delete(note.Id); } catch (Exception) { }
+                        marksFailed++;
                     }
                 }
 
@@ -132,6 +156,8 @@ namespace RVTuk.Revit.WallFinishes.Commands
                 report.Add("The doors and windows could not be set aside for the read, so the lines break at each opening.");
             if (notDrawn > 0)
                 report.Add($"{notDrawn} line(s) could not be drawn.");
+            if (marksFailed > 0)
+                report.Add($"The material code could not be written on {marksFailed} line(s).");
             if (outline.BooleanFailures > 0)
                 report.Add($"{outline.BooleanFailures} wall(s) could not be read or merged with their neighbours: such a wall has no line, or lines of its own where it touches another.");
             if (outline.EdgesWithoutMaterial > 0)
@@ -141,6 +167,35 @@ namespace RVTuk.Revit.WallFinishes.Commands
             if (report.Count > 0) TaskDialog.Show(Title, string.Join("\n\n", report));
 
             return Result.Succeeded;
+        }
+
+        /// <summary>The material's Mark (Identity tab), trimmed; empty when it has none.</summary>
+        private static string MarkOf(Document doc, ElementId materialId)
+        {
+            if (!(doc.GetElement(materialId) is Material material)) return "";
+            var parameter = material.get_Parameter(BuiltInParameter.ALL_MODEL_MARK) ?? material.LookupParameter("Mark");
+            return (parameter?.AsString() ?? "").Trim();
+        }
+
+        /// <summary>
+        /// The code centred on the middle of the line and turned along it, never upside down; null
+        /// when the line is too short for it at the view's scale.
+        /// </summary>
+        private static TextNote? WriteMark(Document doc, View view, Curve curve, string code, TextNoteType type)
+        {
+            double size = type.get_Parameter(BuiltInParameter.TEXT_SIZE)?.AsDouble() ?? 0;
+            double widthScale = type.get_Parameter(BuiltInParameter.TEXT_WIDTH_SCALE)?.AsDouble() ?? 1;
+            if (!FinishMarkLabel.Fits(code, curve.Length, size, widthScale, view.Scale)) return null;
+
+            var middle = curve.ComputeDerivatives(0.5, true);
+            var tangent = middle.BasisX;
+            var options = new TextNoteOptions(type.Id)
+            {
+                HorizontalAlignment = HorizontalTextAlignment.Center,
+                VerticalAlignment = VerticalTextAlignment.Middle,
+                Rotation = FinishMarkLabel.ReadableAngle(Math.Atan2(tangent.Y, tangent.X)),
+            };
+            return TextNote.Create(doc, view.Id, middle.Origin, code, options);
         }
 
         private static GraphicsStyle? StyleFor(Document doc, ElementId materialId)
