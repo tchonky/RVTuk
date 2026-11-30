@@ -115,3 +115,15 @@
 - [ ] **Step 5: Build and test** `.\build\Test-All.ps1`, then `.\build\Test-Staging.ps1`. Expected: all pass.
 - [ ] **Step 6: Revit check** (deploy `wall-finishes` with `.\Deploy.ps1 2024` from the checkout): (1) a 3D view, then an empty plan → messages, nothing in Undo; (2) a plan of rooms → lines, legend listing each finish; (3) run again → the same lines, not doubled; (4) paint a face → re-run gives that face the paint's style; (5) rename a material → new style used, old one gone from the legend after re-running in every view that had it; (6) one Ctrl+Z removes the whole run.
 - [ ] **Step 7: Commit** `feat(wall-finishes): command, legend and ribbon button`, then merge `wall-finishes` into `master` (CLAUDE.md, *Branches*).
+
+## Addendum 2026-11-30: material codes on the lines
+
+Built: each line gets its material's Mark as a `_DP-Mat Mark` text at its middle, along it, when the
+code fits (`RVTuk.Core/WallFinishes/FinishMarkLabel`, tested); the texts carry the run's mark and go
+with the lines on a re-run.
+
+- [ ] **Revit check:** (1) a material with a Mark → its code on every line of it, centred, readable,
+  masking the line; check that the Mark is read from `ALL_MODEL_MARK` (else from a parameter named
+  "Mark"); (2) a material without a Mark → no text; (3) a short return (e.g. a 15 cm jamb) → no
+  text, a long one → text; (4) run again → texts not doubled; a text drawn by hand stays; (5) at
+  1:100 the codes do not cover the wall in an unreadable way — else move them beside the line.

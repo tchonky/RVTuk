@@ -11,8 +11,8 @@ else the wall type's outermost layer on that side. Lines meet cleanly at the cor
   those cannot be set aside for the read (another user has them borrowed in a workshared
   model), the lines break at each opening instead, and the tool says so.
 - **Free ends are wrapped**, in the end's paint, or else the finish of the side the line turns from.
-- **Re-runnable.** A second run in the same view replaces the lines the tool drew there, hidden
-  ones too. A line drawn by hand on a `_DP-Mat …` style is kept (a copy of one of the tool's
+- **Re-runnable.** A second run in the same view replaces the lines and codes the tool drew
+  there, hidden ones too. A line drawn by hand on a `_DP-Mat …` style is kept (a copy of one of the tool's
   lines counts as the tool's and is replaced). In a dependent view the run is
   its primary view's, which owns the lines.
 - **Storefronts.** A curtain wall embedded in a wall is not crossed: the lines stop at it.
@@ -26,6 +26,16 @@ else the wall type's outermost layer on that side. Lines meet cleanly at the cor
 **Line styles.** One per material, `_DP-Mat <material name>`, made the first time that material
 appears, in the material's own colour with a solid pattern. Set a pattern (or a darker colour for
 white finishes) once in Object Styles; the tool never changes a style that exists.
+
+**Material codes.** Each line carries its material's **Mark** (Material Browser → Identity) as a
+text centred on its middle and turned along it, never upside down. A material without a Mark gets
+no text, and neither does a line too short for its code at the view's scale (with half a text
+height clear at each end — an estimate from the code's length, the text size and width factor,
+since Revit gives no width before a text exists; after changing the view's scale, run again).
+The texts use the text type `_DP-Mat Mark`, made the first time from the default text type with
+an opaque background, so the code masks the line under it; set its size or background once in the
+project, the tool never changes it again. At 1:100 a normal-sized opaque text can reach the wall
+face 10 cm away.
 
 **Not handled:** linked models, curtain walls, walls the cut plane does not cut, columns
 interrupting a face (the line follows the wall's own outline), walls of one build-up that do not
