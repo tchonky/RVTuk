@@ -9,9 +9,18 @@
     machine — it self-elevates, detects the installed Revit versions, and copies each
     add-in into the machine-wide Addins folder of each year (ProgramData up to Revit 2026,
     Program Files from 2027).
+
+    The installer hides the tools that are not ready for the office: Round Positions,
+    Room Floor and Floor <-> Topo (see HideUnreadyTools in src\RVTuk.Revit\Application.cs).
+    Deploy.ps1 is not affected and always shows every tool.
+.PARAMETER AllTools
+    Build the installer with every tool showing, the unready ones too.
 .EXAMPLE
     .\Build-Installer.ps1
+.EXAMPLE
+    .\Build-Installer.ps1 -AllTools
 #>
+param([switch]$AllTools)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $MyInvocation.MyCommand.Path -Parent
 . "$root\build\Staging.ps1"
@@ -37,7 +46,10 @@ foreach ($a in Get-AddIns -Root $root) {
 
 # The folder is this script's own; it may still hold the old layout, which New-Staging refuses to wipe.
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
-New-Staging -StagingDir $staging -Build -Strict | ForEach-Object { Write-Host "  Revit $($_.Year)  $($_.Key)  staged" -ForegroundColor DarkGreen }
+$buildProps = if ($AllTools) { @() } else { @('RVTukHideUnreadyTools=true') }
+if ($AllTools) { Write-Host "  Every tool shows (-AllTools)." -ForegroundColor Yellow }
+else { Write-Host "  Hidden in this installer: Round Positions, Room Floor, Floor <-> Topo." -ForegroundColor DarkGray }
+New-Staging -StagingDir $staging -Build -Strict -BuildProperties $buildProps | ForEach-Object { Write-Host "  Revit $($_.Year)  $($_.Key)  staged" -ForegroundColor DarkGreen }
 $commit = (Get-Content "$staging\catalog.json" -Raw | ConvertFrom-Json).commit
 
 # Zip + compile the installer with the payload embedded.

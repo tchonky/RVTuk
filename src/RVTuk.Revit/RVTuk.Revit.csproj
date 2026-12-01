@@ -9,6 +9,12 @@
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
 
+  <!-- Set only by Build-Installer.ps1: the installer for other computers hides the tools that
+       are not ready (Application.HideUnreadyTools). Deploy.ps1 never sets it. -->
+  <PropertyGroup Condition="'$(RVTukHideUnreadyTools)'=='true'">
+    <DefineConstants>$(DefineConstants);RVTUK_HIDE_UNREADY_TOOLS</DefineConstants>
+  </PropertyGroup>
+
   <!-- Year, framework and REVIT<year> come from Directory.Build.props. Built and deployed for 2024-2027 (RVTuk.sln). -->
 
   <PropertyGroup Condition="'$(TargetFramework)'!='net48'">

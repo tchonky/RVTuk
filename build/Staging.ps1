@@ -99,6 +99,8 @@ function New-Staging {
         [Parameter(Mandatory)][string]$StagingDir,
         [string[]]$AddIn, [string[]]$Years,
         [switch]$Build, [switch]$Strict, [switch]$CatalogOnly,
+        # Extra MSBuild properties for -Build, e.g. 'RVTukHideUnreadyTools=true' (Build-Installer.ps1).
+        [string[]]$BuildProperties,
         [string]$Root = (Split-Path $PSScriptRoot -Parent)
     )
     $ErrorActionPreference = 'Stop'
@@ -127,7 +129,8 @@ function New-Staging {
                 $outputDir = "$projectDir\bin\$year\Release$year\$tfm"
                 $ok = $true; $log = $null
                 if ($Build) {
-                    $log = & { $ErrorActionPreference = 'Continue'; dotnet build $a.Project -c "Release$year" --nologo -v q 2>&1 }
+                    $props = @($BuildProperties | Where-Object { $_ } | ForEach-Object { "-p:$_" })
+                    $log = & { $ErrorActionPreference = 'Continue'; dotnet build $a.Project -c "Release$year" --nologo -v q @props 2>&1 }
                     $ok = $LASTEXITCODE -eq 0
                 }
                 if (-not $ok -or -not (Test-Path "$outputDir\$($a.Assemblies[0]).dll")) {

@@ -70,6 +70,18 @@ namespace RVTuk.Revit
         public static RVTuk.UI.AutoDimensions.ViewModels.AutoDimensionsPaneViewModel AutoDimensionsPaneViewModel { get; private set; } = null!;
 
         /// <summary>
+        /// True only in the installer for other computers: Build-Installer.ps1 builds with
+        /// -p:RVTukHideUnreadyTools=true (see RVTuk.Revit.csproj), which hides the tools that are
+        /// not ready for the office — Round Positions, Room Floor and Floor ⇄ Topo. Deploy.ps1
+        /// and every other build leave it false. Must stay above the Register* flags it feeds.
+        /// </summary>
+#if RVTUK_HIDE_UNREADY_TOOLS
+        private static readonly bool HideUnreadyTools = true;
+#else
+        private static readonly bool HideUnreadyTools = false;
+#endif
+
+        /// <summary>
         /// Auto Dimensions ships on the RVTuk panel alongside the Family Browser, Area Calc and
         /// DWG Export. Its single entry point is the dockable pane — the old active-view-only
         /// ribbon command was folded into it (a one-view run is that view alone, ticked).
@@ -83,11 +95,15 @@ namespace RVTuk.Revit
         /// </summary>
         private static readonly bool RegisterTopoTools = true;
 
+        /// <summary>Floor ⇄ Topo, the converter button next to Topo Tools. Hidden in the
+        /// installer for other computers; Topo Tools itself stays.</summary>
+        private static readonly bool RegisterFloorTopoConvert = !HideUnreadyTools;
+
         /// <summary>
         /// Room Floor ships on the RVTuk panel: a one-shot command (no pane, no dialog) that makes
         /// a finish floor per clicked room, like Automatic Ceiling does for ceilings.
         /// </summary>
-        private static readonly bool RegisterRoomFloors = true;
+        private static readonly bool RegisterRoomFloors = !HideUnreadyTools;
 
         /// <summary>
         /// Wall Finishes ships on the RVTuk panel: a one-shot command that draws a line off every
@@ -105,7 +121,7 @@ namespace RVTuk.Revit
 
         /// <summary>Round Positions ships on the RVTuk panel. Its single entry point is the
         /// dockable pane — the one-click button it replaced could not be stopped once started.</summary>
-        private static readonly bool RegisterRoundPositions = true;
+        private static readonly bool RegisterRoundPositions = !HideUnreadyTools;
 
         public static ScanEventHandler RoundScanHandler { get; private set; } = null!;
         public static ExternalEvent RoundScanEvent { get; private set; } = null!;
@@ -453,18 +469,23 @@ namespace RVTuk.Revit
 
             panel.AddItem(dwgBtn);
 
-            var roundBtn = new PushButtonData(
-                "RoundPositions",
-                "Round\nPositions",
-                assemblyPath,
-                typeof(RoundPositionsCommand).FullName!)
+            // With RegisterRoundPositions switched off by hand the button stays and explains
+            // itself; only the installer for other computers takes the button away too.
+            if (!HideUnreadyTools)
             {
-                ToolTip = "Move every eligible element onto a whole-centimetre grid (lengths and angles are never changed)"
-            };
-            roundBtn.LargeImage = CreateRoundPositionsIcon(32);
-            roundBtn.Image      = CreateRoundPositionsIcon(16);
+                var roundBtn = new PushButtonData(
+                    "RoundPositions",
+                    "Round\nPositions",
+                    assemblyPath,
+                    typeof(RoundPositionsCommand).FullName!)
+                {
+                    ToolTip = "Move every eligible element onto a whole-centimetre grid (lengths and angles are never changed)"
+                };
+                roundBtn.LargeImage = CreateRoundPositionsIcon(32);
+                roundBtn.Image      = CreateRoundPositionsIcon(16);
 
-            panel.AddItem(roundBtn);
+                panel.AddItem(roundBtn);
+            }
 
             if (RegisterAutoDimensions)
             {
@@ -504,18 +525,21 @@ namespace RVTuk.Revit
                 panel.AddItem(topoBtn);
 
                 // The converter that used to be the pane's ⇄ button; acts on the selection.
-                var convertBtn = new PushButtonData(
-                    FloorTopoConvertButtonName,
-                    "Floor ⇄\nTopo",
-                    assemblyPath,
-                    typeof(FloorTopoConvertCommand).FullName!)
+                if (RegisterFloorTopoConvert)
                 {
-                    ToolTip = "Convert the selected floors to toposolids and the selected toposolids to floors, keeping their shape"
-                };
-                convertBtn.LargeImage = TopoIcons.FloorTopo(32);
-                convertBtn.Image      = TopoIcons.FloorTopo(16);
+                    var convertBtn = new PushButtonData(
+                        FloorTopoConvertButtonName,
+                        "Floor ⇄\nTopo",
+                        assemblyPath,
+                        typeof(FloorTopoConvertCommand).FullName!)
+                    {
+                        ToolTip = "Convert the selected floors to toposolids and the selected toposolids to floors, keeping their shape"
+                    };
+                    convertBtn.LargeImage = TopoIcons.FloorTopo(32);
+                    convertBtn.Image      = TopoIcons.FloorTopo(16);
 
-                panel.AddItem(convertBtn);
+                    panel.AddItem(convertBtn);
+                }
             }
 
             if (RegisterRoomFloors)
