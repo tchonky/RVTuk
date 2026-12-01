@@ -61,7 +61,7 @@ Decided by Daniel on 2026-11-19: one long-lived branch per tool, plus `master`.
 - Work on a tool happens on its branch. Merge it into `master` when it is ready, then bring the branch up to date with `master` before the next piece of work. Do not create other branches, one per task or feature.
 - Work that touches no single tool (build scripts, installer, Shared code, toolkit docs) goes on `master`.
 - Claude may work in a worktree under `.claude/worktrees/` (Daniel, 2026-11-26), on the tool's branch, but **always merges it into `master` when the task is finished**. Toolkit-wide work may use a worktree too (Daniel, 2026-11-30): since `master` itself is checked out in `D:\Coding\RVTuk`, the worktree takes a short-lived branch cut from `master`, which is merged into `master` and deleted when the task is finished — the one exception to "no other branches". Either way, `master` in `D:\Coding\RVTuk` holds everything done. Daniel deploys from `D:\Coding\RVTuk` itself, on whichever branch it has checked out; `Deploy.ps1` builds that branch, so don't switch it without saying so.
-- Branches kept for Daniel to review, outside this scheme: `parked/addin-split-tools-step` (the parked Tools add-in step), `topo-probe-2026-11-17` (the throwaway Topo probe, never merged), and `archive/project-review-improvements-24x1gs` (on GitHub only). Do not delete them, and do not build on them, without his say-so.
+- One branch kept for Daniel to review, outside this scheme: `archive/project-review-improvements-24x1gs` (on GitHub only). Do not delete it, and do not build on it, without his say-so. (`parked/addin-split-tools-step` and `topo-probe-2026-11-17` were deleted at his request on 2026-12-01.)
 
 ## Build
 
