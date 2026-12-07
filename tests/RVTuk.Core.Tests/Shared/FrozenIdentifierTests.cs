@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -20,6 +20,8 @@ public class FrozenIdentifierTests
         1|FieldName = "DimensionIdsByViewId"
         1|new Guid("6f2c81d4-9a7b-4e35-8c10-b4d6e27f9a51")
         1|SchemaName = "RVTukAutoDimensionsScopeSelectionV3"
+        1|new Guid("c48e0b7a-35d1-4f6c-a2e9-5b7d19f03c86")
+        1|SchemaName = "RVTukAutoDimensionsCeilingSelection"
         1|CategoryMaskField = "CategoryMask"
         1|ViewIdsField = "CheckedViewIds"
         1|DimensionTypeIdField = "DimensionTypeId"

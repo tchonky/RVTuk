@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using RVTuk.Core.AutoDimensions;
 using RVTuk.Revit.Shared;
@@ -15,7 +16,10 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
     {
         private static readonly AutoDimensionsScope Empty =
             new AutoDimensionsScope(
-                Array.Empty<LevelScope>(), null, Array.Empty<DimensionTypeInfo>());
+                string.Empty,
+                new PlanTabScope(Array.Empty<LevelScope>(), null),
+                new PlanTabScope(Array.Empty<LevelScope>(), null),
+                Array.Empty<DimensionTypeInfo>());
 
         private readonly ManualResetEventSlim _done = new(false);
 
@@ -37,8 +41,9 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
                 LineStyleCreator.TryEnsureInOwnTransaction(doc, DimensionLineStyle.AllStyleNames);
 
                 Result = new AutoDimensionsScope(
-                    LevelScopeFinder.Find(doc),
-                    ScopeSelectionStore.Read(doc),
+                    doc.PathName + "|" + doc.Title,
+                    ReadTab(doc, PlanKind.Floor),
+                    ReadTab(doc, PlanKind.Ceiling),
                     DimensionTypeFinder.Find(doc));
             }
             catch
@@ -50,6 +55,9 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
                 _done.Set();
             }
         }
+
+        private static PlanTabScope ReadTab(Document doc, PlanKind kind) =>
+            new PlanTabScope(LevelScopeFinder.Find(doc, kind), ScopeSelectionStore.Read(doc, kind));
 
         public string GetName() => "RVTuk.AutoDimensionsLevelDiscoveryEventHandler";
     }

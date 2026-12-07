@@ -10,10 +10,21 @@ picks the **dimension type** every created dimension is given — the only way t
 *Show Opening Height*, which prints a door's or window's height under its width. Tick that on the
 type in Revit: the tool applies types, it never edits them.
 
+**Two tabs: Floor plans and Ceiling plans** (2026-12-07). Each has its own categories (Walls, Doors, Windows;
+Walls, Ceilings), dimension type, ticked views and saved selection, and the button runs the open tab only. Area
+and structural plans are on the floor tab. A ceiling plan uses the lines drawn in its level's ceiling plans, and
+without any borrows the floor plan's; floor plans never borrow. While the open tab has no lines at all the button
+reads **Update** and re-reads the project; the refresh icon by the levels list does that at any time, keeping
+unsaved ticks. Before a view is dimensioned, dimensions made there by strings no longer used for it are deleted.
+
+**Ceilings are measured at the straight edges of their underside,** one mark per edge a string crosses. They hang
+above the cut plane, so they are kept by a different test: between the cut plane and the top of the view range. If
+Revit refuses a string over its ceiling edges, it is made again without them and the summary says so.
+
 **The cut plane decides what counts.** A plan view *draws* far more than it *cuts* —
 everything down to its view depth appears in projection — and the crossing test is 2D, so a
 wall on the storey below crosses a reference line just as convincingly as this storey's.
-Every candidate, host or linked, must therefore reach the view's cut plane. Skipping this for
+Every candidate but a ceiling, host or linked, must therefore reach the view's cut plane. Skipping this for
 host elements was the cause of the "ghost marks under the floor" bug, and of real walls
 losing their marks: a ghost face within ~1mm of a real one collapses the pair, and the ghost
 sorts first.
@@ -105,7 +116,7 @@ categories. The v1 command class was deleted; recover it from git history if eve
 - [specs/2026-07-04-auto-dimensions-design.md](specs/2026-07-04-auto-dimensions-design.md) — approved design (single view, walls)
 - [specs/2026-07-23-auto-dimensions-scope-pane-design.md](specs/2026-07-23-auto-dimensions-scope-pane-design.md) — approved design (scope pane)
 - [specs/2026-07-29-auto-dimensions-opening-references-design.md](specs/2026-07-29-auto-dimensions-opening-references-design.md) — approved design (occlusion, dimension type)
-- [specs/2026-12-07-auto-dimensions-plan-tabs-design.md](specs/2026-12-07-auto-dimensions-plan-tabs-design.md) — floor/ceiling tabs, Update button (awaiting approval)
+- [specs/2026-12-07-auto-dimensions-plan-tabs-design.md](specs/2026-12-07-auto-dimensions-plan-tabs-design.md) — floor/ceiling tabs, Update button and ceiling edges
 - [plans/2026-07-04-auto-dimensions.md](plans/2026-07-04-auto-dimensions.md) — implementation plan (v1)
 - [plans/2026-07-26-auto-dimensions-scope-pane.md](plans/2026-07-26-auto-dimensions-scope-pane.md) — implementation plan (scope pane)
 - [plans/2026-07-29-auto-dimensions-opening-references.md](plans/2026-07-29-auto-dimensions-opening-references.md) — implementation plan (occlusion, dimension type)

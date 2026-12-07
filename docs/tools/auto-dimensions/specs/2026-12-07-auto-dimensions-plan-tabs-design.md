@@ -1,6 +1,6 @@
 # Auto Dimensions: floor plan and ceiling plan tabs — design
 
-**Status:** waiting for Daniel's approval. Size: a small change.
+**Status:** approved by Daniel on 2026-12-07 with one change: ceilings are included now. Built; not yet checked in Revit.
 
 ## Why
 
@@ -18,9 +18,8 @@
 
 ## Claude's calls, to check
 
-1. **Ceilings are not measured yet.** The Ceilings box is on the ceiling tab, disabled. Finding ceiling
-   edges is a separate next step: ceilings usually sit above the height the view cuts, so they need a
-   different filter and new reference code, tried in Revit first.
+1. **A ceiling is measured at its edges.** Every straight edge of its underside that a string crosses gets one
+   mark, holes included. See "Ceilings" below.
 2. **The dimension type is per tab,** so it moves below the tabs. Ceiling plans have no openings to show
    heights for, and each tab then saves everything it needs by itself.
 3. **Floors leaves the pane.** It was a disabled box with nothing planned behind it.
@@ -34,7 +33,7 @@
 
 - **Tabs:** `ViewType.CeilingPlan` goes to Ceiling plans, every other plan view with a level to Floor plans.
   A level is listed on a tab only if it has views there. Categories: Walls, Doors, Windows on the floor
-  tab; Walls and (disabled) Ceilings on the ceiling tab.
+  tab; Walls and Ceilings on the ceiling tab.
 - **Reference view, per level and tab:** the first view of that tab by ascending id that owns an outer or
   inner string. On the ceiling tab, failing that, the level's floor reference view; the level then shows
   "uses the lines of <view name>". Ref lines come from the same view as the strings.
@@ -44,6 +43,11 @@
 - **Leftover dimensions:** before a view is dimensioned, dimensions tracked to that view by any string *not*
   used for it in this run are deleted. Without this, a ceiling plan that borrowed lines and later got its
   own would keep both sets. Only dimensions the tool made are touched.
+
+- **Ceilings:** a ceiling counts when it hangs between the view's cut height and the top of its range (the next
+  level up when the top is Unlimited), in the model and in loaded links. Edges are used, not side faces, because
+  a basic ceiling has no thickness. An edge lying on a wall face merges with it. If Revit refuses a string with
+  ceiling edges, the string is made again without them and the run summary says so, so walls are never lost.
 
 ## Build
 
@@ -65,7 +69,7 @@
 
 ## Not in this change
 
-Measuring ceilings, light fixtures, and the open items in `backlog.md`.
+Light fixtures, curved ceiling edges, and the open items in `backlog.md`.
 
 ## Checks in Revit (nothing here is checked yet)
 
@@ -76,4 +80,7 @@ Measuring ceilings, light fixtures, and the open items in `backlog.md`.
    floor plan's are untouched.
 4. Run each tab, reopen the project: both tabs remember their categories, type and views.
 5. Refresh after ticking views without running: the ticks stay.
-6. "uses the lines of …" reads correctly with a view name mixing Hebrew, Latin and numbers.
+6. Ceiling edges are marked: a basic and a compound ceiling, a bulkhead edge in mid-room, a ceiling in a link. The
+   ceilings of the storey above are not. The summary does not say Revit refused ceiling edges.
+7. A string crossing a recessed light that cuts the ceiling: are the marks at the cut-out wanted or noise?
+8. "uses the lines of …" reads correctly with a view name mixing Hebrew, Latin and numbers.

@@ -29,6 +29,9 @@ namespace RVTuk.Revit.AutoDimensions
         /// </summary>
         public int CoincidentMerged;
 
+        /// <summary>Strings whose ceiling edges Revit refused, and which were retried without them.</summary>
+        public int CeilingsDropped;
+
         /// <summary>Ref lines that met no string, or whose both ends sat on one.</summary>
         public int RefLinesUnattached;
 
@@ -41,6 +44,7 @@ namespace RVTuk.Revit.AutoDimensions
 
         public bool HasExclusions =>
             ExcludedNotCut > 0 || ExcludedNoReferences > 0 || CoincidentMerged > 0
+            || CeilingsDropped > 0
             || RefLinesUnattached > 0 || RefLinesUnresolved > 0;
     }
 
@@ -77,6 +81,35 @@ namespace RVTuk.Revit.AutoDimensions
             }
 
             return result;
+        }
+
+        /// <summary>Every string in the project, whichever view owns it.</summary>
+        public static IReadOnlyList<DetailLine> CollectAllStrings(Document doc) =>
+            new FilteredElementCollector(doc)
+                .OfClass(typeof(CurveElement))
+                .Cast<CurveElement>()
+                .OfType<DetailLine>()
+                .Where(l => DimensionLineStyle.TryGetRing(l, out _))
+                .ToList();
+
+        /// <summary>
+        /// Deletes what strings NOT used for this view in this run once made in it. Without this a
+        /// ceiling plan that borrowed the floor plan's lines and then got its own keeps both sets.
+        /// </summary>
+        public static void DeleteLeftovers(
+            Document doc,
+            IReadOnlyList<DetailLine> allStrings,
+            IReadOnlyList<RingLine> usedStrings,
+            View targetView)
+        {
+            var used = new HashSet<ElementId>(usedStrings.Select(s => s.Line.Id));
+            foreach (var line in allStrings)
+            {
+                if (used.Contains(line.Id)) continue;
+
+                var leftover = AutoDimensionTracker.TryGetTrackedDimension(line, targetView.Id);
+                if (leftover != null) doc.Delete(leftover.Id);
+            }
         }
 
         /// <summary>
@@ -254,7 +287,7 @@ namespace RVTuk.Revit.AutoDimensions
 
             // Candidate marks and ref line marks are ordered together by position along the line,
             // so a wall end lands between the two walls it sits between rather than at the end.
-            var entries = new List<(double T, List<Reference> References)>();
+            var entries = new List<(double T, List<Reference> References, bool IsCeiling)>();
 
             foreach (var match in matches)
             {
@@ -262,20 +295,18 @@ namespace RVTuk.Revit.AutoDimensions
                     candidates, match.Index, lineStart, lineEnd);
 
                 if (resolved == null) tally.ExcludedNoReferences++;
-                else entries.Add((match.T, resolved));
+                else entries.Add((match.T, resolved,
+                    candidates.Items[match.Index].Kind == DimensionCandidateKind.CeilingEdge));
             }
 
             if (refMarks != null)
             {
                 foreach (var mark in refMarks)
-                    entries.Add((mark.T, new List<Reference> { mark.Reference }));
+                    entries.Add((mark.T, new List<Reference> { mark.Reference }, false));
             }
 
-            var referenceArray = new ReferenceArray();
-            foreach (var entry in entries.OrderBy(e => e.T))
-            {
-                foreach (var reference in entry.References) referenceArray.Append(reference);
-            }
+            var ordered = entries.OrderBy(e => e.T).ToList();
+            var referenceArray = ToReferenceArray(ordered.SelectMany(e => e.References));
 
             // Revit needs two. A lone ref line mark is one, which the old wall-only path could
             // never produce.
@@ -286,8 +317,27 @@ namespace RVTuk.Revit.AutoDimensions
             }
 
             var dimensionLine = ToTargetViewPlane(geometryLine, targetView);
-            var dimension = CreateDimension(
-                doc, targetView, dimensionLine, referenceArray, dimensionType);
+            Dimension? dimension;
+            try
+            {
+                dimension = CreateDimension(
+                    doc, targetView, dimensionLine, referenceArray, dimensionType);
+            }
+            catch when (ordered.Any(e => e.IsCeiling))
+            {
+                // Revit rejects the whole dimension over one reference it dislikes. A ceiling edge
+                // must not cost the string its walls.
+                tally.CeilingsDropped++;
+                referenceArray = ToReferenceArray(
+                    ordered.Where(e => !e.IsCeiling).SelectMany(e => e.References));
+                if (referenceArray.Size < 2)
+                {
+                    tally.Skipped++;
+                    return;
+                }
+                dimension = CreateDimension(
+                    doc, targetView, dimensionLine, referenceArray, dimensionType);
+            }
             dimension = RemoveCoincidentReferences(
                 doc, targetView, dimensionLine, dimension, dimensionType, tally);
             if (dimension == null)
@@ -298,6 +348,13 @@ namespace RVTuk.Revit.AutoDimensions
 
             AutoDimensionTracker.SetTrackedDimension(line, targetView.Id, dimension.Id);
             tally.Created++;
+        }
+
+        private static ReferenceArray ToReferenceArray(IEnumerable<Reference> references)
+        {
+            var array = new ReferenceArray();
+            foreach (var reference in references) array.Append(reference);
+            return array;
         }
 
         /// <summary>

@@ -15,7 +15,9 @@ namespace RVTuk.UI.AutoDimensions.ViewModels
 
         public LevelNodeViewModel(LevelScope scope)
         {
+            LevelId = scope.LevelId;
             LevelName = scope.LevelName;
+            BorrowedFrom = scope.BorrowedFrom;
             HasReferenceView = scope.HasReferenceView;
             Views = new ObservableCollection<ViewNodeViewModel>();
 
@@ -31,7 +33,11 @@ namespace RVTuk.UI.AutoDimensions.ViewModels
             }
         }
 
+        public long LevelId { get; }
         public string LevelName { get; }
+
+        /// <summary>The floor plan whose lines these ceiling plans use; null when they have their own.</summary>
+        public string? BorrowedFrom { get; }
         public bool HasReferenceView { get; }
         public bool HasNoReferenceView => !HasReferenceView;
         public string DisplayName => HasReferenceView ? LevelName : LevelName + "   — no reference view";
@@ -45,6 +51,7 @@ namespace RVTuk.UI.AutoDimensions.ViewModels
             {
                 SetProperty(ref _isExpanded, value);
                 OnPropertyChanged(nameof(ShowViews));
+                OnPropertyChanged(nameof(ShowBorrowed));
             }
         }
 
@@ -53,6 +60,7 @@ namespace RVTuk.UI.AutoDimensions.ViewModels
         /// collapsing is only about taming the length of a project with many levels.
         /// </summary>
         public bool ShowViews => HasReferenceView && IsExpanded;
+        public bool ShowBorrowed => ShowViews && BorrowedFrom != null;
 
         private bool _isChecked;
         public bool IsChecked

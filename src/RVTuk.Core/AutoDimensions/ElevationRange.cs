@@ -21,5 +21,13 @@ namespace RVTuk.Core.AutoDimensions
 
             return cutZ >= bottom - tolerance && cutZ <= top + tolerance;
         }
+
+        /// <summary>
+        /// Whether an element lies between a ceiling plan's cut plane and its top. A ceiling hangs
+        /// above the cut plane, so <see cref="CrossesCutPlane"/> would drop every one; without an
+        /// upper bound, every storey above would pile into the plan.
+        /// </summary>
+        public static bool Overlaps(double minZ, double maxZ, double bottomZ, double topZ, double tolerance) =>
+            Math.Max(minZ, maxZ) >= bottomZ - tolerance && Math.Min(minZ, maxZ) <= topZ + tolerance;
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -220,9 +220,9 @@ namespace RVTuk.Revit
                     return LevelDiscoveryHandler.Result;
                 };
 
-                Func<int, IReadOnlyList<long>, long, string> createDimensions = (mask, viewIds, dimensionTypeId) =>
+                Func<PlanKind, int, IReadOnlyList<long>, long, string> createDimensions = (kind, mask, viewIds, dimensionTypeId) =>
                 {
-                    CreateDimensionsHandler.Prepare(mask, viewIds, dimensionTypeId);
+                    CreateDimensionsHandler.Prepare(kind, mask, viewIds, dimensionTypeId);
                     CreateDimensionsEvent.Raise();
                     CreateDimensionsHandler.WaitForCompletion();
                     return CreateDimensionsHandler.Summary;

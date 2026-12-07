@@ -53,4 +53,14 @@ public class ElevationRangeTests
         // A transformed bounding box can hand back min/max the wrong way round.
         Assert.True(ElevationRange.CrossesCutPlane(10, 0, 4, Tolerance));
     }
+
+    [Theory]
+    [InlineData(9, 9.1, true)]    // an ordinary ceiling, above the cut plane
+    [InlineData(6, 7.5, true)]    // straddles the cut plane
+    [InlineData(2, 3, false)]     // the storey below
+    [InlineData(19, 19.1, false)] // the storey above
+    public void OverlapsKeepsWhatHangsBetweenCutAndTop(double min, double max, bool expected)
+    {
+        Assert.Equal(expected, ElevationRange.Overlaps(min, max, 7, 10, 1e-6));
+    }
 }

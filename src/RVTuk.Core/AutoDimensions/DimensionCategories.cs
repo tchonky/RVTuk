@@ -10,28 +10,24 @@ namespace RVTuk.Core.AutoDimensions
         Walls = 1,
         Doors = 2,
         Windows = 4,
-        // v2 — host objects needing top/bottom-face resolution. Present so the persisted mask
-        // has room for them; CategoryMask.FromMask clamps them off until that logic exists.
         Ceilings = 8,
-        Floors = 16,
     }
 
-    /// <summary>Round-trips the category set through the single int persisted per project.</summary>
+    /// <summary>Round-trips the category set through the single int persisted per tab.</summary>
     public static class CategoryMask
     {
-        /// <summary>The categories v1 can actually resolve references for.</summary>
-        public const DimensionCategories Supported =
-            DimensionCategories.Walls | DimensionCategories.Doors | DimensionCategories.Windows;
-
-        /// <summary>What a project with no persisted selection starts with.</summary>
-        public const DimensionCategories Default = Supported;
+        /// <summary>The categories a tab offers, which are also the ones it starts with.</summary>
+        public static DimensionCategories Supported(PlanKind kind) => kind == PlanKind.Ceiling
+            ? DimensionCategories.Walls | DimensionCategories.Ceilings
+            : DimensionCategories.Walls | DimensionCategories.Doors | DimensionCategories.Windows;
 
         public static int ToMask(DimensionCategories categories) => (int)categories;
 
         /// <summary>
-        /// Clamped to <see cref="Supported"/>: a mask carrying v2 or unknown bits (a newer build,
-        /// a hand-edited model) must never switch on behaviour this build doesn't implement.
+        /// Clamped to what the tab supports: a mask carrying other bits (a newer build, a
+        /// hand-edited model) must never switch on a category the tab does not show.
         /// </summary>
-        public static DimensionCategories FromMask(int mask) => (DimensionCategories)mask & Supported;
+        public static DimensionCategories FromMask(int mask, PlanKind kind) =>
+            (DimensionCategories)mask & Supported(kind);
     }
 }

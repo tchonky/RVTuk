@@ -10,6 +10,7 @@ namespace RVTuk.Revit.AutoDimensions
     {
         Wall,
         Opening,
+        CeilingEdge,
     }
 
     /// <summary>One element that may cross a reference line, tagged with how to dimension it.</summary>
@@ -18,6 +19,9 @@ namespace RVTuk.Revit.AutoDimensions
         public DimensionCandidateKind Kind { get; set; }
         public Wall? Wall { get; set; }
         public FamilyInstance? Instance { get; set; }
+
+        /// <summary>A ceiling edge's own reference: one mark, where walls and openings give two.</summary>
+        public Reference? Edge { get; set; }
 
         /// <summary>Null for host elements; the placing link instance for linked ones.</summary>
         public RevitLinkInstance? Link { get; set; }
@@ -139,6 +143,18 @@ namespace RVTuk.Revit.AutoDimensions
             {
                 var candidate = candidates.Items[index];
                 var segment = candidates.Segments[index];
+
+                if (candidate.Kind == DimensionCandidateKind.CeilingEdge)
+                {
+                    if (!ReferenceAlignment.CanDimension(
+                            lineStart, lineEnd, segment, ReferenceNormal.AcrossSegment))
+                        return null;
+
+                    var edge = candidate.Link == null
+                        ? candidate.Edge
+                        : candidate.Edge?.CreateLinkReference(candidate.Link);
+                    return edge == null ? null : new List<Reference> { edge };
+                }
 
                 Reference? first;
                 Reference? second;
@@ -284,6 +300,11 @@ namespace RVTuk.Revit.AutoDimensions
 
             if (categories.HasFlag(DimensionCategories.Windows))
                 AddOpenings(HostOpenings(doc, view, BuiltInCategory.OST_Windows), null, Transform.Identity, cutZ, accumulated);
+
+            if (categories.HasFlag(DimensionCategories.Ceilings))
+                AddCeilings(
+                    new FilteredElementCollector(doc, view.Id).OfClass(typeof(Ceiling)).Cast<Ceiling>(),
+                    null, Transform.Identity, cutZ, TopElevation(doc, view), accumulated);
         }
 
         /// <summary>
@@ -326,6 +347,11 @@ namespace RVTuk.Revit.AutoDimensions
 
                     if (categories.HasFlag(DimensionCategories.Windows))
                         AddOpenings(LinkOpenings(linkDoc, BuiltInCategory.OST_Windows), link, transform, cutZ, accumulated);
+
+                    if (categories.HasFlag(DimensionCategories.Ceilings))
+                        AddCeilings(
+                            new FilteredElementCollector(linkDoc).OfClass(typeof(Ceiling)).Cast<Ceiling>(),
+                            link, transform, cutZ, TopElevation(doc, view), accumulated);
                 }
                 catch
                 {
@@ -414,6 +440,110 @@ namespace RVTuk.Revit.AutoDimensions
                     },
                     segment,
                     CandidateMatch.Alongside);
+            }
+        }
+
+        /// <summary>
+        /// Every straight edge of each ceiling's underside, holes included, as a candidate of its
+        /// own. Edges rather than side faces, because a basic ceiling has no thickness and so no
+        /// side faces.
+        /// </summary>
+        private static void AddCeilings(
+            IEnumerable<Ceiling> ceilings,
+            RevitLinkInstance? link,
+            Transform transform,
+            double? cutZ,
+            double topZ,
+            Accumulator accumulated)
+        {
+            foreach (var ceiling in ceilings)
+            {
+                try
+                {
+                    if (cutZ != null && !HangsInView(ceiling, transform, cutZ.Value, topZ)) continue;
+
+                    foreach (var edge in UndersideEdges(ceiling))
+                    {
+                        if (edge.Reference == null || edge.AsCurve() is not Line line) continue;
+
+                        accumulated.Add(
+                            new DimensionCandidate
+                            {
+                                Kind = DimensionCandidateKind.CeilingEdge,
+                                Edge = edge.Reference,
+                                Link = link,
+                            },
+                            new WallCandidate(
+                                ToXyPoint(transform.OfPoint(line.GetEndPoint(0))),
+                                ToXyPoint(transform.OfPoint(line.GetEndPoint(1)))),
+                            CandidateMatch.Crossing);
+                    }
+                }
+                catch
+                {
+                    // One unreadable ceiling never costs the view its other dimensions.
+                }
+            }
+        }
+
+        private static IEnumerable<Edge> UndersideEdges(Ceiling ceiling)
+        {
+            var geometry = ceiling.get_Geometry(new Options { ComputeReferences = true });
+            if (geometry == null) return Enumerable.Empty<Edge>();
+
+            var faces = geometry.OfType<Solid>()
+                .SelectMany(s => s.Faces.Cast<Face>())
+                .OfType<PlanarFace>()
+                .ToList();
+
+            // A ceiling without thickness may report its one face looking up.
+            var underside = faces.Where(f => f.FaceNormal.Z < -0.1).ToList();
+            if (underside.Count == 0) underside = faces.Where(f => f.FaceNormal.Z > 0.1).ToList();
+
+            return underside.SelectMany(f => f.EdgeLoops.Cast<EdgeArray>()).SelectMany(l => l.Cast<Edge>());
+        }
+
+        private static bool HangsInView(Element element, Transform transform, double cutZ, double topZ)
+        {
+            var box = element.get_BoundingBox(null);
+            if (box == null) return true;
+
+            var boxTransform = box.Transform ?? Transform.Identity;
+            return ElevationRange.Overlaps(
+                transform.OfPoint(boxTransform.OfPoint(box.Min)).Z,
+                transform.OfPoint(boxTransform.OfPoint(box.Max)).Z,
+                cutZ, topZ, CutPlaneTolerance);
+        }
+
+        /// <summary>
+        /// The top of the view's range. When that is Unlimited, the next level up, so the ceilings
+        /// of the storeys above stay out; with no level above there is nothing to keep out.
+        /// </summary>
+        private static double TopElevation(Document doc, View view)
+        {
+            if (view is not ViewPlan { GenLevel: { } viewLevel } plan) return double.MaxValue;
+
+            var above = new FilteredElementCollector(doc)
+                .OfClass(typeof(Level))
+                .Cast<Level>()
+                .Select(l => l.Elevation)
+                .Where(e => e > viewLevel.Elevation + CutPlaneTolerance)
+                .DefaultIfEmpty(double.MaxValue)
+                .Min();
+
+            try
+            {
+                var range = plan.GetViewRange();
+                var topId = range.GetLevelId(PlanViewPlane.TopClipPlane);
+                if (topId == PlanViewRange.Unlimited) return above;
+
+                var offset = range.GetOffset(PlanViewPlane.TopClipPlane);
+                if (topId == PlanViewRange.LevelAbove) return above + offset;
+                return ((doc.GetElement(topId) as Level)?.Elevation ?? viewLevel.Elevation) + offset;
+            }
+            catch
+            {
+                return above;
             }
         }
 

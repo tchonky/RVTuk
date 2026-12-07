@@ -18,14 +18,17 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
     public class CreateDimensionsEventHandler : IExternalEventHandler
     {
         private readonly ManualResetEventSlim _done = new(false);
+        private PlanKind _kind;
         private int _categoryMask;
         private IReadOnlyList<long> _checkedViewIds = Array.Empty<long>();
         private long _dimensionTypeId;
 
         public string Summary { get; private set; } = string.Empty;
 
-        public void Prepare(int categoryMask, IReadOnlyList<long> checkedViewIds, long dimensionTypeId)
+        public void Prepare(
+            PlanKind kind, int categoryMask, IReadOnlyList<long> checkedViewIds, long dimensionTypeId)
         {
+            _kind = kind;
             _categoryMask = categoryMask;
             _checkedViewIds = checkedViewIds;
             _dimensionTypeId = dimensionTypeId;
@@ -61,7 +64,7 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
 
         private string Run(Document doc)
         {
-            var categories = CategoryMask.FromMask(_categoryMask);
+            var categories = CategoryMask.FromMask(_categoryMask, _kind);
             var selectedViewIds = new HashSet<long>(_checkedViewIds);
             // Resolved once for the whole fan-out. Null when nothing was chosen or the chosen
             // type has since been deleted — the runner then falls back to each view's default.
@@ -71,7 +74,7 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
 
             // Re-discovered here rather than trusting the pane's snapshot: the model may have
             // changed since the tree was populated.
-            var scopes = LevelScopeFinder.Find(doc);
+            var scopes = LevelScopeFinder.Find(doc, _kind);
             var levelsWithoutReferenceView = scopes.Count(s => !s.HasReferenceView);
 
             var report = new StringBuilder();
@@ -86,6 +89,8 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
                 try
                 {
                     DimensionLineStyle.EnsureExists(doc);
+
+                    var allStrings = DimensionRunner.CollectAllStrings(doc);
 
                     foreach (var scope in scopes)
                     {
@@ -104,6 +109,8 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
                         {
                             if (doc.GetElement(new ElementId(viewInfo.ViewId)) is not View targetView) continue;
 
+                            DimensionRunner.DeleteLeftovers(doc, allStrings, stringLines, targetView);
+
                             var tally = new DimensionRunTally();
                             DimensionRunner.RunPair(
                                 doc, stringLines, refLines, targetView, categories,
@@ -114,6 +121,7 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
                             totals.ExcludedNotCut += tally.ExcludedNotCut;
                             totals.ExcludedNoReferences += tally.ExcludedNoReferences;
                             totals.CoincidentMerged += tally.CoincidentMerged;
+                            totals.CeilingsDropped += tally.CeilingsDropped;
                             totals.RefLinesUnattached += tally.RefLinesUnattached;
                             totals.RefLinesUnresolved += tally.RefLinesUnresolved;
                             report.AppendLine(
@@ -123,7 +131,7 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
                     }
 
                     ScopeSelectionStore.Write(
-                        doc, _categoryMask, _checkedViewIds, _dimensionTypeId);
+                        doc, _kind, _categoryMask, _checkedViewIds, _dimensionTypeId);
                 }
                 catch
                 {
@@ -161,6 +169,8 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
                 report.AppendLine($"  • {totals.ExcludedNoReferences} crossing(s) with no usable reference — a curtain or stacked wall (which report no side faces), or a door/window whose jambs lie parallel to the line (a line crossing a wall cannot measure the openings in it).");
             if (totals.CoincidentMerged > 0)
                 report.AppendLine($"  • {totals.CoincidentMerged} reference(s) merged for sharing a position along the line (joined walls).");
+            if (totals.CeilingsDropped > 0)
+                report.AppendLine($"  • Ceiling edges on {totals.CeilingsDropped} line(s) — Revit did not accept them, so only the rest was dimensioned.");
             if (totals.RefLinesUnattached > 0)
                 report.AppendLine($"  • {totals.RefLinesUnattached} reference line(s) touching no dimension string — draw one from a wall end to the string it should mark.");
             if (totals.RefLinesUnresolved > 0)

@@ -13,36 +13,13 @@
 
     <DockPanel Background="{StaticResource Brush.Bg}" LastChildFill="True">
 
-        <TextBlock DockPanel.Dock="Top"
-                   Text="REFERENCE CATEGORIES"
-                   Foreground="{StaticResource Brush.TextMuted}"
-                   FontSize="10" FontWeight="SemiBold"
-                   Margin="10,10,10,4"/>
-
-        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Categories}" Margin="10,0,10,8">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <WrapPanel/>
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                    <CheckBox Content="{Binding Name}"
-                              IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                              IsEnabled="{Binding IsEnabled}"
-                              ToolTip="{Binding ToolTip}"
-                              Margin="0,2,14,2"/>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
         <Border DockPanel.Dock="Bottom"
                 Background="{StaticResource Brush.Panel}"
                 BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,1,0,0"
                 Padding="10,8">
             <StackPanel>
-                <Button Content="Create Dimensions"
-                        Command="{Binding CreateDimensionsCommand}"
+                <Button Content="{Binding RunLabel}"
+                        Command="{Binding RunCommand}"
                         Padding="10,5"
                         HorizontalAlignment="Stretch"/>
                 <TextBlock Text="{Binding StatusMessage}"
@@ -52,84 +29,129 @@
             </StackPanel>
         </Border>
 
-        <StackPanel DockPanel.Dock="Top" Margin="10,0,10,10"
-                    ToolTip="The type given to every dimension this tool creates. Tick 'Show Opening Height' on it in Revit and doors and windows print their height under their width.">
-            <TextBlock Text="DIMENSION TYPE"
-                       Foreground="{StaticResource Brush.TextMuted}"
-                       FontSize="10" FontWeight="SemiBold"
-                       Margin="0,0,0,4"/>
-            <ComboBox ItemsSource="{Binding DimensionTypes}"
-                      SelectedItem="{Binding SelectedDimensionType, Mode=TwoWay}"
-                      DisplayMemberPath="Name"/>
-        </StackPanel>
+        <TabControl ItemsSource="{Binding Tabs}"
+                    SelectedItem="{Binding SelectedTab, Mode=TwoWay}"
+                    DisplayMemberPath="Name">
+            <TabControl.ContentTemplate>
+                <DataTemplate>
+                    <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Top"
+                               Text="REFERENCE CATEGORIES"
+                               Foreground="{StaticResource Brush.TextMuted}"
+                               FontSize="10" FontWeight="SemiBold"
+                               Margin="10,10,10,4"/>
 
-        <TextBlock DockPanel.Dock="Top"
-                   Text="LEVELS AND TARGET VIEWS"
-                   Foreground="{StaticResource Brush.TextMuted}"
-                   FontSize="10" FontWeight="SemiBold"
-                   Margin="10,0,10,4"/>
+                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Categories}" Margin="10,0,10,8">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding Name}"
+                                          IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                          Margin="0,2,14,2"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-        <Border Background="{StaticResource Brush.Input}"
-                BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
-                Margin="10,0,10,8">
-            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding Levels}" Margin="6">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="0,0,0,8">
-                                <StackPanel Orientation="Horizontal">
-                                    <ToggleButton IsChecked="{Binding IsExpanded, Mode=TwoWay}"
-                                                  Focusable="False"
-                                                  VerticalAlignment="Center"
-                                                  ToolTip="Collapse or expand this level's views"
-                                                  Visibility="{Binding HasReferenceView, Converter={StaticResource BoolVis}}">
-                                        <ToggleButton.Template>
-                                            <ControlTemplate TargetType="ToggleButton">
-                                                <Border Background="Transparent" Padding="2,0">
-                                                    <TextBlock x:Name="Glyph" Text="&#x25BE;"
-                                                               Foreground="{StaticResource Brush.TextMuted}"
-                                                               FontSize="10" Width="10"
-                                                               TextAlignment="Center"/>
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsChecked" Value="False">
-                                                        <Setter TargetName="Glyph" Property="Text" Value="&#x25B8;"/>
-                                                    </Trigger>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Glyph" Property="Foreground"
-                                                                Value="{StaticResource Brush.Text}"/>
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </ToggleButton.Template>
-                                    </ToggleButton>
-                                    <CheckBox Content="{Binding LevelName}"
-                                              IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                                              FontWeight="SemiBold"
-                                              Visibility="{Binding HasReferenceView, Converter={StaticResource BoolVis}}"/>
-                                    <TextBlock Text="{Binding DisplayName}"
-                                               Foreground="{StaticResource Brush.Warning}"
-                                               FontWeight="SemiBold"
-                                               TextWrapping="Wrap"
-                                               Visibility="{Binding HasNoReferenceView, Converter={StaticResource BoolVis}}"/>
-                                </StackPanel>
-                                <ItemsControl ItemsSource="{Binding Views}"
-                                              Margin="18,2,0,0"
-                                              Visibility="{Binding ShowViews, Converter={StaticResource BoolVis}}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <CheckBox Content="{Binding DisplayName}"
-                                                      IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                                                      Margin="0,1"/>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-        </Border>
+                    <StackPanel DockPanel.Dock="Top" Margin="10,0,10,10"
+                                ToolTip="The type given to every dimension this tool creates. Tick 'Show Opening Height' on it in Revit and doors and windows print their height under their width.">
+                        <TextBlock Text="DIMENSION TYPE"
+                                   Foreground="{StaticResource Brush.TextMuted}"
+                                   FontSize="10" FontWeight="SemiBold"
+                                   Margin="0,0,0,4"/>
+                        <ComboBox ItemsSource="{Binding DimensionTypes}"
+                                  SelectedItem="{Binding SelectedDimensionType, Mode=TwoWay}"
+                                  DisplayMemberPath="Name"/>
+                    </StackPanel>
+
+                    <DockPanel DockPanel.Dock="Top" Margin="10,0,10,4">
+                        <Button DockPanel.Dock="Right" Content="&#x27F3;"
+                                Command="{Binding DataContext.RefreshCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                ToolTip="Read the project's levels and lines again"
+                                AutomationProperties.Name="Refresh"
+                                Padding="5,0"/>
+                        <TextBlock Text="LEVELS AND TARGET VIEWS"
+                                   Foreground="{StaticResource Brush.TextMuted}"
+                                   FontSize="10" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <Border Background="{StaticResource Brush.Input}"
+                            BorderBrush="{StaticResource Brush.Border}" BorderThickness="1"
+                            Margin="10,0,10,8">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Levels}" Margin="6">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,8">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ToggleButton IsChecked="{Binding IsExpanded, Mode=TwoWay}"
+                                                              Focusable="False"
+                                                              VerticalAlignment="Center"
+                                                              ToolTip="Collapse or expand this level's views"
+                                                              Visibility="{Binding HasReferenceView, Converter={StaticResource BoolVis}}">
+                                                    <ToggleButton.Template>
+                                                        <ControlTemplate TargetType="ToggleButton">
+                                                            <Border Background="Transparent" Padding="2,0">
+                                                                <TextBlock x:Name="Glyph" Text="&#x25BE;"
+                                                                           Foreground="{StaticResource Brush.TextMuted}"
+                                                                           FontSize="10" Width="10"
+                                                                           TextAlignment="Center"/>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsChecked" Value="False">
+                                                                    <Setter TargetName="Glyph" Property="Text" Value="&#x25B8;"/>
+                                                                </Trigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Glyph" Property="Foreground"
+                                                                            Value="{StaticResource Brush.Text}"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </ToggleButton.Template>
+                                                </ToggleButton>
+                                                <CheckBox Content="{Binding LevelName}"
+                                                          IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                          FontWeight="SemiBold"
+                                                          Visibility="{Binding HasReferenceView, Converter={StaticResource BoolVis}}"/>
+                                                <TextBlock Text="{Binding DisplayName}"
+                                                           Foreground="{StaticResource Brush.Warning}"
+                                                           FontWeight="SemiBold"
+                                                           TextWrapping="Wrap"
+                                                           Visibility="{Binding HasNoReferenceView, Converter={StaticResource BoolVis}}"/>
+                                            </StackPanel>
+                                            <!-- Two text blocks: a Hebrew view name must not reorder the English before it. -->
+                                            <WrapPanel Margin="18,1,0,0"
+                                                       Visibility="{Binding ShowBorrowed, Converter={StaticResource BoolVis}}">
+                                                <TextBlock Text="uses the lines of" Margin="0,0,4,0"
+                                                           Foreground="{StaticResource Brush.TextMuted}" FontSize="11"/>
+                                                <TextBlock Text="{Binding BorrowedFrom}" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource Brush.TextMuted}" FontSize="11"/>
+                                            </WrapPanel>
+                                            <ItemsControl ItemsSource="{Binding Views}"
+                                                          Margin="18,2,0,0"
+                                                          Visibility="{Binding ShowViews, Converter={StaticResource BoolVis}}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <CheckBox Content="{Binding DisplayName}"
+                                                                  IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                                  Margin="0,1"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Border>
+                    </DockPanel>
+                </DataTemplate>
+            </TabControl.ContentTemplate>
+        </TabControl>
     </DockPanel>
 </UserControl>

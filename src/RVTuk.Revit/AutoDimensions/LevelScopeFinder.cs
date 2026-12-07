@@ -14,7 +14,7 @@ namespace RVTuk.Revit.AutoDimensions
     /// </summary>
     public static class LevelScopeFinder
     {
-        public static IReadOnlyList<LevelScope> Find(Document doc)
+        public static IReadOnlyList<LevelScope> Find(Document doc, PlanKind kind)
         {
             var planViews = new FilteredElementCollector(doc)
                 .OfClass(typeof(ViewPlan))
@@ -37,18 +37,14 @@ namespace RVTuk.Revit.AutoDimensions
             {
                 if (doc.GetElement(group.Key) is not Level level) continue;
 
-                // Ascending ElementId: arbitrary but deterministic, per the spec — a level is only
-                // expected to hold one reference view, and the first found wins if it holds more.
-                // The reference view is chosen from THIS order; the tree is sorted for display
-                // afterwards, so renaming a view can never change which one is the reference.
-                var views = group.OrderBy(v => v.Id.Value).ToList();
-                var referenceView = views.FirstOrDefault(v => viewsOwningReferenceLines.Contains(v.Id));
+                var views = group.Select(v => new PlanViewInfo(
+                    v.Id.Value,
+                    v.Name,
+                    v.ViewType == ViewType.CeilingPlan ? PlanKind.Ceiling : PlanKind.Floor,
+                    viewsOwningReferenceLines.Contains(v.Id))).ToList();
 
-                scopes.Add((level.Elevation, new LevelScope(
-                    level.Id.Value,
-                    level.Name,
-                    referenceView?.Id.Value,
-                    ScopeViewOrder.Sort(views.Select(v => new ScopeViewInfo(v.Id.Value, v.Name))))));
+                var scope = LevelScopeBuilder.Build(level.Id.Value, level.Name, views, kind);
+                if (scope != null) scopes.Add((level.Elevation, scope));
             }
 
             return scopes

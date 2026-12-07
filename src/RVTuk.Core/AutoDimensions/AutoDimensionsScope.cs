@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace RVTuk.Core.AutoDimensions
 {
-    /// <summary>What the pane persisted on its last successful run; null when it never ran.</summary>
+    /// <summary>What one tab persisted on its last successful run; null when it never ran.</summary>
     public record ScopeSelection(
         int CategoryMask,
         IReadOnlyList<long> CheckedViewIds,
@@ -16,9 +16,17 @@ namespace RVTuk.Core.AutoDimensions
     /// </summary>
     public record DimensionTypeInfo(long Id, string Name);
 
-    /// <summary>Everything one discovery pass tells the pane about the open project.</summary>
+    /// <summary>One tab's levels and what it last ran.</summary>
+    public record PlanTabScope(IReadOnlyList<LevelScope> Levels, ScopeSelection? Selection);
+
+    /// <summary>
+    /// Everything one discovery pass tells the pane about the open project.
+    /// <see cref="ProjectKey"/> tells a refresh of the same project (keep the unsaved ticks) from
+    /// a switch to another one (view ids mean nothing there).
+    /// </summary>
     public record AutoDimensionsScope(
-        IReadOnlyList<LevelScope> Levels,
-        ScopeSelection? Selection,
+        string ProjectKey,
+        PlanTabScope Floor,
+        PlanTabScope Ceiling,
         IReadOnlyList<DimensionTypeInfo> DimensionTypes);
 }
