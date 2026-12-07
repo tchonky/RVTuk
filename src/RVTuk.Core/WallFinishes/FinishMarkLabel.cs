@@ -29,11 +29,13 @@ namespace RVTuk.Core.WallFinishes
             return onPaper * viewScale <= lineLength;
         }
 
-        /// <summary>Folds a direction from (−π, π] into (−π/2, π/2], so the text never reads upside down.</summary>
+        /// <summary>Folds a direction from (−π, π] into (−π/2, π/2], so the text never reads upside down.
+        /// A vertical line a hair off true still reads upwards, like its neighbours.</summary>
         public static double ReadableAngle(double angle)
         {
-            if (angle > Math.PI / 2) return angle - Math.PI;
-            if (angle <= -Math.PI / 2) return angle + Math.PI;
+            const double hair = 0.001;
+            if (angle > Math.PI / 2 + hair) return angle - Math.PI;
+            if (angle <= -Math.PI / 2 + hair) return angle + Math.PI;
             return angle;
         }
 

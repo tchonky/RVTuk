@@ -127,4 +127,6 @@ with the lines on a re-run.
   faces, an arc wall, a wall with a narrow niche), close to the line without touching it; check that the Mark is read from `ALL_MODEL_MARK` (else from a parameter named
   "Mark"); (2) a material without a Mark → no text; (3) a short return (e.g. a 15 cm jamb) → no
   text, a long one → text; (4) run again → texts not doubled; a text drawn by hand stays; (5) at
-  1:100 the codes in a corridor are still readable.
+  1:100 the codes in a corridor are still readable; (6) in a plan turned to True North or with a
+  rotated crop, the codes still run along their lines. If they float too far off the line, the text
+  type's Leader/Border Offset adds to `MarkGap`: set that to 0.

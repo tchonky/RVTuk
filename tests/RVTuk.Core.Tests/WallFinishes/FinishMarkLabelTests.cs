@@ -27,6 +27,8 @@ public class FinishMarkLabelTests
     [InlineData(0, 0)]
     [InlineData(Math.PI / 2, Math.PI / 2)]
     [InlineData(-Math.PI / 2, Math.PI / 2)]
+    [InlineData(Math.PI / 2 + 1e-6, Math.PI / 2 + 1e-6)] // a hair off vertical: still read upwards
+    [InlineData(-Math.PI / 2 + 1e-6, Math.PI / 2 + 1e-6)]
     [InlineData(Math.PI, 0)]
     [InlineData(3 * Math.PI / 4, -Math.PI / 4)]
     [InlineData(-3 * Math.PI / 4, Math.PI / 4)]
