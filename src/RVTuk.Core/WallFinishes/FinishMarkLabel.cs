@@ -3,8 +3,8 @@ using System;
 namespace RVTuk.Core.WallFinishes
 {
     /// <summary>
-    /// The material's Mark written in the middle of each finish line: whether it fits on the line,
-    /// and the angle it is drawn at.
+    /// The material's Mark written beside the middle of each finish line: whether it fits along the
+    /// line, the angle it is drawn at, and which way it stands off the line.
     /// </summary>
     public static class FinishMarkLabel
     {
@@ -36,5 +36,12 @@ namespace RVTuk.Core.WallFinishes
             if (angle <= -Math.PI / 2) return angle + Math.PI;
             return angle;
         }
+
+        /// <summary>
+        /// Whether a text on the line's open side stands above the line as it is read, rather than
+        /// hanging below it. Left of the line is above, unless the text was turned round to be readable.
+        /// </summary>
+        public static bool SitsAbove(double direction, bool openOnLeft) =>
+            (ReadableAngle(direction) == direction) == openOnLeft;
     }
 }

@@ -118,12 +118,13 @@
 
 ## Addendum 2026-11-30: material codes on the lines
 
-Built: each line gets its material's Mark as a `_DP-Mat Mark` text at its middle, along it, when the
-code fits (`RVTuk.Core/WallFinishes/FinishMarkLabel`, tested); the texts carry the run's mark and go
+Built: each line gets its material's Mark as a `_DP-Mat Mark` text beside its middle, on the side away
+from the wall (since 2026-12-07; first centred on the line), along it, when the code fits (`RVTuk.Core/WallFinishes/FinishMarkLabel`, tested); the texts carry the run's mark and go
 with the lines on a re-run.
 
-- [ ] **Revit check:** (1) a material with a Mark → its code on every line of it, centred, readable,
-  masking the line; check that the Mark is read from `ALL_MODEL_MARK` (else from a parameter named
+- [ ] **Revit check:** (1) a material with a Mark → its code on every line of it, beside the line's
+  middle, readable, always on the side away from the wall (walls drawn in all four directions, both
+  faces, an arc wall, a wall with a narrow niche), close to the line without touching it; check that the Mark is read from `ALL_MODEL_MARK` (else from a parameter named
   "Mark"); (2) a material without a Mark → no text; (3) a short return (e.g. a 15 cm jamb) → no
   text, a long one → text; (4) run again → texts not doubled; a text drawn by hand stays; (5) at
-  1:100 the codes do not cover the wall in an unreadable way — else move them beside the line.
+  1:100 the codes in a corridor are still readable.

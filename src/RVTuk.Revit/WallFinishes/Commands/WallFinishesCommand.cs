@@ -11,14 +11,17 @@ namespace RVTuk.Revit.WallFinishes.Commands
 {
     /// <summary>
     /// Wall Finishes: in the active floor plan, a detail line 10 cm off every exposed wall face,
-    /// on a line style named after the face's finish, with the material's Mark written in its
-    /// middle when it fits, then the legend view rebuilt. Re-running replaces this view's lines
+    /// on a line style named after the face's finish, with the material's Mark written beside
+    /// its middle when it fits, then the legend view rebuilt. Re-running replaces this view's lines
     /// and their texts. One undo step; runs in the command's API context.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class WallFinishesCommand : IExternalCommand
     {
         private const string Title = "Wall Finishes";
+
+        /// <summary>Between a line and its code: 1 mm on paper.</summary>
+        private const double MarkGap = 1 / 304.8;
 
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
@@ -114,7 +117,7 @@ namespace RVTuk.Revit.WallFinishes.Commands
                         if (code.Length == 0) continue;
                         markType ??= FinishMarkTextType.EnsureExists(doc);
                         if (markType == null) continue;
-                        note = WriteMark(doc, view, placed, code, markType);
+                        note = WriteMark(doc, view, placed, line.OpenOnLeft, code, markType);
                         note?.SetEntity(mark);
                     }
                     catch (Exception)
@@ -178,24 +181,28 @@ namespace RVTuk.Revit.WallFinishes.Commands
         }
 
         /// <summary>
-        /// The code centred on the middle of the line and turned along it, never upside down; null
-        /// when the line is too short for it at the view's scale.
+        /// The code beside the middle of the line, on the side away from the wall, turned along it
+        /// and never upside down; null when the line is too short for it at the view's scale.
         /// </summary>
-        private static TextNote? WriteMark(Document doc, View view, Curve curve, string code, TextNoteType type)
+        private static TextNote? WriteMark(Document doc, View view, Curve curve, bool openOnLeft, string code, TextNoteType type)
         {
             double size = type.get_Parameter(BuiltInParameter.TEXT_SIZE)?.AsDouble() ?? 0;
             double widthScale = type.get_Parameter(BuiltInParameter.TEXT_WIDTH_SCALE)?.AsDouble() ?? 1;
             if (!FinishMarkLabel.Fits(code, curve.Length, size, widthScale, view.Scale)) return null;
 
             var middle = curve.ComputeDerivatives(0.5, true);
-            var tangent = middle.BasisX;
+            var tangent = middle.BasisX.Normalize();
+            double direction = Math.Atan2(tangent.Y, tangent.X);
+            var left = new XYZ(-tangent.Y, tangent.X, 0);
+            var anchor = middle.Origin + (openOnLeft ? left : -left) * (MarkGap * view.Scale);
             var options = new TextNoteOptions(type.Id)
             {
                 HorizontalAlignment = HorizontalTextAlignment.Center,
-                VerticalAlignment = VerticalTextAlignment.Middle,
-                Rotation = FinishMarkLabel.ReadableAngle(Math.Atan2(tangent.Y, tangent.X)),
+                VerticalAlignment = FinishMarkLabel.SitsAbove(direction, openOnLeft)
+                    ? VerticalTextAlignment.Bottom : VerticalTextAlignment.Top,
+                Rotation = FinishMarkLabel.ReadableAngle(direction),
             };
-            return TextNote.Create(doc, view.Id, middle.Origin, code, options);
+            return TextNote.Create(doc, view.Id, anchor, code, options);
         }
 
         private static GraphicsStyle? StyleFor(Document doc, ElementId materialId)

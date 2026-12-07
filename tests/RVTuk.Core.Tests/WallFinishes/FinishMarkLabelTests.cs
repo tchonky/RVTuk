@@ -32,4 +32,14 @@ public class FinishMarkLabelTests
     [InlineData(-3 * Math.PI / 4, Math.PI / 4)]
     public void TextNeverReadsUpsideDown(double direction, double expected) =>
         Assert.Equal(expected, FinishMarkLabel.ReadableAngle(direction), 9);
+
+    [Theory]
+    [InlineData(0, true, true)]             // running right, open above
+    [InlineData(0, false, false)]           // running right, open below
+    [InlineData(Math.PI, true, false)]      // running left, its left is below
+    [InlineData(Math.PI, false, true)]
+    [InlineData(Math.PI / 2, true, true)]   // running up, read upwards: its left is above the text
+    [InlineData(-Math.PI / 2, true, false)] // running down, still read upwards
+    public void TheTextStandsOnTheOpenSide(double direction, bool openOnLeft, bool above) =>
+        Assert.Equal(above, FinishMarkLabel.SitsAbove(direction, openOnLeft));
 }

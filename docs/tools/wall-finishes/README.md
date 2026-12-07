@@ -28,14 +28,14 @@ appears, in the material's own colour with a solid pattern. Set a pattern (or a 
 white finishes) once in Object Styles; the tool never changes a style that exists.
 
 **Material codes.** Each line carries its material's **Mark** (Material Browser → Identity) as a
-text centred on its middle and turned along it, never upside down. A material without a Mark gets
+text beside its middle, on the side away from the wall, turned along it and never upside down. A material without a Mark gets
 no text, and neither does a line too short for its code at the view's scale (with half a text
 height clear at each end — an estimate from the code's length, the text size and width factor,
 since Revit gives no width before a text exists; after changing the view's scale, run again).
 The texts use the text type `_DP-Mat Mark`, made the first time from the default text type with
-an opaque background, so the code masks the line under it; set its size or background once in the
-project, the tool never changes it again. At 1:100 a normal-sized opaque text can reach the wall
-face 10 cm away.
+a transparent background; set its size or background once in the project, the tool never changes
+it again. (A project where a build before 2026-12-07 ran has it opaque.) The tool does not check
+what else is there: in a narrow space at a small scale, codes can run into the opposite wall's.
 
 **Not handled:** linked models, curtain walls, walls the cut plane does not cut, columns
 interrupting a face (the line follows the wall's own outline), walls of one build-up that do not

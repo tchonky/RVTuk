@@ -16,6 +16,9 @@ namespace RVTuk.Revit.WallFinishes
         /// where the openings could not be removed and the line breaks at each one instead.
         /// </summary>
         public bool Skip;
+
+        /// <summary>On an offset line: whether the open space, not the wall, is to its left as it runs.</summary>
+        public bool OpenOnLeft;
     }
 
     /// <summary>A closed loop of the outline, and the merged section's face it bounds.</summary>

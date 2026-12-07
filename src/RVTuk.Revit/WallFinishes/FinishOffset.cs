@@ -38,7 +38,7 @@ namespace RVTuk.Revit.WallFinishes
                 if (line.Skip) continue;
                 var runs = ClearRuns(line.Edge, allEdges, out bool cut);
                 if (cut) rough = true;
-                result.AddRange(runs.Select(r => new FinishEdge { Edge = r, MaterialId = line.MaterialId }));
+                result.AddRange(runs.Select(r => new FinishEdge { Edge = r, MaterialId = line.MaterialId, OpenOnLeft = line.OpenOnLeft }));
             }
             return result;
         }
@@ -116,7 +116,7 @@ namespace RVTuk.Revit.WallFinishes
 
                     var away = (point - projection.XYZPoint).Normalize();
                     onOpenSide = !OnFace(loop.Face, projection.XYZPoint + away * Probe);
-                    return new FinishEdge { Edge = curve, MaterialId = edge.MaterialId, Skip = edge.Skip };
+                    return new FinishEdge { Edge = curve, MaterialId = edge.MaterialId, Skip = edge.Skip, OpenOnLeft = IsLeft(tangent, away) };
                 }
             }
 
@@ -136,7 +136,7 @@ namespace RVTuk.Revit.WallFinishes
                 if (Math.Abs(across.GetLength() - Distance) > Tolerance) continue;
 
                 onOpenSide = !OnFace(loop.Face, Mid(line) + across.Normalize() * Probe);
-                return new FinishEdge { Edge = curve, MaterialId = edge.MaterialId, Skip = edge.Skip };
+                return new FinishEdge { Edge = curve, MaterialId = edge.MaterialId, Skip = edge.Skip, OpenOnLeft = IsLeft(direction, across) };
             }
             return new FinishEdge { Edge = curve, Skip = true }; // no edge to take a finish from
         }
@@ -188,7 +188,9 @@ namespace RVTuk.Revit.WallFinishes
                     curve = Line.CreateBound(starts[i], ends[i]);
                 }
                 if (curve == null) continue;
-                result.Add(new FinishEdge { Edge = curve, MaterialId = loop.Edges[i].MaterialId, Skip = loop.Edges[i].Skip });
+                // From the edge to the line as first moved: trimming slides the middle along.
+                bool left = IsLeft(Tangent(moved[i]!, 0.5), Mid(moved[i]!) - Mid(loop.Edges[i].Edge));
+                result.Add(new FinishEdge { Edge = curve, MaterialId = loop.Edges[i].MaterialId, Skip = loop.Edges[i].Skip, OpenOnLeft = left });
             }
             return result;
         }
@@ -331,6 +333,8 @@ namespace RVTuk.Revit.WallFinishes
 #else
             a.Intersect(b) == SetComparisonResult.Overlap;
 #endif
+
+        private static bool IsLeft(XYZ along, XYZ toward) => along.X * toward.Y - along.Y * toward.X > 0;
 
         private static XYZ Mid(Curve curve) => curve.Evaluate(0.5, true);
 

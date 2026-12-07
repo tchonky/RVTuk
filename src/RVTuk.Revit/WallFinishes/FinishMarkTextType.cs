@@ -5,8 +5,8 @@ namespace RVTuk.Revit.WallFinishes
 {
     /// <summary>
     /// The text type ("_DP-Mat Mark") of the material codes Wall Finishes writes on its lines.
-    /// Created from the document's default text type with an opaque background, so a code centred
-    /// on its line masks the line under it. Found by name; an existing type is left as the user set
+    /// Created from the document's default text type with a transparent background, so a code
+    /// beside its line never masks the line. Found by name; an existing type is left as the user set
     /// it (size, font, background).
     /// </summary>
     public static class FinishMarkTextType
@@ -25,7 +25,7 @@ namespace RVTuk.Revit.WallFinishes
             if (source == null) return null;
 
             var created = (TextNoteType)source.Duplicate(Name);
-            created.get_Parameter(BuiltInParameter.TEXT_BACKGROUND)?.Set((int)TextElementBackground.TBGR_OPAQUE);
+            created.get_Parameter(BuiltInParameter.TEXT_BACKGROUND)?.Set((int)TextElementBackground.TBGR_TRANSPARENT);
             return created;
         }
     }
