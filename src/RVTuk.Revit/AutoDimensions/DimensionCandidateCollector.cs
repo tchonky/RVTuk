@@ -452,8 +452,9 @@ namespace RVTuk.Revit.AutoDimensions
         }
 
         /// <summary>
-        /// Every straight edge of each ceiling's underside, holes included, as a candidate of its
-        /// own. Edges rather than side faces, because a basic ceiling has no thickness and so no
+        /// Every straight line of each ceiling's drawn outline, sketched holes included, as a
+        /// candidate of its own, measured at the underside edge lying on it. What light fixtures
+        /// and other elements cut into the ceiling is not in the outline, so it is ignored. Edges rather than side faces, because a basic ceiling has no thickness and so no
         /// side faces.
         /// </summary>
         private static void AddCeilings(
@@ -476,20 +477,18 @@ namespace RVTuk.Revit.AutoDimensions
                     }
 
                     var countBefore = accumulated.Items.Count;
-                    foreach (var edge in UndersideEdges(ceiling))
+                    foreach (var (reference, segment) in OutlineEdges(ceiling))
                     {
-                        if (edge.Reference == null || edge.AsCurve() is not Line line) continue;
-
                         accumulated.Add(
                             new DimensionCandidate
                             {
                                 Kind = DimensionCandidateKind.CeilingEdge,
-                                Edge = edge.Reference,
+                                Edge = reference,
                                 Link = link,
                             },
                             new WallCandidate(
-                                ToXyPoint(transform.OfPoint(line.GetEndPoint(0))),
-                                ToXyPoint(transform.OfPoint(line.GetEndPoint(1)))),
+                                ToXyPoint(transform.OfPoint(new XYZ(segment.Start.X, segment.Start.Y, 0))),
+                                ToXyPoint(transform.OfPoint(new XYZ(segment.End.X, segment.End.Y, 0)))),
                             CandidateMatch.Crossing);
                     }
                     if (accumulated.Items.Count == countBefore) accumulated.ExcludedCeilings++;
@@ -501,6 +500,45 @@ namespace RVTuk.Revit.AutoDimensions
                 }
             }
         }
+
+        /// <summary>
+        /// The outline's lines, each with the reference of an edge on it, in the ceiling's own
+        /// document. Falls back to every edge when the outline cannot be read or matches nothing:
+        /// too many marks are easier to notice than none.
+        /// </summary>
+        private static List<(Reference Reference, WallCandidate Segment)> OutlineEdges(Ceiling ceiling)
+        {
+            var edges = new List<(Reference Reference, WallCandidate Segment)>();
+            foreach (var edge in UndersideEdges(ceiling))
+            {
+                if (edge.Reference != null && edge.AsCurve() is Line line)
+                    edges.Add((edge.Reference, ToSegment(line)));
+            }
+
+            try
+            {
+                if (ceiling.Document.GetElement(ceiling.SketchId) is not Sketch sketch) return edges;
+
+                var segments = edges.Select(e => e.Segment).ToList();
+                var matched = new List<(Reference Reference, WallCandidate Segment)>();
+                foreach (CurveArray loop in sketch.Profile)
+                foreach (Curve curve in loop)
+                {
+                    if (curve is not Line line) continue;
+                    var outline = ToSegment(line);
+                    var index = OutlineEdgeMatcher.Find(outline, segments);
+                    if (index >= 0) matched.Add((edges[index].Reference, outline));
+                }
+                return matched.Count > 0 ? matched : edges;
+            }
+            catch
+            {
+                return edges;
+            }
+        }
+
+        private static WallCandidate ToSegment(Line line) =>
+            new(ToXyPoint(line.GetEndPoint(0)), ToXyPoint(line.GetEndPoint(1)));
 
         private static IEnumerable<Edge> UndersideEdges(Ceiling ceiling)
         {

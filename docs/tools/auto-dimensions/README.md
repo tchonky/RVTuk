@@ -17,7 +17,8 @@ without any borrows the floor plan's; floor plans never borrow. While the open t
 reads **Update** and re-reads the project; the refresh icon by the levels list does that at any time, keeping
 unsaved ticks. Before a view is dimensioned, dimensions made there by strings no longer used for it are deleted.
 
-**Ceilings are measured at the straight edges of their underside,** one mark per edge a string crosses. They hang
+**Ceilings are measured at the straight lines of their drawn outline,** holes drawn in it included, one mark per line
+a string crosses. Cuts made by light fixtures, other families and shafts are ignored. They hang
 above the cut plane, so they are kept by a different test: between the cut plane and the top of the view range. If
 Revit refuses a string over its ceiling edges, it is made again without them and the summary says so.
 

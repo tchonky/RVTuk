@@ -19,8 +19,9 @@
 
 ## Claude's calls, to check
 
-1. **A ceiling is measured at its edges.** Every straight edge of its underside that a string crosses gets one
-   mark, holes included. See "Ceilings" below.
+1. **A ceiling is measured at its edges.** Every straight line of its drawn outline that a string crosses gets
+   one mark, holes drawn in the outline included. What light fixtures (or anything else) cut into the ceiling is
+   ignored, as Daniel asked on 2026-12-07. See "Ceilings" below.
 2. **The dimension type is per tab,** so it moves below the tabs. Ceiling plans have no openings to show
    heights for, and each tab then saves everything it needs by itself.
 3. **Floors leaves the pane.** It was a disabled box with nothing planned behind it.
@@ -47,7 +48,9 @@
 
 - **Ceilings:** a ceiling counts when it hangs between the view's cut height and the top of its range (the next
   level up when the top is Unlimited), in the model and in loaded links. Edges are used, not side faces, because
-  a basic ceiling has no thickness. Only edges within 5° of square to the string are marked.
+  a basic ceiling has no thickness. Each outline line is measured at an edge lying on it, so a light that breaks the
+  border does not lose the mark. Shaft openings are not in the outline and get no marks either. If the outline
+  cannot be matched to any edge, every edge is used. Only edges within 5° of square to the string are marked.
   An edge lying on a wall face merges with it. Ceilings that give nothing to measure are counted in the summary. If Revit refuses a string with
   ceiling edges, the string is made again without them and the run summary says so, so walls are never lost.
 
@@ -84,7 +87,8 @@ Light fixtures, curved ceiling edges, and the open items in `backlog.md`.
 5. Refresh after ticking views without running: the ticks stay.
 6. Ceiling edges are marked: a basic and a compound ceiling, a bulkhead edge in mid-room, a ceiling in a link. The
    ceilings of the storey above are not. The summary does not say Revit refused ceiling edges.
-7. A string crossing a recessed light that cuts the ceiling: are the marks at the cut-out wanted or noise?
+7. A string crossing recessed lights that cut the ceiling gives no marks at them, in the model and in a link; one
+   through a light on the ceiling's border still marks the border; a hole drawn in the outline is still marked.
 8. A string crossing a slanted ceiling edge keeps its other ceiling marks.
 9. Re-run the floor tab on a model dimensioned before this change: nothing lost, nothing doubled.
 10. "uses the lines of …" reads correctly with a view name mixing Hebrew, Latin and numbers.
