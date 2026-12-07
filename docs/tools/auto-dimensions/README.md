@@ -105,6 +105,7 @@ categories. The v1 command class was deleted; recover it from git history if eve
 - [specs/2026-07-04-auto-dimensions-design.md](specs/2026-07-04-auto-dimensions-design.md) — approved design (single view, walls)
 - [specs/2026-07-23-auto-dimensions-scope-pane-design.md](specs/2026-07-23-auto-dimensions-scope-pane-design.md) — approved design (scope pane)
 - [specs/2026-07-29-auto-dimensions-opening-references-design.md](specs/2026-07-29-auto-dimensions-opening-references-design.md) — approved design (occlusion, dimension type)
+- [specs/2026-12-07-auto-dimensions-plan-tabs-design.md](specs/2026-12-07-auto-dimensions-plan-tabs-design.md) — floor/ceiling tabs, Update button (awaiting approval)
 - [plans/2026-07-04-auto-dimensions.md](plans/2026-07-04-auto-dimensions.md) — implementation plan (v1)
 - [plans/2026-07-26-auto-dimensions-scope-pane.md](plans/2026-07-26-auto-dimensions-scope-pane.md) — implementation plan (scope pane)
 - [plans/2026-07-29-auto-dimensions-opening-references.md](plans/2026-07-29-auto-dimensions-opening-references.md) — implementation plan (occlusion, dimension type)
