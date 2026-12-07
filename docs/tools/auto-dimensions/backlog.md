@@ -98,7 +98,7 @@ Toolkit-wide items live in [`../../BACKLOG.md`](../../BACKLOG.md).
   only by a Create Dimensions run, so the first press necessarily did nothing — there had
   been no style to draw a reference line on. (2026-08-03)
 - [x] **Floor and ceiling plan tabs, Update button, ceiling edges.** (2026-12-07)
-- [ ] **Check the tabs and ceilings in Revit:** the eight checks at the end of
+- [ ] **Check the tabs and ceilings in Revit:** the ten checks at the end of
   [specs/2026-12-07-auto-dimensions-plan-tabs-design.md](specs/2026-12-07-auto-dimensions-plan-tabs-design.md).
 - [ ] **In-Revit verification pass still outstanding.** The Revit layer has no automated tests —
   only `RVTuk.Core` is unit-testable — so this pass is its entire verification budget. The scope

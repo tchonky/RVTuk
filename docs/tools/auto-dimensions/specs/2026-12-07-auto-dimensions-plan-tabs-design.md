@@ -1,6 +1,7 @@
 # Auto Dimensions: floor plan and ceiling plan tabs — design
 
-**Status:** approved by Daniel on 2026-12-07 with one change: ceilings are included now. Built; not yet checked in Revit.
+**Status:** approved by Daniel on 2026-12-07 with one change: ceilings are included now. How they are measured
+(call 1 and "Ceilings") is Claude's design, which he has not reviewed. Built; not yet checked in Revit.
 
 ## Why
 
@@ -46,7 +47,8 @@
 
 - **Ceilings:** a ceiling counts when it hangs between the view's cut height and the top of its range (the next
   level up when the top is Unlimited), in the model and in loaded links. Edges are used, not side faces, because
-  a basic ceiling has no thickness. An edge lying on a wall face merges with it. If Revit refuses a string with
+  a basic ceiling has no thickness. Only edges within 5° of square to the string are marked.
+  An edge lying on a wall face merges with it. Ceilings that give nothing to measure are counted in the summary. If Revit refuses a string with
   ceiling edges, the string is made again without them and the run summary says so, so walls are never lost.
 
 ## Build
@@ -83,4 +85,6 @@ Light fixtures, curved ceiling edges, and the open items in `backlog.md`.
 6. Ceiling edges are marked: a basic and a compound ceiling, a bulkhead edge in mid-room, a ceiling in a link. The
    ceilings of the storey above are not. The summary does not say Revit refused ceiling edges.
 7. A string crossing a recessed light that cuts the ceiling: are the marks at the cut-out wanted or noise?
-8. "uses the lines of …" reads correctly with a view name mixing Hebrew, Latin and numbers.
+8. A string crossing a slanted ceiling edge keeps its other ceiling marks.
+9. Re-run the floor tab on a model dimensioned before this change: nothing lost, nothing doubled.
+10. "uses the lines of …" reads correctly with a view name mixing Hebrew, Latin and numbers.

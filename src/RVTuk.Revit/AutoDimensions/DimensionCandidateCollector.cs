@@ -65,6 +65,9 @@ namespace RVTuk.Revit.AutoDimensions
         /// </summary>
         public int ExcludedNotCut { get; set; }
 
+        /// <summary>Ceilings the view draws that gave nothing to measure: outside its range, or no straight edges.</summary>
+        public int ExcludedCeilings { get; set; }
+
         /// <summary>
         /// The view's cut plane, in host coordinates; null in a non-plan view. Kept so face
         /// resolution can pick the face that actually straddles it — a wall joined to the floor
@@ -105,6 +108,7 @@ namespace RVTuk.Revit.AutoDimensions
                 Occluders = accumulated.Occluders,
                 OccluderItems = accumulated.OccluderItems,
                 ExcludedNotCut = accumulated.ExcludedNotCut,
+                ExcludedCeilings = accumulated.ExcludedCeilings,
                 CutPlaneElevation = cutZ,
             };
         }
@@ -118,6 +122,7 @@ namespace RVTuk.Revit.AutoDimensions
             public readonly List<WallCandidate> Occluders = new List<WallCandidate>();
             public readonly List<DimensionCandidate> OccluderItems = new List<DimensionCandidate>();
             public int ExcludedNotCut;
+            public int ExcludedCeilings;
 
             public void Add(DimensionCandidate candidate, WallCandidate segment, CandidateMatch match)
             {
@@ -146,8 +151,11 @@ namespace RVTuk.Revit.AutoDimensions
 
                 if (candidate.Kind == DimensionCandidateKind.CeilingEdge)
                 {
+                    // Within 5° of square to the string. One slanted edge Revit refuses would cost
+                    // the string all its ceiling marks.
                     if (!ReferenceAlignment.CanDimension(
-                            lineStart, lineEnd, segment, ReferenceNormal.AcrossSegment))
+                            lineStart, lineEnd, segment, ReferenceNormal.AcrossSegment,
+                            90.0 - ReferenceAlignment.DefaultToleranceDegrees))
                         return null;
 
                     var edge = candidate.Link == null
@@ -460,8 +468,14 @@ namespace RVTuk.Revit.AutoDimensions
             {
                 try
                 {
-                    if (cutZ != null && !HangsInView(ceiling, transform, cutZ.Value, topZ)) continue;
+                    if (cutZ != null && !HangsInView(ceiling, transform, cutZ.Value, topZ))
+                    {
+                        // A link is read whole, so its other storeys are not exclusions.
+                        if (link == null) accumulated.ExcludedCeilings++;
+                        continue;
+                    }
 
+                    var countBefore = accumulated.Items.Count;
                     foreach (var edge in UndersideEdges(ceiling))
                     {
                         if (edge.Reference == null || edge.AsCurve() is not Line line) continue;
@@ -478,9 +492,11 @@ namespace RVTuk.Revit.AutoDimensions
                                 ToXyPoint(transform.OfPoint(line.GetEndPoint(1)))),
                             CandidateMatch.Crossing);
                     }
+                    if (accumulated.Items.Count == countBefore) accumulated.ExcludedCeilings++;
                 }
                 catch
                 {
+                    accumulated.ExcludedCeilings++;
                     // One unreadable ceiling never costs the view its other dimensions.
                 }
             }

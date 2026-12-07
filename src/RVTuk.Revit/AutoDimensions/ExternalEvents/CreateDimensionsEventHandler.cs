@@ -121,6 +121,7 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
                             totals.ExcludedNotCut += tally.ExcludedNotCut;
                             totals.ExcludedNoReferences += tally.ExcludedNoReferences;
                             totals.CoincidentMerged += tally.CoincidentMerged;
+                            totals.ExcludedCeilings += tally.ExcludedCeilings;
                             totals.CeilingsDropped += tally.CeilingsDropped;
                             totals.RefLinesUnattached += tally.RefLinesUnattached;
                             totals.RefLinesUnresolved += tally.RefLinesUnresolved;
@@ -166,9 +167,11 @@ namespace RVTuk.Revit.AutoDimensions.ExternalEvents
             if (totals.ExcludedNotCut > 0)
                 report.AppendLine($"  • {totals.ExcludedNotCut} element(s) the view draws but does not cut (below the cut plane).");
             if (totals.ExcludedNoReferences > 0)
-                report.AppendLine($"  • {totals.ExcludedNoReferences} crossing(s) with no usable reference — a curtain or stacked wall (which report no side faces), or a door/window whose jambs lie parallel to the line (a line crossing a wall cannot measure the openings in it).");
+                report.AppendLine($"  • {totals.ExcludedNoReferences} crossing(s) with no usable reference — a ceiling edge not square to the line, a curtain or stacked wall (which report no side faces), or a door/window whose jambs lie parallel to the line (a line crossing a wall cannot measure the openings in it).");
             if (totals.CoincidentMerged > 0)
-                report.AppendLine($"  • {totals.CoincidentMerged} reference(s) merged for sharing a position along the line (joined walls).");
+                report.AppendLine($"  • {totals.CoincidentMerged} reference(s) merged for sharing a position along the line (joined walls, or a ceiling edge on a wall face). The position itself is marked.");
+            if (totals.ExcludedCeilings > 0)
+                report.AppendLine($"  • {totals.ExcludedCeilings} ceiling(s) with nothing to measure — outside the view range (cut plane to top), or no straight edges.");
             if (totals.CeilingsDropped > 0)
                 report.AppendLine($"  • Ceiling edges on {totals.CeilingsDropped} line(s) — Revit did not accept them, so only the rest was dimensioned.");
             if (totals.RefLinesUnattached > 0)

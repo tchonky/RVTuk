@@ -32,6 +32,9 @@ namespace RVTuk.Revit.AutoDimensions
         /// <summary>Strings whose ceiling edges Revit refused, and which were retried without them.</summary>
         public int CeilingsDropped;
 
+        /// <summary>Ceilings the view draws that gave nothing to measure.</summary>
+        public int ExcludedCeilings;
+
         /// <summary>Ref lines that met no string, or whose both ends sat on one.</summary>
         public int RefLinesUnattached;
 
@@ -44,7 +47,7 @@ namespace RVTuk.Revit.AutoDimensions
 
         public bool HasExclusions =>
             ExcludedNotCut > 0 || ExcludedNoReferences > 0 || CoincidentMerged > 0
-            || CeilingsDropped > 0
+            || CeilingsDropped > 0 || ExcludedCeilings > 0
             || RefLinesUnattached > 0 || RefLinesUnresolved > 0;
     }
 
@@ -151,6 +154,7 @@ namespace RVTuk.Revit.AutoDimensions
         {
             var candidates = DimensionCandidateCollector.Collect(doc, targetView, categories);
             tally.ExcludedNotCut += candidates.ExcludedNotCut;
+            tally.ExcludedCeilings += candidates.ExcludedCeilings;
 
             // Matching happens for all the level's lines at once, not line by line: an opening
             // belongs to the line that owns it, which can only be known by comparing them.
