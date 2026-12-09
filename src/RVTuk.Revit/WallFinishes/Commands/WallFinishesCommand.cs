@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
+using RVTuk.Core.MaterialBrowser;
 using RVTuk.Core.WallFinishes;
 using RVTuk.Revit.Shared;
 
@@ -77,6 +78,7 @@ namespace RVTuk.Revit.WallFinishes.Commands
 
                 var mark = FinishLineStore.NewMark();
                 var styles = new Dictionary<ElementId, GraphicsStyle?>();
+                var office = MaterialLineStyles.LoadOffice();
                 var marks = new Dictionary<ElementId, string>();
                 TextNoteType? markType = null;
                 foreach (var line in lines)
@@ -88,7 +90,7 @@ namespace RVTuk.Revit.WallFinishes.Commands
                     {
                         if (!styles.TryGetValue(line.MaterialId, out var style))
                         {
-                            style = styles[line.MaterialId] = StyleFor(doc, line.MaterialId);
+                            style = styles[line.MaterialId] = StyleFor(doc, line.MaterialId, office);
                         }
                         if (style == null) { notDrawn++; continue; }
 
@@ -133,7 +135,7 @@ namespace RVTuk.Revit.WallFinishes.Commands
                     try
                     {
                         legend.Start();
-                        FinishLegend.Rebuild(doc);
+                        FinishLegend.Rebuild(doc, office.Values.Select(o => o.StyleName));
                         legend.Commit();
                     }
                     catch (Exception)
@@ -205,14 +207,14 @@ namespace RVTuk.Revit.WallFinishes.Commands
             return TextNote.Create(doc, view.Id, anchor, code, options);
         }
 
-        private static GraphicsStyle? StyleFor(Document doc, ElementId materialId)
+        /// <summary>The material's style (the library database's choice, else _DP-Mat name), made when missing.</summary>
+        private static GraphicsStyle? StyleFor(Document doc, ElementId materialId,
+            IReadOnlyDictionary<string, MaterialLineStyle> office)
         {
             if (!(doc.GetElement(materialId) is Material material)) return null;
-            var name = FinishStyleName.For(material.Name);
-            LineStyleCreator.EnsureExists(doc, name, material.Color.IsValid ? material.Color : null);
-            return doc.Settings.Categories.get_Item(BuiltInCategory.OST_Lines)
-                .SubCategories.get_Item(name)
-                ?.GetGraphicsStyle(GraphicsStyleType.Projection);
+            return MaterialLineStyles.Ensure(doc, MaterialLineStyles.NameFor(material, office),
+                    MaterialLineStyles.NewLookFor(doc, material, office))
+                .GetGraphicsStyle(GraphicsStyleType.Projection);
         }
     }
 }

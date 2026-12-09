@@ -23,7 +23,9 @@ else the wall type's outermost layer on that side. Lines meet cleanly at the cor
   per finish style that has a line anywhere in the project, with the material's name. Place it
   on a sheet like any view.
 
-**Line styles.** One per material, `_DP-Mat <material name>`, made the first time that material
+**Line styles.** The one the [Material Browser](../material-browser/README.md) chose for the
+material, kept in the library database, made when missing with the pattern and colour stored there.
+Otherwise one per material, `_DP-Mat <material name>`, made the first time that material
 appears, in the material's own colour with a solid pattern. Set a pattern (or a darker colour for
 white finishes) once in Object Styles; the tool never changes a style that exists.
 

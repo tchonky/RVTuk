@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
 using RVTuk.Core.WallFinishes;
@@ -15,8 +16,10 @@ namespace RVTuk.Revit.WallFinishes
         private const double Metre = 1 / 0.3048;
 
         /// <summary>Call inside an open transaction. Redraws the whole view each time.</summary>
-        public static void Rebuild(Document doc)
+        /// <param name="chosenStyles">Styles the library database assigns to materials, which need not start with _DP-Mat.</param>
+        public static void Rebuild(Document doc, IEnumerable<string> chosenStyles)
         {
+            var chosen = new HashSet<string>(chosenStyles, System.StringComparer.OrdinalIgnoreCase);
             var legend = FindOrCreate(doc);
             if (legend == null) return;
 
@@ -37,7 +40,7 @@ namespace RVTuk.Revit.WallFinishes
                 .Where(c => c.OwnerViewId != legendId)
                 .Select(c => c.LineStyle)
                 .OfType<GraphicsStyle>()
-                .Where(s => FinishStyleName.IsFinishStyle(s.Name))
+                .Where(s => FinishStyleName.IsFinishStyle(s.Name) || chosen.Contains(s.Name))
                 .GroupBy(s => s.Id)
                 .Select(g => g.First())
                 .OrderBy(s => s.Name)
