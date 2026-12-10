@@ -66,11 +66,14 @@ namespace RVTuk.Revit.KeynoteEditor.Commands
 
                 var table = KeynoteTable.GetKeynoteTable(doc);
                 var projectFile = ProjectKeynotePath(table);
-                bool sameFile = projectFile != null && string.Equals(Path.GetFullPath(projectFile), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase);
+                bool sameFile = projectFile != null && SamePath(projectFile, path);
                 var notes = new List<string>();
                 if (!canWrite) notes.Add("Read only: you can't write to the .Template folder, so the keynote file can't be changed here. You can still fix this project's elements on Not in the file.");
                 if (note != null) notes.Add(note);
-                if (!sameFile) notes.Add("This project reads its keynotes from " + (projectFile ?? "no file") + ". OK switches it to the office keynote file.");
+                if (!sameFile) notes.Add(projectFile == null
+                    ? "This project has no keynote file set (Manage → Additional Settings → Keynoting). OK sets it to the office file."
+                    : "This project's keynote file (Manage → Additional Settings → Keynoting) is\n" + projectFile +
+                      (FileExists(projectFile) ? "" : "\nwhich doesn't exist") + ".\nOK sets it to the office file.");
 
                 var carriers = Carriers(doc);
                 var usage = carriers.GroupBy(c => c.Value).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
@@ -124,10 +127,24 @@ namespace RVTuk.Revit.KeynoteEditor.Commands
         {
             try
             {
-                var modelPath = table.GetExternalFileReference()?.GetAbsolutePath();
-                return modelPath == null ? null : ModelPathUtils.ConvertModelPathToUserVisiblePath(modelPath);
+                // A keynote table is an external resource, not a file link: GetExternalFileReference is null for it.
+                var reference = table.GetExternalResourceReference(ExternalResourceTypes.BuiltInExternalResourceTypes.KeynoteTable);
+                var shown = reference?.InSessionPath;
+                return string.IsNullOrWhiteSpace(shown) ? null : shown;
             }
             catch (Exception) { return null; }
+        }
+
+        /// <summary>Compares two paths without throwing on a cloud path or one in a format .NET refuses.</summary>
+        private static bool SamePath(string a, string b)
+        {
+            try { a = Path.GetFullPath(a); b = Path.GetFullPath(b); } catch (Exception) { }
+            return string.Equals(a.TrimEnd('\\'), b.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool FileExists(string path)
+        {
+            try { return File.Exists(path); } catch (Exception) { return false; }
         }
 
         /// <summary>Every element, type and material carrying a keynote, with its key.</summary>
