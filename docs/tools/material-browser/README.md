@@ -75,6 +75,6 @@ before. Without a library folder on the PC, both fall back to `_DP-Mat <material
 workshared material borrowed by somebody else (OK then changes nothing and says why).
 
 **Status:** built, Revit 2024–2027, **not yet checked in Revit**. Behind `RegisterMaterialBrowser` in
-`src/RVTuk.Revit/Application.cs`, hidden in the installer for other computers.
+`src/RVTuk.Revit/Application.cs`, on (in the installer for other computers too, since 2026-12-10).
 
 **Entry point:** `src/RVTuk.Revit/MaterialBrowser/Commands/MaterialBrowserCommand.cs`.
