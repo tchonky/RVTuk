@@ -411,6 +411,9 @@ namespace RVTuk.Revit
         /// <summary>Name of the toolkit's ribbon panel (on the Add-Ins tab).</summary>
         internal const string RibbonPanelName = "RVTuk";
 
+        /// <summary>Name of the panel holding the Family and Material Browsers (on the Add-Ins tab).</summary>
+        internal const string SetupPanelName = "Setup";
+
         /// <summary>Internal name of the Topo Tools push button. It is part of the button's
         /// command id, which the contextual Topo Tools button posts (see
         /// <see cref="ModifyTabHost"/>).</summary>
@@ -436,19 +439,6 @@ namespace RVTuk.Revit
         {
             string assemblyPath = Assembly.GetExecutingAssembly().Location;
             RibbonPanel panel = app.CreateRibbonPanel(RibbonPanelName);
-
-            var browseBtn = new PushButtonData(
-                "BrowseLibrary",
-                "Family\nBrowser",
-                assemblyPath,
-                typeof(BrowseLibraryCommand).FullName!)
-            {
-                ToolTip = "Search the office family library and load or update families in the open project"
-            };
-            browseBtn.LargeImage = CreateBrowseLibraryIcon(32);
-            browseBtn.Image      = CreateBrowseLibraryIcon(16);
-
-            panel.AddItem(browseBtn);
 
             var areaBtn = new PushButtonData(
                 "AreaCalc",
@@ -581,6 +571,27 @@ namespace RVTuk.Revit
                 panel.AddItem(wallFinishesBtn);
             }
 
+            // The Topo Edit session's panel: created hidden right after the RVTuk panel (the
+            // ribbon API only appends), shown while a session is open.
+            if (RegisterTopoTools) TopoEditPanel.Create(app, assemblyPath);
+
+            // Setup: the office library's browsers, after Topo Edit so that hidden panel stays
+            // beside RVTuk. The Keynote editor will join them here.
+            RibbonPanel setupPanel = app.CreateRibbonPanel(SetupPanelName);
+
+            var browseBtn = new PushButtonData(
+                "BrowseLibrary",
+                "Family\nBrowser",
+                assemblyPath,
+                typeof(BrowseLibraryCommand).FullName!)
+            {
+                ToolTip = "Search the office family library and load or update families in the open project"
+            };
+            browseBtn.LargeImage = CreateBrowseLibraryIcon(32);
+            browseBtn.Image      = CreateBrowseLibraryIcon(16);
+
+            setupPanel.AddItem(browseBtn);
+
             if (RegisterMaterialBrowser)
             {
                 var materialBtn = new PushButtonData(
@@ -594,12 +605,8 @@ namespace RVTuk.Revit
                 materialBtn.LargeImage = CreateMaterialBrowserIcon(32);
                 materialBtn.Image      = CreateMaterialBrowserIcon(16);
 
-                panel.AddItem(materialBtn);
+                setupPanel.AddItem(materialBtn);
             }
-
-            // The Topo Edit session's panel: created hidden right after the RVTuk panel (the
-            // ribbon API only appends), shown while a session is open.
-            if (RegisterTopoTools) TopoEditPanel.Create(app, assemblyPath);
 
             if (!RegisterNeoProperties) return;
 
