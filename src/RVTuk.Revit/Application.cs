@@ -28,6 +28,7 @@ using RVTuk.Revit.TopoTools;
 using RVTuk.Revit.TopoTools.Commands;
 using RVTuk.Revit.RoomFloors.Commands;
 using RVTuk.Revit.WallFinishes.Commands;
+using RVTuk.Revit.MaterialBrowser.Commands;
 
 namespace RVTuk.Revit
 {
@@ -110,6 +111,12 @@ namespace RVTuk.Revit
         /// exposed wall face in the active plan, styled by its finish, and rebuilds the legend.
         /// </summary>
         private static readonly bool RegisterWallFinishes = true;
+
+        /// <summary>
+        /// Material Browser: the KK_ materials by class, their patterns and parameters, and the line
+        /// style Wall Finishes draws each with. Hidden in the installer until checked in Revit.
+        /// </summary>
+        private static readonly bool RegisterMaterialBrowser = !HideUnreadyTools;
 
         /// <summary>
         /// Neo Properties is still unreleased: no ribbon panel, no dockable pane, no selection
@@ -574,6 +581,22 @@ namespace RVTuk.Revit
                 panel.AddItem(wallFinishesBtn);
             }
 
+            if (RegisterMaterialBrowser)
+            {
+                var materialBtn = new PushButtonData(
+                    "MaterialBrowser",
+                    "Material\nBrowser",
+                    assemblyPath,
+                    typeof(MaterialBrowserCommand).FullName!)
+                {
+                    ToolTip = "The KK_ materials by class: cut and surface patterns, parameters, and the line style Wall Finishes draws each with."
+                };
+                materialBtn.LargeImage = CreateMaterialBrowserIcon(32);
+                materialBtn.Image      = CreateMaterialBrowserIcon(16);
+
+                panel.AddItem(materialBtn);
+            }
+
             // The Topo Edit session's panel: created hidden right after the RVTuk panel (the
             // ribbon API only appends), shown while a session is open.
             if (RegisterTopoTools) TopoEditPanel.Create(app, assemblyPath);
@@ -648,6 +671,36 @@ namespace RVTuk.Revit
                 blue.Freeze();
                 ctx.DrawLine(orange, new WpfPoint(s * 0.14, s * 0.27), new WpfPoint(s * 0.86, s * 0.27));
                 ctx.DrawLine(blue, new WpfPoint(s * 0.14, s * 0.73), new WpfPoint(s * 0.86, s * 0.73));
+            }
+            var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        private static BitmapSource CreateMaterialBrowserIcon(int size)
+        {
+            var dv = new DrawingVisual();
+            using (var ctx = dv.RenderOpen())
+            {
+                double s = size;
+                ctx.DrawRectangle(new SolidColorBrush(WpfColor.FromRgb(0x25, 0x25, 0x26)), null,
+                    new Rect(0, 0, s, s));
+
+                // Two swatches side by side, a hatched one and a filled one, over a blue line.
+                var white = new SolidColorBrush(WpfColor.FromRgb(0xF0, 0xF0, 0xF0));
+                var hatch = new Pen(new SolidColorBrush(WpfColor.FromRgb(0x30, 0x30, 0x30)), Math.Max(1, s * 0.04));
+                hatch.Freeze();
+                ctx.DrawRectangle(white, null, new Rect(s * 0.10, s * 0.12, s * 0.36, s * 0.50));
+                ctx.PushClip(new RectangleGeometry(new Rect(s * 0.10, s * 0.12, s * 0.36, s * 0.50)));
+                for (double x = -0.5; x < 0.6; x += 0.14)
+                    ctx.DrawLine(hatch, new WpfPoint(s * (0.10 + x), s * 0.62), new WpfPoint(s * (0.60 + x), s * 0.12));
+                ctx.Pop();
+                ctx.DrawRectangle(new SolidColorBrush(WpfColor.FromRgb(0xC8, 0x8A, 0x4A)), null,
+                    new Rect(s * 0.54, s * 0.12, s * 0.36, s * 0.50));
+                var blue = new Pen(new SolidColorBrush(WpfColor.FromRgb(0x3C, 0x9C, 0xFF)), Math.Max(1, s * 0.07));
+                blue.Freeze();
+                ctx.DrawLine(blue, new WpfPoint(s * 0.10, s * 0.80), new WpfPoint(s * 0.90, s * 0.80));
             }
             var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(dv);
