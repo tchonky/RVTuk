@@ -3,8 +3,8 @@ using System.Collections.Generic;
 namespace RVTuk.Core.MaterialBrowser
 {
     /// <summary>
-    /// The browser's tabs: each shows the materials whose Class is its own. Edit here to rename
-    /// a class or add a tab.
+    /// The browser's tabs: each shows the materials whose Class is its own, and a last tab,
+    /// Other, the rest, so they can be given a class. Edit here to rename a class or add a tab.
     /// </summary>
     public static class MaterialTabs
     {
@@ -15,6 +15,9 @@ namespace RVTuk.Core.MaterialBrowser
             ("Ceilings", "KK_Ceilings"),
             ("General", "KK_General"),
         };
+
+        /// <summary>The last tab: materials of none of the classes above.</summary>
+        public const string OtherTitle = "Other";
     }
 
     /// <summary>An RGB colour, or none (Revit's unset colour).</summary>

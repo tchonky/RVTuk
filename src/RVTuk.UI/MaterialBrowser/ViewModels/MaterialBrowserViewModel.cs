@@ -27,9 +27,12 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
                 .OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(m => new MaterialRowViewModel(m, fills, lines, styles))
                 .ToList();
+            var classes = new HashSet<string>(MaterialTabs.All.Select(t => t.Class), StringComparer.OrdinalIgnoreCase);
             Tabs = MaterialTabs.All
                 .Select(t => new MaterialTabViewModel(t.Title,
                     _rows.Where(r => string.Equals(r.Original.Class, t.Class, StringComparison.OrdinalIgnoreCase)).ToList()))
+                .Append(new MaterialTabViewModel(MaterialTabs.OtherTitle,
+                    _rows.Where(r => !classes.Contains(r.Original.Class)).ToList()))
                 .ToList();
         }
 

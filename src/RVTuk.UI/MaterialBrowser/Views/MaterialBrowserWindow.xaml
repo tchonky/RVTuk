@@ -105,10 +105,21 @@
             </TabControl.ItemTemplate>
             <TabControl.ContentTemplate>
                 <DataTemplate>
-                    <!-- ponytail: not virtualised; fine for the office's tens of materials a class. -->
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Row}"/>
-                    </ScrollViewer>
+                    <!-- Virtualised: the Other tab can hold every material in the project. -->
+                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Row}"
+                                  VirtualizingStackPanel.IsVirtualizing="True"
+                                  VirtualizingStackPanel.VirtualizationMode="Recycling">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
                 </DataTemplate>
             </TabControl.ContentTemplate>
         </TabControl>

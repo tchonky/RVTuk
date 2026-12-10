@@ -69,9 +69,8 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     });
                 }
 
-                var classes = new HashSet<string>(MaterialTabs.All.Select(t => t.Class), StringComparer.OrdinalIgnoreCase);
+                // Every material: those of no KK_ class go on the Other tab, to be given one.
                 var materials = new FilteredElementCollector(doc).OfClass(typeof(Material)).Cast<Material>()
-                    .Where(m => classes.Contains(m.MaterialClass ?? ""))
                     .Select(m => Read(doc, m, office))
                     .ToList();
 

@@ -3,7 +3,8 @@
 **What it is:** the office's materials at a glance. Press **Material Browser** on the RVTuk panel
 in a project. Four tabs list the materials whose **Class** is `KK_Walls`, `KK_Floors`,
 `KK_Ceilings` or `KK_General` (the list is `MaterialTabs.All` in
-`src/RVTuk.Core/MaterialBrowser/MaterialRecord.cs`; a material of any other class is not shown).
+`src/RVTuk.Core/MaterialBrowser/MaterialRecord.cs`). A fifth tab, **Other**, lists every other
+material, so it can be given its class here; it moves to its tab the next time the browser opens.
 
 Each row shows, left to right:
 
@@ -28,11 +29,10 @@ the table on every run: a material with an entry is drawn on that style, made wi
 pattern and colour when the project lacks it; a material without one on `_DP-Mat <material>` as
 before. Without a library folder on the PC, both fall back to `_DP-Mat <material>`.
 
-**Not handled:** background patterns, line weight, renaming, materials of other classes, a
+**Not handled:** background patterns, line weight, renaming, a
 workshared material borrowed by somebody else (OK then changes nothing and says why).
 
-**Status:** built, Revit 2024–2027, **not yet checked in Revit, and not yet compiled** (written
-in an environment with no .NET SDK). Behind `RegisterMaterialBrowser` in
+**Status:** built, Revit 2024–2027, **not yet checked in Revit**. Behind `RegisterMaterialBrowser` in
 `src/RVTuk.Revit/Application.cs`, hidden in the installer for other computers.
 
 **Entry point:** `src/RVTuk.Revit/MaterialBrowser/Commands/MaterialBrowserCommand.cs`.
