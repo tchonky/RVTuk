@@ -583,7 +583,7 @@ namespace RVTuk.Revit
             if (RegisterTopoTools) TopoEditPanel.Create(app, assemblyPath);
 
             // Setup: the office library's browsers, after Topo Edit so that hidden panel stays
-            // beside RVTuk. The Keynote editor will join them here.
+            // beside RVTuk, with the Keynote Editor.
             RibbonPanel setupPanel = app.CreateRibbonPanel(SetupPanelName);
 
             var browseBtn = new PushButtonData(
