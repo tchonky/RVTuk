@@ -5,10 +5,10 @@
         xmlns:v="clr-namespace:RVTuk.UI.MaterialBrowser.Views"
         xmlns:vm="clr-namespace:RVTuk.UI.MaterialBrowser.ViewModels"
         Title="RVTuk — Material Browser"
-        Width="1400" Height="780" MinWidth="900" MinHeight="400"
+        Width="1460" Height="780" MinWidth="900" MinHeight="400"
         WindowStartupLocation="CenterScreen" ShowInTaskbar="False">
 
-    <!-- The layout settled on the HTML mock (2026-12-10): swatches | Keynote-Mark, name, finish line | Description, then the fields in columns of three. -->
+    <!-- The layout settled on the HTML mock (2026-12-10): swatches | Mark, name, finish line | Description, then the fields in columns of three. -->
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -37,30 +37,20 @@
                 <EventSetter Event="Click" Handler="Action_Click"/>
             </Style>
 
-            <!-- One parameter: label right-aligned beside its box; Comments wraps over three rows; Keynote has its list. -->
+            <!-- One parameter: label right-aligned beside its box. -->
             <DataTemplate DataType="{x:Type vm:FieldCellViewModel}">
                 <DockPanel Width="{Binding Width}" Height="{Binding Height}">
-                    <TextBlock Text="{Binding Name}" Width="88" Margin="0,0,6,0" TextAlignment="Right"
+                    <TextBlock Text="{Binding Name}" Width="80" Margin="0,0,6,0" TextAlignment="Right"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"
                                Foreground="{StaticResource Brush.TextMuted}"/>
-                    <Button DockPanel.Dock="Right" Content="…" Width="24" Margin="2,1,0,1" Click="Keynote_Click"
-                            ToolTip="Choose from the project's keynotes"
-                            Visibility="{Binding ShowsKeynoteButton, Converter={StaticResource Visible}}"/>
                     <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Margin="0,1"
                              VerticalContentAlignment="Center" IsReadOnly="{Binding IsReadOnly, Mode=OneWay}">
                         <TextBox.Style>
                             <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsComments}" Value="True">
-                                        <Setter Property="TextWrapping" Value="Wrap"/>
-                                        <Setter Property="AcceptsReturn" Value="True"/>
-                                        <Setter Property="VerticalContentAlignment" Value="Top"/>
-                                        <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
-                                    </DataTrigger>
-                                    <!-- Read-only rows read as plain text; right-click, Edit, makes them boxes again. -->
+                                    <!-- Read-only rows keep their boxes' borders, easier to read (Daniel); right-click, Edit, fills them. -->
                                     <DataTrigger Binding="{Binding IsReadOnly}" Value="True">
                                         <Setter Property="Background" Value="Transparent"/>
-                                        <Setter Property="BorderBrush" Value="Transparent"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsChanged}" Value="True">
                                         <Setter Property="BorderBrush" Value="{StaticResource Brush.UpdateOrange}"/>
@@ -107,9 +97,9 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <!-- Keynote-Mark, the name, and for KK_Walls the Wall Finishes line: click to choose it -->
+                        <!-- The Mark, the name, and for KK_Walls the Wall Finishes line: click to choose it -->
                         <StackPanel Grid.Column="1" Margin="0,0,12,0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding KeynoteMark}" FontWeight="Bold" TextAlignment="Center"
+                            <TextBlock Text="{Binding Mark}" FontWeight="Bold" TextAlignment="Center"
                                        Foreground="{StaticResource Brush.TextMuted}"/>
                             <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
                                        TextAlignment="Center">
@@ -241,15 +231,18 @@
             <DataTemplate DataType="{x:Type vm:ConfigurationTabViewModel}">
                 <DockPanel Margin="8">
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource Brush.TextMuted}"
-                               Text="Tick the parameters to show; the arrows set their order. Columns fill top to bottom, three rows each; Comments takes a column of its own."/>
+                               Text="Tick the parameters to show, and drag them by ⠿ to set their order (or Alt+↑/↓ on a box). Columns fill top to bottom, three rows each."/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Owner.FieldSettings}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:FieldSettingViewModel}">
-                                    <StackPanel Orientation="Horizontal" Margin="0,2">
-                                        <Button Content="↑" Width="26" Command="{Binding Up}" Margin="0,0,2,0"/>
-                                        <Button Content="↓" Width="26" Command="{Binding Down}" Margin="0,0,10,0"/>
-                                        <CheckBox IsChecked="{Binding Show}" VerticalAlignment="Center" Width="220">
+                                    <StackPanel Orientation="Horizontal" Margin="0,2" Background="Transparent" AllowDrop="True"
+                                                DragOver="Field_DragOver" Drop="Field_Drop">
+                                        <TextBlock Text="⠿" Cursor="SizeAll" ToolTip="Drag to reorder" Margin="2,0,10,0"
+                                                   VerticalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}"
+                                                   MouseLeftButtonDown="Grip_MouseDown"/>
+                                        <CheckBox IsChecked="{Binding Show}" VerticalAlignment="Center" Width="220"
+                                                  PreviewKeyDown="Field_KeyDown">
                                             <TextBlock Text="{Binding Name}"/>
                                         </CheckBox>
                                         <TextBlock Text="{Binding Hint}" VerticalAlignment="Center"
