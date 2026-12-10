@@ -69,6 +69,24 @@ namespace RVTuk.Core.MaterialBrowser
         public PatternSlot Look { get; set; } = new PatternSlot();
     }
 
+    /// <summary>A material's cut or surface graphics: a foreground pattern drawn over a background one.</summary>
+    public sealed class PatternPair
+    {
+        public PatternSlot Foreground { get; set; } = new PatternSlot();
+        public PatternSlot Background { get; set; } = new PatternSlot();
+
+        public PatternPair Copy() => new PatternPair { Foreground = Foreground.Copy(), Background = Background.Copy() };
+        public bool SameAs(PatternPair o) => Foreground.SameAs(o.Foreground) && Background.SameAs(o.Background);
+    }
+
+    /// <summary>One entry of the project's keynote file; Depth 0 for a top heading.</summary>
+    public sealed class KeynoteInfo
+    {
+        public string Key { get; set; } = "";
+        public string Text { get; set; } = "";
+        public int Depth { get; set; }
+    }
+
     /// <summary>A pattern and its colour: a material's cut or surface foreground, or a line style.</summary>
     public sealed class PatternSlot
     {
@@ -92,8 +110,8 @@ namespace RVTuk.Core.MaterialBrowser
         public long Id { get; set; }
         public string Name { get; set; } = "";
         public string Class { get; set; } = "";
-        public PatternSlot Cut { get; set; } = new PatternSlot();
-        public PatternSlot Surface { get; set; } = new PatternSlot();
+        public PatternPair Cut { get; set; } = new PatternPair();
+        public PatternPair Surface { get; set; } = new PatternPair();
         /// <summary>
         /// The line style Wall Finishes draws the material with: the library database's choice,
         /// else <c>_DP-Mat &lt;name&gt;</c>. It may not exist in the project yet.

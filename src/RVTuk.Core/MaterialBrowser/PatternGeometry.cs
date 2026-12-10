@@ -97,30 +97,4 @@ namespace RVTuk.Core.MaterialBrowser
             return true;
         }
     }
-
-    /// <summary>The order the browser lists a material's text fields in, as Revit's own Material Browser does.</summary>
-    public static class MaterialFieldOrder
-    {
-        /// <summary>Class goes after Description; it is the material's property, not a parameter.</summary>
-        public static readonly IReadOnlyList<string> Leading = new[]
-        {
-            "Description", "Class", "Comments", "Keywords",
-            "Keynote", "Mark", "Manufacturer", "Model",
-        };
-
-        /// <summary>The named fields first, in <see cref="Leading"/>'s order, then the rest by name.</summary>
-        public static int Compare(string a, string b)
-        {
-            int ia = IndexOf(a), ib = IndexOf(b);
-            if (ia != ib) return ia.CompareTo(ib);
-            return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static int IndexOf(string name)
-        {
-            for (int i = 0; i < Leading.Count; i++)
-                if (string.Equals(Leading[i], name, StringComparison.OrdinalIgnoreCase)) return i;
-            return Leading.Count;
-        }
-    }
 }

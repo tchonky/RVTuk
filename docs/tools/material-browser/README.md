@@ -6,17 +6,29 @@ in a project. Four tabs list the materials whose **Class** is `KK_Walls`, `KK_Fl
 `src/RVTuk.Core/MaterialBrowser/MaterialRecord.cs`). A fifth tab, **Other**, lists every other
 material, so it can be given its class here; it moves to its tab the next time the browser opens.
 
-Each row shows, left to right:
+The layout was settled with Daniel on an HTML mock (2026-12-10). Each row shows, left to right:
 
-- **Cut** and **Face**: the cut and surface foreground patterns, drawn from the pattern's own
-  definition (a square shows about 15 mm of paper for a drafting pattern, 900 mm of model for a
-  model one). Click one to choose another pattern and a colour. Cut lists drafting patterns only,
-  as Revit does.
-- The **name**, and under it a sample of the **line style Wall Finishes draws the material with**.
-  Click it to choose another of the project's line styles.
-- **Class** and every editable text parameter of the material, shared ones included: Description,
-  Class, Comments, Keywords, Keynote, Mark, Manufacturer, Model first, the rest by name, four to a
-  column.
+- **Cut** and **Face**: the cut and surface graphics, background then foreground, drawn from the
+  patterns' own definitions (a square shows about 15 mm of paper for a drafting pattern, 900 mm of
+  model for a model one). Click one to open the picker: the result top left, **Foreground** and
+  **Background** buttons (each with its colour; click the chip to change it) choose which layer the
+  list sets, and **Model**/**Drafting** choose the list. Model is greyed out for a cut and for a
+  background, which take drafting patterns only.
+- **Keynote-Mark** in bold, the **name** centred under it, and, for `KK_Walls` materials only, a
+  sample of the **line style Wall Finishes draws the material with**. Click it for a list of the
+  project's line styles drawn as they look.
+- The parameters: **Description** on top, two columns wide, then the others in columns of three
+  rows, filled top to bottom; **Comments** takes a whole column and wraps its text. **Keynote** has
+  a **…** button listing the project's keynote file. Edited fields are outlined in orange.
+
+The last tab, **Configuration**, chooses which parameters show and in what order. It is kept per PC
+in the RVTuk config (`MaterialBrowserFields`), whether or not OK is pressed. Until then:
+Description, Class, Comments, Keywords, Keynote, Mark, Manufacturer, Model (`MaterialFieldLayout`
+in `src/RVTuk.Core/MaterialBrowser/MaterialBrowserLayout.cs`).
+
+Beside OK, a **search box**: every word typed must appear somewhere in the material, in any order,
+so `64 001` finds the one with keynote `09 64 00` and model `001`. The pickers have one too.
+**Duplicate material…** copies the selected row under a new name (Mark cleared); it is made on OK.
 
 Nothing changes until **OK**, which applies every edit as one undo step. **Cancel** drops them.
 The name cannot be edited here: renaming a material would lose its line style choice.
@@ -29,7 +41,7 @@ the table on every run: a material with an entry is drawn on that style, made wi
 pattern and colour when the project lacks it; a material without one on `_DP-Mat <material>` as
 before. Without a library folder on the PC, both fall back to `_DP-Mat <material>`.
 
-**Not handled:** background patterns, line weight, renaming, a
+**Not handled:** line weight, renaming, a
 workshared material borrowed by somebody else (OK then changes nothing and says why).
 
 **Status:** built, Revit 2024–2027, **not yet checked in Revit**. Behind `RegisterMaterialBrowser` in
