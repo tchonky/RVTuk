@@ -6,6 +6,7 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using RVTuk.Core.FamilyBrowser.Database;
 using RVTuk.Core.MaterialBrowser;
+using RVTuk.Core.Shared.Config;
 using RVTuk.Revit.Shared;
 using RVTuk.UI.MaterialBrowser.ViewModels;
 using RVTuk.UI.MaterialBrowser.Views;
@@ -69,9 +70,8 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     });
                 }
 
-                var classes = new HashSet<string>(MaterialTabs.All.Select(t => t.Class), StringComparer.OrdinalIgnoreCase);
+                // Every material: those of no KK_ class go on the Other tab, to be given one.
                 var materials = new FilteredElementCollector(doc).OfClass(typeof(Material)).Cast<Material>()
-                    .Where(m => classes.Contains(m.MaterialClass ?? ""))
                     .Select(m => Read(doc, m, office))
                     .ToList();
 
@@ -80,10 +80,17 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     : canWriteDb ? null
                     : "The library database is read-only for you, so only its maintainer can choose line styles.";
 
-                var vm = new MaterialBrowserViewModel(materials, fills, linePatterns, lineStyles, canWriteDb, note);
+                var config = ConfigManager.LoadConfig();
+                var vm = new MaterialBrowserViewModel(materials, fills, linePatterns, lineStyles, Keynotes(doc),
+                    config.MaterialBrowserFields, canWriteDb, note);
                 var window = new MaterialBrowserWindow(vm);
                 new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
-                if (window.ShowDialog() != true) return Result.Cancelled;
+                bool ok = window.ShowDialog() == true;
+                // The Configuration tab is a preference of this PC, kept whether or not the edits are.
+                config = ConfigManager.LoadConfig();
+                config.MaterialBrowserFields = vm.FieldSettingsToSave.ToList();
+                ConfigManager.SaveConfig(config);
+                if (!ok) return Result.Cancelled;
 
                 var changed = vm.Changed.ToList();
                 if (changed.Count == 0) return Result.Succeeded;
@@ -94,25 +101,41 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     tx.Start();
                     foreach (var row in changed)
                     {
-                        var m = (Material)doc.GetElement(new ElementId(row.Current.Id));
-                        if (row.CutChanged)
+                        // A duplicate is made from the material it copies, then given what was edited on it.
+                        var m = row.IsNew
+                            ? ((Material)doc.GetElement(new ElementId(row.SourceId))).Duplicate(row.Current.Name)
+                            : (Material)doc.GetElement(new ElementId(row.Current.Id));
+                        var c = row.Current;
+                        var o = row.Original;
+                        if (!c.Cut.Foreground.SameAs(o.Cut.Foreground))
                         {
-                            m.CutForegroundPatternId = new ElementId(row.Current.Cut.PatternId);
-                            if (row.Current.Cut.Colour != null) m.CutForegroundPatternColor = MaterialLineStyles.ToColor(row.Current.Cut.Colour);
+                            m.CutForegroundPatternId = new ElementId(c.Cut.Foreground.PatternId);
+                            if (c.Cut.Foreground.Colour != null) m.CutForegroundPatternColor = MaterialLineStyles.ToColor(c.Cut.Foreground.Colour);
                         }
-                        if (row.SurfaceChanged)
+                        if (!c.Cut.Background.SameAs(o.Cut.Background))
                         {
-                            m.SurfaceForegroundPatternId = new ElementId(row.Current.Surface.PatternId);
-                            if (row.Current.Surface.Colour != null) m.SurfaceForegroundPatternColor = MaterialLineStyles.ToColor(row.Current.Surface.Colour);
+                            m.CutBackgroundPatternId = new ElementId(c.Cut.Background.PatternId);
+                            if (c.Cut.Background.Colour != null) m.CutBackgroundPatternColor = MaterialLineStyles.ToColor(c.Cut.Background.Colour);
+                        }
+                        if (!c.Surface.Foreground.SameAs(o.Surface.Foreground))
+                        {
+                            m.SurfaceForegroundPatternId = new ElementId(c.Surface.Foreground.PatternId);
+                            if (c.Surface.Foreground.Colour != null) m.SurfaceForegroundPatternColor = MaterialLineStyles.ToColor(c.Surface.Foreground.Colour);
+                        }
+                        if (!c.Surface.Background.SameAs(o.Surface.Background))
+                        {
+                            m.SurfaceBackgroundPatternId = new ElementId(c.Surface.Background.PatternId);
+                            if (c.Surface.Background.Colour != null) m.SurfaceBackgroundPatternColor = MaterialLineStyles.ToColor(c.Surface.Background.Colour);
                         }
                         foreach (var f in row.ChangedFields)
                         {
                             if (f.Name == ClassField) m.MaterialClass = f.Value;
                             else m.LookupParameter(f.Name)?.Set(f.Value);
                         }
-                        if (row.LineChanged)
+                        // Only KK_Walls materials get a finish line (Daniel, 2026-12-10).
+                        if (row.ShowsLine && (row.LineChanged || row.IsNew))
                         {
-                            var style = MaterialLineStyles.Ensure(doc, row.Current.LineStyleName, row.Current.NewLineLook);
+                            var style = MaterialLineStyles.Ensure(doc, c.LineStyleName, c.NewLineLook);
                             var pattern = doc.GetElement(style.GetLinePatternId(GraphicsStyleType.Projection)) as LinePatternElement;
                             chosen.Add(new MaterialLineStyle
                             {
@@ -126,7 +149,7 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     tx.Commit();
                 }
 
-                if (chosen.Count > 0 && dbPath != null)
+                if (chosen.Count > 0 && dbPath != null && canWriteDb)
                 {
                     try
                     {
@@ -145,6 +168,38 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                 TaskDialog.Show(Title, "Nothing was changed:\n\n" + ex.GetType().Name + ": " + ex.Message);
                 return Result.Failed;
             }
+        }
+
+        /// <summary>The project's keynote file as a tree, depth first; empty when none is loaded or it cannot be read.</summary>
+        private static List<KeynoteInfo> Keynotes(Document doc)
+        {
+            var result = new List<KeynoteInfo>();
+            try
+            {
+                var entries = KeynoteTable.GetKeynoteTable(doc)?.GetKeyBasedTreeEntries();
+                if (entries == null) return result;
+                var children = entries.OfType<KeynoteEntry>()
+                    .GroupBy(e => e.ParentKey ?? "")
+                    .ToDictionary(g => g.Key, g => g.OrderBy(e => e.Key, StringComparer.OrdinalIgnoreCase).ToList());
+                var keys = new HashSet<string>(children.Values.SelectMany(l => l).Select(e => e.Key));
+                void Walk(string parent, int depth)
+                {
+                    if (!children.TryGetValue(parent, out var list)) return;
+                    foreach (var e in list)
+                    {
+                        result.Add(new KeynoteInfo { Key = e.Key, Text = e.KeynoteText ?? "", Depth = depth });
+                        if (depth < 20) Walk(e.Key, depth + 1);
+                    }
+                }
+                // Roots: entries whose parent is not itself an entry.
+                foreach (var parent in children.Keys.Where(p => !keys.Contains(p)).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                    Walk(parent, 0);
+            }
+            catch (Exception)
+            {
+                // ponytail: an unreadable keynote file just means an empty list; the field can still be typed.
+            }
+            return result;
         }
 
         private static Category Lines(Document doc) => doc.Settings.Categories.get_Item(BuiltInCategory.OST_Lines);
@@ -180,15 +235,22 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                 if (!seen.Add(p.Definition.Name)) continue;
                 fields.Add(new MaterialField { Name = p.Definition.Name, Value = p.AsString() ?? "" });
             }
-            fields.Sort((a, b) => MaterialFieldOrder.Compare(a.Name, b.Name));
 
             return new MaterialRecord
             {
                 Id = m.Id.Value,
                 Name = m.Name,
                 Class = m.MaterialClass ?? "",
-                Cut = new PatternSlot { PatternId = m.CutForegroundPatternId.Value, Colour = MaterialLineStyles.ToRgb(m.CutForegroundPatternColor) },
-                Surface = new PatternSlot { PatternId = m.SurfaceForegroundPatternId.Value, Colour = MaterialLineStyles.ToRgb(m.SurfaceForegroundPatternColor) },
+                Cut = new PatternPair
+                {
+                    Foreground = new PatternSlot { PatternId = m.CutForegroundPatternId.Value, Colour = MaterialLineStyles.ToRgb(m.CutForegroundPatternColor) },
+                    Background = new PatternSlot { PatternId = m.CutBackgroundPatternId.Value, Colour = MaterialLineStyles.ToRgb(m.CutBackgroundPatternColor) },
+                },
+                Surface = new PatternPair
+                {
+                    Foreground = new PatternSlot { PatternId = m.SurfaceForegroundPatternId.Value, Colour = MaterialLineStyles.ToRgb(m.SurfaceForegroundPatternColor) },
+                    Background = new PatternSlot { PatternId = m.SurfaceBackgroundPatternId.Value, Colour = MaterialLineStyles.ToRgb(m.SurfaceBackgroundPatternColor) },
+                },
                 LineStyleName = MaterialLineStyles.NameFor(m, office),
                 NewLineLook = MaterialLineStyles.NewLookFor(doc, m, office),
                 Fields = fields,
