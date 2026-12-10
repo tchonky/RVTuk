@@ -48,10 +48,9 @@
                         <TextBox.Style>
                             <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                                 <Style.Triggers>
-                                    <!-- Read-only rows read as plain text; right-click, Edit, makes them boxes again. -->
+                                    <!-- Read-only rows keep their boxes' borders, easier to read (Daniel); right-click, Edit, fills them. -->
                                     <DataTrigger Binding="{Binding IsReadOnly}" Value="True">
                                         <Setter Property="Background" Value="Transparent"/>
-                                        <Setter Property="BorderBrush" Value="Transparent"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsChanged}" Value="True">
                                         <Setter Property="BorderBrush" Value="{StaticResource Brush.UpdateOrange}"/>
