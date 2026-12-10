@@ -27,6 +27,16 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- The symbol buttons right of a row's parameters; the words are in the tooltip. -->
+            <Style x:Key="Act" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Width" Value="40"/>
+                <Setter Property="Height" Value="36"/>
+                <Setter Property="FontSize" Value="16"/>
+                <Setter Property="Margin" Value="3,0"/>
+                <Setter Property="Padding" Value="0"/>
+                <EventSetter Event="Click" Handler="Action_Click"/>
+            </Style>
+
             <!-- One parameter: label right-aligned beside its box; Comments wraps over three rows; Keynote has its list. -->
             <DataTemplate DataType="{x:Type vm:FieldCellViewModel}">
                 <DockPanel Width="{Binding Width}" Height="{Binding Height}">
@@ -35,9 +45,9 @@
                                Foreground="{StaticResource Brush.TextMuted}"/>
                     <Button DockPanel.Dock="Right" Content="…" Width="24" Margin="2,1,0,1" Click="Keynote_Click"
                             ToolTip="Choose from the project's keynotes"
-                            Visibility="{Binding IsKeynote, Converter={StaticResource Visible}}"/>
+                            Visibility="{Binding ShowsKeynoteButton, Converter={StaticResource Visible}}"/>
                     <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Margin="0,1"
-                             VerticalContentAlignment="Center">
+                             VerticalContentAlignment="Center" IsReadOnly="{Binding IsReadOnly, Mode=OneWay}">
                         <TextBox.Style>
                             <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                                 <Style.Triggers>
@@ -46,6 +56,11 @@
                                         <Setter Property="AcceptsReturn" Value="True"/>
                                         <Setter Property="VerticalContentAlignment" Value="Top"/>
                                         <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+                                    </DataTrigger>
+                                    <!-- Read-only rows read as plain text; right-click, Edit, makes them boxes again. -->
+                                    <DataTrigger Binding="{Binding IsReadOnly}" Value="True">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="BorderBrush" Value="Transparent"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsChanged}" Value="True">
                                         <Setter Property="BorderBrush" Value="{StaticResource Brush.UpdateOrange}"/>
@@ -59,13 +74,22 @@
 
             <DataTemplate x:Key="Row" DataType="{x:Type vm:MaterialRowViewModel}">
                 <Border x:Name="Bd" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="6"
-                        Background="Transparent" PreviewMouseLeftButtonDown="Row_Click">
+                        Background="Transparent" PreviewMouseLeftButtonDown="Row_Click"
+                        PreviewMouseRightButtonDown="Row_Click" ContextMenuOpening="Row_ContextMenuOpening">
+                    <Border.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Edit" Click="Edit_Click"/>
+                            <MenuItem Header="Duplicate…" Click="Duplicate_Click"/>
+                        </ContextMenu>
+                    </Border.ContextMenu>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="190"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="110"/>
                         </Grid.ColumnDefinitions>
+                        <Border x:Name="Edge" Grid.ColumnSpan="4" Width="3" HorizontalAlignment="Left" Margin="-6,-6,0,-6"/>
 
                         <!-- Cut and Face: click to choose the patterns and colours -->
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -88,7 +112,30 @@
                             <TextBlock Text="{Binding KeynoteMark}" FontWeight="Bold" TextAlignment="Center"
                                        Foreground="{StaticResource Brush.TextMuted}"/>
                             <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
-                                       TextAlignment="Center"/>
+                                       TextAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontSize="15" FontWeight="SemiBold"
+                                     TextAlignment="Center" ToolTip="{Binding NameError}"
+                                     Visibility="{Binding IsEditing, Converter={StaticResource Visible}}">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasNameError}" Value="True">
+                                                <Setter Property="BorderBrush" Value="#D64545"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
                             <StackPanel Visibility="{Binding ShowsLine, Converter={StaticResource Visible}}" Margin="0,6,0,0">
                                 <Border Style="{StaticResource Clickable}" Tag="line" MouseLeftButtonUp="Swatch_Click"
                                         ToolTip="The line style Wall Finishes draws this material with">
@@ -117,9 +164,50 @@
                                 <ItemsControl.Height><Binding Path="CellsHeight"/></ItemsControl.Height>
                             </ItemsControl>
                         </StackPanel>
+
+                        <!-- What the material is to the office library: one or two symbol buttons, words on hover -->
+                        <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button Style="{StaticResource Act}" Tag="download" Content="⬇" ToolTip="Load into the project (on OK)"
+                                        Visibility="{Binding ShowsDownload, Converter={StaticResource Visible}}"/>
+                                <Button Style="{StaticResource Act}" Tag="sync" Content="⟲"
+                                        ToolTip="Sync: this differs from the library; take the library's version (on OK)"
+                                        Visibility="{Binding ShowsSync, Converter={StaticResource Visible}}"/>
+                                <Button Style="{StaticResource Act}" Tag="update" Content="⇧"
+                                        ToolTip="Update the library: replace its version with this project's, now"
+                                        Visibility="{Binding ShowsUpdate, Converter={StaticResource Visible}}"/>
+                                <Button Style="{StaticResource Act}" Tag="suggest" Content="⇪" BorderBrush="{StaticResource Brush.UpdateOrange}"
+                                        ToolTip="Suggest this material: ask the library's maintainer to add it"
+                                        Visibility="{Binding ShowsSuggest, Converter={StaticResource Visible}}"/>
+                                <Button Style="{StaticResource Act}" Tag="add" Content="⇪" ToolTip="Add to library, now"
+                                        Visibility="{Binding ShowsAdd, Converter={StaticResource Visible}}"/>
+                                <Button Style="{StaticResource Act}" Tag="editno" Content="✕" Background="#5A2A2A"
+                                        ToolTip="Cancel the edits to this material"
+                                        Visibility="{Binding ShowsEditButtons, Converter={StaticResource Visible}}"/>
+                                <Button Style="{StaticResource Act}" Tag="editok" Content="✓" Background="#24573F"
+                                        ToolTip="Accept the edits (applied to the project on OK)"
+                                        Visibility="{Binding ShowsEditButtons, Converter={StaticResource Visible}}"/>
+                                <Button Style="{StaticResource Act}" Tag="reqno" Content="✕" Background="#5A2A2A"
+                                        ToolTip="Ignore: put the suggestion aside"
+                                        Visibility="{Binding ShowsRequestButtons, Converter={StaticResource Visible}}"/>
+                                <Button Style="{StaticResource Act}" Tag="reqok" Content="✓" Background="#24573F"
+                                        ToolTip="Accept: copy it into the office library"
+                                        Visibility="{Binding ShowsRequestButtons, Converter={StaticResource Visible}}"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding ActionHint}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
+                                       Margin="0,4,0,0" Foreground="{StaticResource Brush.TextMuted}"/>
+                        </StackPanel>
                     </Grid>
                 </Border>
                 <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsFromOffice}" Value="True">
+                        <Setter TargetName="Bd" Property="Background" Value="#2B3532"/>
+                        <Setter TargetName="Edge" Property="Background" Value="#3FA58A"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsEditing}" Value="True">
+                        <Setter TargetName="Bd" Property="Background" Value="#33302A"/>
+                        <Setter TargetName="Edge" Property="Background" Value="{StaticResource Brush.UpdateOrange}"/>
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
                         <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Selection}"/>
                     </DataTrigger>
