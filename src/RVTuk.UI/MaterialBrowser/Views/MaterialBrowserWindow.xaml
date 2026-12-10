@@ -232,15 +232,18 @@
             <DataTemplate DataType="{x:Type vm:ConfigurationTabViewModel}">
                 <DockPanel Margin="8">
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource Brush.TextMuted}"
-                               Text="Tick the parameters to show; the arrows set their order. Columns fill top to bottom, three rows each."/>
+                               Text="Tick the parameters to show, and drag them by ⠿ to set their order (or Alt+↑/↓ on a box). Columns fill top to bottom, three rows each."/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Owner.FieldSettings}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:FieldSettingViewModel}">
-                                    <StackPanel Orientation="Horizontal" Margin="0,2">
-                                        <Button Content="↑" Width="26" Command="{Binding Up}" Margin="0,0,2,0"/>
-                                        <Button Content="↓" Width="26" Command="{Binding Down}" Margin="0,0,10,0"/>
-                                        <CheckBox IsChecked="{Binding Show}" VerticalAlignment="Center" Width="220">
+                                    <StackPanel Orientation="Horizontal" Margin="0,2" Background="Transparent" AllowDrop="True"
+                                                DragOver="Field_DragOver" Drop="Field_Drop">
+                                        <TextBlock Text="⠿" Cursor="SizeAll" ToolTip="Drag to reorder" Margin="2,0,10,0"
+                                                   VerticalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}"
+                                                   MouseLeftButtonDown="Grip_MouseDown"/>
+                                        <CheckBox IsChecked="{Binding Show}" VerticalAlignment="Center" Width="220"
+                                                  PreviewKeyDown="Field_KeyDown">
                                             <TextBlock Text="{Binding Name}"/>
                                         </CheckBox>
                                         <TextBlock Text="{Binding Hint}" VerticalAlignment="Center"

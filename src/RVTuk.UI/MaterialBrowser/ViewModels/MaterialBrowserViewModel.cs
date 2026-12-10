@@ -310,16 +310,17 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
             _owner = owner;
             Name = s.Name;
             _show = s.Show;
-            Up = new RelayCommand(() => _owner.Move(this, -1), () => _owner.FieldSettings.IndexOf(this) > 0);
-            Down = new RelayCommand(() => _owner.Move(this, 1),
-                () => _owner.FieldSettings.IndexOf(this) < _owner.FieldSettings.Count - 1);
         }
 
         public string Name { get; }
         public string Hint => string.Equals(Name, MaterialFieldLayout.Description, StringComparison.OrdinalIgnoreCase)
             ? "always on top, two columns wide" : "";
-        public RelayCommand Up { get; }
-        public RelayCommand Down { get; }
+        /// <summary>Moves this parameter by <paramref name="by"/> places (Alt+Up/Down).</summary>
+        public void MoveBy(int by) => _owner.Move(this, by);
+
+        /// <summary>Moves this parameter to <paramref name="target"/>'s place (drag and drop).</summary>
+        public void MoveOnto(FieldSettingViewModel target) =>
+            _owner.Move(this, _owner.FieldSettings.IndexOf(target) - _owner.FieldSettings.IndexOf(this));
 
         public bool Show
         {

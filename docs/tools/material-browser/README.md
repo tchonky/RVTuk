@@ -22,7 +22,7 @@ The layout was settled with Daniel on an HTML mock (2026-12-10). Each row shows,
   never listed (Daniel, 2026-12-10): a material's keynote is shown by a keynote tag instead.
   Until then Comments took three rows and Keynote had a picker.
 
-The last tab, **Configuration**, chooses which parameters show and in what order. It is kept per PC
+The last tab, **Configuration**, chooses which parameters show and in what order (drag a row by its ⠿ grip, or Alt+↑/↓ on its box). It is kept per PC
 in the RVTuk config (`MaterialBrowserFields`), whether or not OK is pressed. Until then:
 Description, Class, Comments, Keywords | Dimensions, Finishing, Color (the office's shared parameters, shown when the project has them) | Mark, Manufacturer, Model (`MaterialFieldLayout`
 in `src/RVTuk.Core/MaterialBrowser/MaterialBrowserLayout.cs`).

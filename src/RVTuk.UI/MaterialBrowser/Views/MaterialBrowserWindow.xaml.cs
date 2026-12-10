@@ -109,6 +109,35 @@ namespace RVTuk.UI.MaterialBrowser.Views
             return panel;
         }
 
+        // Configuration tab: drag a parameter by its grip onto another to take its place,
+        // or Alt+Up/Down on its box.
+        private void Grip_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (((FrameworkElement)sender).DataContext is FieldSettingViewModel s)
+                DragDrop.DoDragDrop((DependencyObject)sender, s, DragDropEffects.Move);
+        }
+
+        private void Field_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = e.Data.GetDataPresent(typeof(FieldSettingViewModel)) ? DragDropEffects.Move : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void Field_Drop(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetData(typeof(FieldSettingViewModel)) is FieldSettingViewModel s
+                && ((FrameworkElement)sender).DataContext is FieldSettingViewModel target)
+                s.MoveOnto(target);
+        }
+
+        private void Field_KeyDown(object sender, KeyEventArgs e)
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (Keyboard.Modifiers != ModifierKeys.Alt || (key != Key.Up && key != Key.Down)) return;
+            if (((FrameworkElement)sender).DataContext is FieldSettingViewModel s) s.MoveBy(key == Key.Up ? -1 : 1);
+            e.Handled = true;
+        }
+
         private void Duplicate_Click(object sender, RoutedEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is MaterialRowViewModel clicked) _vm.Selected = clicked;
