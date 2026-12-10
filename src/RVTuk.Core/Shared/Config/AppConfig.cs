@@ -80,6 +80,10 @@ namespace RVTuk.Core.Shared.Config
 
         /// <summary>Per-model output folders, most-recently-used last, capped at
         /// <see cref="DwgExportFolderCap"/> so the config file can't grow unbounded.</summary>
+        /// <summary>The Material Browser's Configuration tab: which parameters to show, in order.
+        /// Null (absent) means the defaults, MaterialFieldLayout.DefaultShown.</summary>
+        public System.Collections.Generic.List<MaterialBrowser.MaterialFieldSetting>? MaterialBrowserFields { get; set; }
+
         public System.Collections.Generic.List<DwgExportFolderEntry> DwgExportFolders { get; set; } =
             new System.Collections.Generic.List<DwgExportFolderEntry>();
 

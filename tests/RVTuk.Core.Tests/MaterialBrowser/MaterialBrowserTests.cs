@@ -49,15 +49,49 @@ public class PatternGeometryTests
         Assert.Empty(PatternGeometry.Lines(new[] { new PatternGrid { Offset = 0 } }, 1.0));
 }
 
-public class MaterialFieldOrderTests
+public class MaterialFieldLayoutTests
 {
     [Fact]
-    public void NamedFieldsLeadThenTheRestByName()
+    public void CommentsTakesAColumnAndTheNextFieldsFillTheGapBeforeIt()
     {
-        var names = new[] { "Zeta", "Mark", "alpha", "Description", "Keynote", "Comments" };
-        Array.Sort(names, MaterialFieldOrder.Compare);
-        Assert.Equal(new[] { "Description", "Comments", "Keynote", "Mark", "alpha", "Zeta" }, names);
+        // As in the mock: Class | Comments (3 rows) | Mark, with Keywords and Keynote under Class.
+        var placed = MaterialFieldLayout.Place(new[]
+            { "Description", "Class", "Comments", "Keywords", "Keynote", "Mark", "Manufacturer", "Model" });
+
+        Assert.DoesNotContain(placed, p => p.Name == "Description");
+        Assert.Equal(("Class", 0, 0, 1), placed[0]);
+        Assert.Equal(("Comments", 1, 0, 3), placed[1]);
+        Assert.Equal(("Keywords", 0, 1, 1), placed[2]);
+        Assert.Equal(("Keynote", 0, 2, 1), placed[3]);
+        Assert.Equal(("Mark", 2, 0, 1), placed[4]);
+        Assert.Equal(("Model", 2, 2, 1), placed[6]);
     }
+
+    [Fact]
+    public void CommentsFirstUsesTheFirstColumn() =>
+        Assert.Equal(("Comments", 0, 0, 3), MaterialFieldLayout.Place(new[] { "Comments", "Mark" })[0]);
+
+    [Fact]
+    public void SavedSettingsLeadThenNewParametersByDefaultThenByName()
+    {
+        var saved = new[] { new MaterialFieldSetting { Name = "Mark", Show = false } };
+        var merged = MaterialFieldLayout.Merge(saved, new[] { "Zeta", "Mark", "Description", "alpha" });
+
+        Assert.Equal(new[] { "Mark", "Description", "alpha", "Zeta" }, merged.Select(m => m.Name).ToArray());
+        Assert.Equal(new[] { false, true, false, false }, merged.Select(m => m.Show).ToArray());
+    }
+}
+
+public class MaterialSearchTests
+{
+    [Theory]
+    [InlineData("64 001", true)]
+    [InlineData("001 09", true)]
+    [InlineData("64 002", false)]
+    [InlineData("  ", true)]
+    [InlineData("OAK", true)]
+    public void EveryWordMustAppearAnywhere(string query, bool expected) =>
+        Assert.Equal(expected, MaterialSearch.Matches("Oak parquet | KK_Floors | 09 64 00 | 001", query));
 }
 
 public class MaterialLineStyleStoreTests : IDisposable
