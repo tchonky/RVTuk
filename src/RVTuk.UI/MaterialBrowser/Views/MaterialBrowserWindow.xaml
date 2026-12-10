@@ -40,7 +40,7 @@
             <!-- One parameter: label right-aligned beside its box. -->
             <DataTemplate DataType="{x:Type vm:FieldCellViewModel}">
                 <DockPanel Width="{Binding Width}" Height="{Binding Height}">
-                    <TextBlock Text="{Binding Name}" Width="75" Margin="0,0,6,0" TextAlignment="Right"
+                    <TextBlock Text="{Binding Name}" Width="80" Margin="0,0,6,0" TextAlignment="Right"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"
                                Foreground="{StaticResource Brush.TextMuted}"/>
                     <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Margin="0,1"
