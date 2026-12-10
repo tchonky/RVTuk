@@ -17,7 +17,7 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
     public sealed class MaterialBrowserViewModel : ViewModelBase
     {
         public const string WallsClass = "KK_Walls";
-        internal const double ColumnWidth = 280, ColumnGap = 14, RowHeight = 28;
+        internal const double ColumnWidth = 300, ColumnGap = 14, RowHeight = 28;
 
         private readonly List<MaterialRowViewModel> _rows;
         private readonly List<MaterialRowViewModel> _libraryRows = new List<MaterialRowViewModel>();

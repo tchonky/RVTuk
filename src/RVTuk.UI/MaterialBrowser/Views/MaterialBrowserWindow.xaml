@@ -5,7 +5,7 @@
         xmlns:v="clr-namespace:RVTuk.UI.MaterialBrowser.Views"
         xmlns:vm="clr-namespace:RVTuk.UI.MaterialBrowser.ViewModels"
         Title="RVTuk — Material Browser"
-        Width="1400" Height="780" MinWidth="900" MinHeight="400"
+        Width="1460" Height="780" MinWidth="900" MinHeight="400"
         WindowStartupLocation="CenterScreen" ShowInTaskbar="False">
 
     <!-- The layout settled on the HTML mock (2026-12-10): swatches | Mark, name, finish line | Description, then the fields in columns of three. -->
