@@ -115,9 +115,9 @@ namespace RVTuk.Revit
 
         /// <summary>
         /// Material Browser: the KK_ materials by class, their patterns and parameters, and the line
-        /// style Wall Finishes draws each with. Hidden in the installer until checked in Revit.
+        /// style Wall Finishes draws each with. Shown in the installer too (Daniel, 2026-12-10).
         /// </summary>
-        private static readonly bool RegisterMaterialBrowser = !HideUnreadyTools;
+        private static readonly bool RegisterMaterialBrowser = true;
 
         /// <summary>
         /// Keynote Editor: the office keynote file in the library's .Template folder, and the keys
