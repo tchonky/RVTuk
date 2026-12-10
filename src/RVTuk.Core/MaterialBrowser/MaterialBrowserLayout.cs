@@ -16,30 +16,36 @@ namespace RVTuk.Core.MaterialBrowser
     {
         /// <summary>Always first, on its own line, two columns wide.</summary>
         public const string Description = "Description";
-        /// <summary>Three rows tall, text wrapped.</summary>
-        public const string Comments = "Comments";
         public const int Rows = 3;
+
+        /// <summary>
+        /// Never shown: the keynote is shown by a keynote tag, not kept per material here (Daniel,
+        /// 2026-12-10, replacing the keynote picker).
+        /// </summary>
+        public static readonly IReadOnlyList<string> Excluded = new[] { "Keynote" };
 
         /// <summary>Shown when nobody has chosen otherwise, in this order.</summary>
         public static readonly IReadOnlyList<string> DefaultShown = new[]
         {
-            Description, "Class", Comments, "Keywords", "Keynote", "Mark", "Manufacturer", "Model",
+            Description, "Class", "Comments", "Keywords", "Mark", "Manufacturer", "Model",
         };
 
         /// <summary>
         /// The saved settings, then every parameter they do not name (default ones shown, the rest
         /// hidden, by name), so a parameter added to the project later still reaches the list.
-        /// A saved name the project no longer has is kept, for the next project that has it.
+        /// Only parameters the project has, and none <see cref="Excluded"/>.
         /// </summary>
         public static List<MaterialFieldSetting> Merge(IEnumerable<MaterialFieldSetting>? saved, IEnumerable<string> present)
         {
+            var have = new HashSet<string>(present.Where(n => !Excluded.Contains(n, StringComparer.OrdinalIgnoreCase)),
+                StringComparer.OrdinalIgnoreCase);
             var result = new List<MaterialFieldSetting>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var s in saved ?? Enumerable.Empty<MaterialFieldSetting>())
-                if (!string.IsNullOrEmpty(s.Name) && seen.Add(s.Name))
+                if (have.Contains(s.Name) && seen.Add(s.Name))
                     result.Add(new MaterialFieldSetting { Name = s.Name, Show = s.Show });
 
-            var rest = present.Where(n => !seen.Contains(n)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var rest = have.Where(n => !seen.Contains(n)).ToList();
             foreach (var d in DefaultShown)
                 if (rest.Contains(d, StringComparer.OrdinalIgnoreCase))
                     result.Add(new MaterialFieldSetting { Name = d, Show = true });
@@ -51,32 +57,11 @@ namespace RVTuk.Core.MaterialBrowser
 
         /// <summary>
         /// Where each shown field goes in the grid under Description: columns of <see cref="Rows"/>
-        /// rows, filled top to bottom in order. Comments takes a whole column of its own; the
-        /// fields after it fill any gap it left first (CSS's "grid-auto-flow: column dense").
+        /// rows, filled top to bottom in order, one row each.
         /// </summary>
-        public static List<(string Name, int Column, int Row, int RowSpan)> Place(IEnumerable<string> shown)
-        {
-            var result = new List<(string, int, int, int)>();
-            var taken = new List<bool[]>();
-            foreach (var name in shown)
-            {
-                if (string.Equals(name, Description, StringComparison.OrdinalIgnoreCase)) continue;
-                if (string.Equals(name, Comments, StringComparison.OrdinalIgnoreCase))
-                {
-                    int col = taken.FindIndex(c => c.All(t => !t));
-                    if (col < 0) { col = taken.Count; taken.Add(new bool[Rows]); }
-                    for (int r = 0; r < Rows; r++) taken[col][r] = true;
-                    result.Add((name, col, 0, Rows));
-                    continue;
-                }
-                int c2 = taken.FindIndex(c => c.Any(t => !t));
-                if (c2 < 0) { c2 = taken.Count; taken.Add(new bool[Rows]); }
-                int row = Array.IndexOf(taken[c2], false);
-                taken[c2][row] = true;
-                result.Add((name, c2, row, 1));
-            }
-            return result;
-        }
+        public static List<(string Name, int Column, int Row, int RowSpan)> Place(IEnumerable<string> shown) =>
+            shown.Where(n => !string.Equals(n, Description, StringComparison.OrdinalIgnoreCase))
+                .Select((n, i) => (n, i / Rows, i % Rows, 1)).ToList();
     }
 
     /// <summary>The browsers' search: every word typed must appear somewhere, in any order.</summary>

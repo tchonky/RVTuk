@@ -52,24 +52,24 @@ public class PatternGeometryTests
 public class MaterialFieldLayoutTests
 {
     [Fact]
-    public void CommentsTakesAColumnAndTheNextFieldsFillTheGapBeforeIt()
+    public void FieldsFillColumnsOfThreeTopToBottom()
     {
-        // As in the mock: Class | Comments (3 rows) | Mark, with Keywords and Keynote under Class.
         var placed = MaterialFieldLayout.Place(new[]
-            { "Description", "Class", "Comments", "Keywords", "Keynote", "Mark", "Manufacturer", "Model" });
+            { "Description", "Class", "Comments", "Keywords", "Mark", "Manufacturer", "Model", "Cost" });
 
         Assert.DoesNotContain(placed, p => p.Name == "Description");
         Assert.Equal(("Class", 0, 0, 1), placed[0]);
-        Assert.Equal(("Comments", 1, 0, 3), placed[1]);
-        Assert.Equal(("Keywords", 0, 1, 1), placed[2]);
-        Assert.Equal(("Keynote", 0, 2, 1), placed[3]);
-        Assert.Equal(("Mark", 2, 0, 1), placed[4]);
-        Assert.Equal(("Model", 2, 2, 1), placed[6]);
+        Assert.Equal(("Keywords", 0, 2, 1), placed[2]);
+        Assert.Equal(("Mark", 1, 0, 1), placed[3]);
+        Assert.Equal(("Cost", 2, 0, 1), placed[6]);
     }
 
     [Fact]
-    public void CommentsFirstUsesTheFirstColumn() =>
-        Assert.Equal(("Comments", 0, 0, 3), MaterialFieldLayout.Place(new[] { "Comments", "Mark" })[0]);
+    public void KeynoteIsNeverListed()
+    {
+        var saved = new[] { new MaterialFieldSetting { Name = "Keynote", Show = true } };
+        Assert.DoesNotContain(MaterialFieldLayout.Merge(saved, new[] { "Keynote", "Mark" }), m => m.Name == "Keynote");
+    }
 
     [Fact]
     public void SavedSettingsLeadThenNewParametersByDefaultThenByName()

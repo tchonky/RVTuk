@@ -32,13 +32,12 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
 
         public MaterialBrowserViewModel(IEnumerable<MaterialRecord> materials,
             IReadOnlyList<FillPatternInfo> fillPatterns, IReadOnlyList<LinePatternInfo> linePatterns,
-            IReadOnlyList<LineStyleInfo> lineStyles, IReadOnlyList<KeynoteInfo> keynotes,
+            IReadOnlyList<LineStyleInfo> lineStyles,
             IEnumerable<MaterialFieldSetting>? savedFields, bool canChooseLineStyles, string? note,
             MaterialLibrary? library = null)
         {
             FillPatterns = fillPatterns;
             LineStyles = lineStyles;
-            Keynotes = keynotes;
             CanChooseLineStyles = canChooseLineStyles;
             Note = note;
             Library = library != null && library.IsAvailable ? library : null;
@@ -79,7 +78,6 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         public ObservableCollection<FieldSettingViewModel> FieldSettings { get; }
         public IReadOnlyList<FillPatternInfo> FillPatterns { get; }
         public IReadOnlyList<LineStyleInfo> LineStyles { get; }
-        public IReadOnlyList<KeynoteInfo> Keynotes { get; }
         /// <summary>False when the library database, where the choice is kept, cannot be written here.</summary>
         public bool CanChooseLineStyles { get; }
         public string? Note { get; }
@@ -365,11 +363,8 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         public double Width => string.Equals(Name, MaterialFieldLayout.Description, StringComparison.OrdinalIgnoreCase)
             ? 2 * MaterialBrowserViewModel.ColumnWidth + MaterialBrowserViewModel.ColumnGap
             : MaterialBrowserViewModel.ColumnWidth;
-        public bool IsComments => string.Equals(Name, MaterialFieldLayout.Comments, StringComparison.OrdinalIgnoreCase);
-        public bool IsKeynote => string.Equals(Name, "Keynote", StringComparison.OrdinalIgnoreCase);
         /// <summary>Only a row being edited takes typing (Daniel, 2026-12-10: right-click, Edit).</summary>
         public bool IsReadOnly => !_row.IsEditing;
-        public bool ShowsKeynoteButton => IsKeynote && _row.IsEditing;
         public bool IsChanged => _row.Kind == RowKind.Model && (_row.IsNew || _field.Value != _original);
 
         public string Value
@@ -507,7 +502,7 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         internal void Reload()
         {
             _owner.Relayout(this);
-            foreach (var p in new[] { nameof(Name), nameof(CutLook), nameof(SurfaceLook), nameof(KeynoteMark), nameof(ShowsLine),
+            foreach (var p in new[] { nameof(Name), nameof(CutLook), nameof(SurfaceLook), nameof(Mark), nameof(ShowsLine),
                          nameof(LinePattern), nameof(LineColour), nameof(LineStyleLabel) })
                 OnPropertyChanged(p);
             RefreshActions();
@@ -516,9 +511,8 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         private string Value(string name) =>
             Current.Fields.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))?.Value ?? "";
 
-        /// <summary>"Keynote-Mark" above the name; one alone when the other is empty.</summary>
-        public string KeynoteMark =>
-            string.Join("-", new[] { Value("Keynote").Trim(), Value("Mark").Trim() }.Where(s => s.Length > 0));
+        /// <summary>The Mark, above the name (the keynote went to a keynote tag, 2026-12-10).</summary>
+        public string Mark => Value("Mark").Trim();
 
         internal string SearchText => string.Join(" | ",
             new[] { Current.Name, Current.LineStyleName }.Concat(Current.Fields.Select(f => f.Value)));
@@ -626,7 +620,7 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         internal void FieldEdited(MaterialField field)
         {
             if (string.Equals(field.Name, "Class", StringComparison.OrdinalIgnoreCase)) Current.Class = field.Value;
-            OnPropertyChanged(nameof(KeynoteMark));
+            OnPropertyChanged(nameof(Mark));
             OnPropertyChanged(nameof(ShowsLine));
         }
 

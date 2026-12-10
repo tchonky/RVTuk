@@ -14,24 +14,25 @@ The layout was settled with Daniel on an HTML mock (2026-12-10). Each row shows,
   **Background** buttons (each with its colour; click the chip to change it) choose which layer the
   list sets, and **Model**/**Drafting** choose the list. Model is greyed out for a cut and for a
   background, which take drafting patterns only.
-- **Keynote-Mark** in bold, the **name** centred under it, and, for `KK_Walls` materials only, a
+- The **Mark** in bold, the **name** centred under it, and, for `KK_Walls` materials only, a
   sample of the **line style Wall Finishes draws the material with**. Click it for a list of the
   project's line styles drawn as they look.
 - The parameters: **Description** on top, two columns wide, then the others in columns of three
-  rows, filled top to bottom; **Comments** takes a whole column and wraps its text. **Keynote** has
-  a **…** button listing the project's keynote file. Edited fields are outlined in orange.
+  rows, filled top to bottom, one row each. Edited fields are outlined in orange. **Keynote** is
+  never listed (Daniel, 2026-12-10): a material's keynote is shown by a keynote tag instead.
+  Until then Comments took three rows and Keynote had a picker.
 
 The last tab, **Configuration**, chooses which parameters show and in what order. It is kept per PC
 in the RVTuk config (`MaterialBrowserFields`), whether or not OK is pressed. Until then:
-Description, Class, Comments, Keywords, Keynote, Mark, Manufacturer, Model (`MaterialFieldLayout`
+Description, Class, Comments, Keywords, Mark, Manufacturer, Model (`MaterialFieldLayout`
 in `src/RVTuk.Core/MaterialBrowser/MaterialBrowserLayout.cs`).
 
 Beside OK, a **search box**: every word typed must appear somewhere in the material, in any order,
-so `64 001` finds the one with keynote `09 64 00` and model `001`. The pickers have one too.
+so `plaster 15` finds the one named Plaster with 15 mm in its description. The pickers have one too.
 **Duplicate material…** copies the selected row under a new name (Mark cleared); it is made on OK.
 
 **Rows are read-only.** Right-click one and choose **Edit** to change it, name included: its
-fields become boxes, its swatches, line and Keynote "…" open their pickers, and ✕ and ✓ on the
+fields become boxes, its swatches and line open their pickers, and ✕ and ✓ on the
 right cancel or keep that row's edits. **Duplicate…** is on the same menu.
 
 Nothing changes in the project until **OK**, which applies every edit as one undo step. **Cancel**

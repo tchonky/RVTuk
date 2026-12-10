@@ -109,26 +109,6 @@ namespace RVTuk.UI.MaterialBrowser.Views
             return panel;
         }
 
-        private void Keynote_Click(object sender, RoutedEventArgs e)
-        {
-            if (!(sender is FrameworkElement el) || !(el.DataContext is FieldCellViewModel cell)) return;
-            if (_vm.Keynotes.Count == 0)
-            {
-                MessageBox.Show(this, "This project has no keynote file loaded.", "Material Browser",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            var items = _vm.Keynotes.Select(k => ((object)k.Key, k.Key + " " + k.Text, (Func<UIElement>)(() => new TextBlock
-            {
-                Text = k.Key + "   " + k.Text,
-                Margin = new Thickness(k.Depth * 16, 1, 0, 1),
-                FontWeight = k.Depth == 0 ? FontWeights.SemiBold : FontWeights.Normal,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            }))).ToList();
-            var picker = new SearchListWindow("Keynote — " + cell.Row.Name, items, cell.Value, width: 560) { Owner = this };
-            if (picker.ShowDialog() == true && picker.Selected is string key) cell.Value = key;
-        }
-
         private void Duplicate_Click(object sender, RoutedEventArgs e)
         {
             if ((sender as FrameworkElement)?.DataContext is MaterialRowViewModel clicked) _vm.Selected = clicked;
