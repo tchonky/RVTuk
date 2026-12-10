@@ -24,7 +24,7 @@ The layout was settled with Daniel on an HTML mock (2026-12-10). Each row shows,
 
 The last tab, **Configuration**, chooses which parameters show and in what order. It is kept per PC
 in the RVTuk config (`MaterialBrowserFields`), whether or not OK is pressed. Until then:
-Description, Class, Comments, Keywords, Mark, Manufacturer, Model (`MaterialFieldLayout`
+Description, Class, Comments, Keywords | Dimensions, Finishing, Color (the office's shared parameters, shown when the project has them) | Mark, Manufacturer, Model (`MaterialFieldLayout`
 in `src/RVTuk.Core/MaterialBrowser/MaterialBrowserLayout.cs`).
 
 Beside OK, a **search box**: every word typed must appear somewhere in the material, in any order,

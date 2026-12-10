@@ -27,7 +27,7 @@ namespace RVTuk.Core.MaterialBrowser
         /// <summary>Shown when nobody has chosen otherwise, in this order.</summary>
         public static readonly IReadOnlyList<string> DefaultShown = new[]
         {
-            Description, "Class", "Comments", "Keywords", "Mark", "Manufacturer", "Model",
+            Description, "Class", "Comments", "Keywords", "Dimensions", "Finishing", "Color", "Mark", "Manufacturer", "Model",
         };
 
         /// <summary>
