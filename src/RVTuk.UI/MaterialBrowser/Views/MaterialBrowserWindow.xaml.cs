@@ -109,24 +109,33 @@ namespace RVTuk.UI.MaterialBrowser.Views
             return panel;
         }
 
-        private void Keynote_Click(object sender, RoutedEventArgs e)
+        // Configuration tab: drag a parameter by its grip onto another to take its place,
+        // or Alt+Up/Down on its box.
+        private void Grip_MouseDown(object sender, MouseButtonEventArgs e)
         {
-            if (!(sender is FrameworkElement el) || !(el.DataContext is FieldCellViewModel cell)) return;
-            if (_vm.Keynotes.Count == 0)
-            {
-                MessageBox.Show(this, "This project has no keynote file loaded.", "Material Browser",
-                    MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            var items = _vm.Keynotes.Select(k => ((object)k.Key, k.Key + " " + k.Text, (Func<UIElement>)(() => new TextBlock
-            {
-                Text = k.Key + "   " + k.Text,
-                Margin = new Thickness(k.Depth * 16, 1, 0, 1),
-                FontWeight = k.Depth == 0 ? FontWeights.SemiBold : FontWeights.Normal,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            }))).ToList();
-            var picker = new SearchListWindow("Keynote — " + cell.Row.Name, items, cell.Value, width: 560) { Owner = this };
-            if (picker.ShowDialog() == true && picker.Selected is string key) cell.Value = key;
+            if (((FrameworkElement)sender).DataContext is FieldSettingViewModel s)
+                DragDrop.DoDragDrop((DependencyObject)sender, s, DragDropEffects.Move);
+        }
+
+        private void Field_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = e.Data.GetDataPresent(typeof(FieldSettingViewModel)) ? DragDropEffects.Move : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void Field_Drop(object sender, DragEventArgs e)
+        {
+            if (e.Data.GetData(typeof(FieldSettingViewModel)) is FieldSettingViewModel s
+                && ((FrameworkElement)sender).DataContext is FieldSettingViewModel target)
+                s.MoveOnto(target);
+        }
+
+        private void Field_KeyDown(object sender, KeyEventArgs e)
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (Keyboard.Modifiers != ModifierKeys.Alt || (key != Key.Up && key != Key.Down)) return;
+            if (((FrameworkElement)sender).DataContext is FieldSettingViewModel s) s.MoveBy(key == Key.Up ? -1 : 1);
+            e.Handled = true;
         }
 
         private void Duplicate_Click(object sender, RoutedEventArgs e)

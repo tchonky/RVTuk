@@ -92,7 +92,7 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     var pattern = style?.PatternName == null ? null : LinePatternElement.GetLinePatternElementByName(doc, style.PatternName);
                     r.NewLineLook = new PatternSlot { PatternId = (pattern?.Id ?? LinePatternElement.GetSolidPatternId()).Value, Colour = style?.Colour };
                 }
-                var vm = new MaterialBrowserViewModel(materials, fills, linePatterns, lineStyles, Keynotes(doc),
+                var vm = new MaterialBrowserViewModel(materials, fills, linePatterns, lineStyles,
                     config.MaterialBrowserFields, canWriteDb, note, library);
                 var window = new MaterialBrowserWindow(vm);
                 new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
@@ -198,38 +198,6 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                 TaskDialog.Show(Title, "Nothing was changed:\n\n" + ex.GetType().Name + ": " + ex.Message);
                 return Result.Failed;
             }
-        }
-
-        /// <summary>The project's keynote file as a tree, depth first; empty when none is loaded or it cannot be read.</summary>
-        private static List<KeynoteInfo> Keynotes(Document doc)
-        {
-            var result = new List<KeynoteInfo>();
-            try
-            {
-                var entries = KeynoteTable.GetKeynoteTable(doc)?.GetKeyBasedTreeEntries();
-                if (entries == null) return result;
-                var children = entries.OfType<KeynoteEntry>()
-                    .GroupBy(e => e.ParentKey ?? "")
-                    .ToDictionary(g => g.Key, g => g.OrderBy(e => e.Key, StringComparer.OrdinalIgnoreCase).ToList());
-                var keys = new HashSet<string>(children.Values.SelectMany(l => l).Select(e => e.Key));
-                void Walk(string parent, int depth)
-                {
-                    if (!children.TryGetValue(parent, out var list)) return;
-                    foreach (var e in list)
-                    {
-                        result.Add(new KeynoteInfo { Key = e.Key, Text = e.KeynoteText ?? "", Depth = depth });
-                        if (depth < 20) Walk(e.Key, depth + 1);
-                    }
-                }
-                // Roots: entries whose parent is not itself an entry.
-                foreach (var parent in children.Keys.Where(p => !keys.Contains(p)).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
-                    Walk(parent, 0);
-            }
-            catch (Exception)
-            {
-                // ponytail: an unreadable keynote file just means an empty list; the field can still be typed.
-            }
-            return result;
         }
 
         private static Category Lines(Document doc) => doc.Settings.Categories.get_Item(BuiltInCategory.OST_Lines);

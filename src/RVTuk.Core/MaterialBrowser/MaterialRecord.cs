@@ -79,14 +79,6 @@ namespace RVTuk.Core.MaterialBrowser
         public bool SameAs(PatternPair o) => Foreground.SameAs(o.Foreground) && Background.SameAs(o.Background);
     }
 
-    /// <summary>One entry of the project's keynote file; Depth 0 for a top heading.</summary>
-    public sealed class KeynoteInfo
-    {
-        public string Key { get; set; } = "";
-        public string Text { get; set; } = "";
-        public int Depth { get; set; }
-    }
-
     /// <summary>A pattern and its colour: a material's cut or surface foreground, or a line style.</summary>
     public sealed class PatternSlot
     {
