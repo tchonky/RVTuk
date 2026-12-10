@@ -30,8 +30,37 @@ Beside OK, a **search box**: every word typed must appear somewhere in the mater
 so `64 001` finds the one with keynote `09 64 00` and model `001`. The pickers have one too.
 **Duplicate material…** copies the selected row under a new name (Mark cleared); it is made on OK.
 
-Nothing changes until **OK**, which applies every edit as one undo step. **Cancel** drops them.
-The name cannot be edited here: renaming a material would lose its line style choice.
+**Rows are read-only.** Right-click one and choose **Edit** to change it, name included: its
+fields become boxes, its swatches, line and Keynote "…" open their pickers, and ✕ and ✓ on the
+right cancel or keep that row's edits. **Duplicate…** is on the same menu.
+
+Nothing changes in the project until **OK**, which applies every edit as one undo step. **Cancel**
+drops them. A renamed `KK_Walls` material takes its line style choice to its new name.
+
+## The office library
+
+Designed on the mock on 2026-12-10. The master materials live in the library database itself
+(`RVTuk.db`, table `MaterialLibrary`, one JSON row per material, by name), Daniel's choice over a
+library model: so a library material carries its class, cut and surface patterns and colours, and
+its text parameters, **not** its render appearance, physical or thermal data. A pattern is kept by
+name with its grids; a project that lacks it gets it made from them when a material using it is
+saved (`MaterialLibrary` in Core, `Pattern` in the command).
+
+- **While searching**, the library's materials that the project lacks are listed too, highlighted
+  green, read-only, with **⬇**: the material is made in the project on OK.
+- A project material that **differs** from the library's of the same name (class, patterns,
+  colours, or a parameter both have) shows **⟲ Sync**: it takes the library's version, on OK.
+  The maintainer also gets **⇧ Update**, which puts the project's version in the library at once.
+- A project material the library **lacks** shows **⇪ Suggest this material** (orange): a new file
+  in the library's `.Requests\Materials` folder, the same folder rules as the Family Browser's
+  requests (everyone may add files, only the maintainer changes them; the maintainer's browser makes
+  the folder). The maintainer gets **⇪ Add to library** instead, at once.
+- The maintainer (whoever can write `RVTuk.db`) has a **Requests** tab after Other: each suggestion
+  with **✕** (put aside, to `Done\`) and **✓** (into the library, then to `Done\`).
+
+The buttons show their symbol only; the words are in the tooltip. Library actions happen at once and
+are not undone by Cancel; everything that changes the project waits for OK. Materials match the
+library by name, so a renamed one is a new material to the library.
 
 **Line styles live in the library database.** The choice is kept by material name in the Family
 Browser's `RVTuk.db` (table `MaterialLineStyle`, with the style's line pattern name and colour), so

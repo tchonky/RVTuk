@@ -98,7 +98,7 @@ namespace RVTuk.Core.MaterialBrowser
             tx.Commit();
         }
 
-        private static SqliteConnection Open(string path, SqliteOpenMode mode)
+        internal static SqliteConnection Open(string path, SqliteOpenMode mode)
         {
             SqliteNative.EnsureLoaded();
             // Pooling off, so Dispose really lets the file go (see BrowserRepository.OpenRead).

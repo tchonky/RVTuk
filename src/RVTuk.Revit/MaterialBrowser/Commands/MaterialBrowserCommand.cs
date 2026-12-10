@@ -7,6 +7,7 @@ using Autodesk.Revit.UI;
 using RVTuk.Core.FamilyBrowser.Database;
 using RVTuk.Core.MaterialBrowser;
 using RVTuk.Core.Shared.Config;
+using RVTuk.Core.WallFinishes;
 using RVTuk.Revit.Shared;
 using RVTuk.UI.MaterialBrowser.ViewModels;
 using RVTuk.UI.MaterialBrowser.Views;
@@ -81,8 +82,18 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     : "The library database is read-only for you, so only its maintainer can choose line styles.";
 
                 var config = ConfigManager.LoadConfig();
+                // The office library (the .DB alone, Daniel 2026-12-10). Patterns the project lacks join `fills` with made-up ids.
+                var library = new MaterialLibrary(dbPath, string.IsNullOrWhiteSpace(config.LibraryFolderPath) ? null : config.LibraryFolderPath,
+                    canWriteDb, fills, Environment.UserName);
+                foreach (var r in library.Entries.Concat(library.Suggestions.Select(x => x.Record)))
+                {
+                    office.TryGetValue(r.Name, out var style);
+                    r.LineStyleName = style?.StyleName ?? FinishStyleName.For(r.Name);
+                    var pattern = style?.PatternName == null ? null : LinePatternElement.GetLinePatternElementByName(doc, style.PatternName);
+                    r.NewLineLook = new PatternSlot { PatternId = (pattern?.Id ?? LinePatternElement.GetSolidPatternId()).Value, Colour = style?.Colour };
+                }
                 var vm = new MaterialBrowserViewModel(materials, fills, linePatterns, lineStyles, Keynotes(doc),
-                    config.MaterialBrowserFields, canWriteDb, note);
+                    config.MaterialBrowserFields, canWriteDb, note, library);
                 var window = new MaterialBrowserWindow(vm);
                 new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
                 bool ok = window.ShowDialog() == true;
@@ -95,36 +106,55 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                 var changed = vm.Changed.ToList();
                 if (changed.Count == 0) return Result.Succeeded;
 
+                // A library pattern the project lacks (a made-up id below -1) is made from its grids when first used.
+                var made = new Dictionary<long, ElementId>();
+                ElementId Pattern(long id)
+                {
+                    if (id >= -1) return new ElementId(id);
+                    if (made.TryGetValue(id, out var done)) return done;
+                    var info = fills.First(f => f.Id == id);
+                    var fp = new FillPattern(info.Name, info.IsDrafting ? FillPatternTarget.Drafting : FillPatternTarget.Model,
+                        info.IsDrafting ? FillPatternHostOrientation.ToView : FillPatternHostOrientation.ToHost);
+                    fp.SetFillGrids(info.Grids.Select(g =>
+                    {
+                        var grid = new FillGrid { Angle = g.Angle, Origin = new UV(g.OriginU, g.OriginV), Offset = g.Offset, Shift = g.Shift };
+                        grid.SetSegments(g.Segments);
+                        return grid;
+                    }).ToList());
+                    return made[id] = FillPatternElement.Create(doc, fp).Id;
+                }
+
                 var chosen = new List<MaterialLineStyle>();
                 using (var tx = new Transaction(doc, "RVTuk — Material Browser"))
                 {
                     tx.Start();
                     foreach (var row in changed)
                     {
-                        // A duplicate is made from the material it copies, then given what was edited on it.
-                        var m = row.IsNew
-                            ? ((Material)doc.GetElement(new ElementId(row.SourceId))).Duplicate(row.Current.Name)
-                            : (Material)doc.GetElement(new ElementId(row.Current.Id));
+                        // A duplicate is made from the material it copies, a download from nothing, then given what was edited on it.
+                        var m = !row.IsNew ? (Material)doc.GetElement(new ElementId(row.Current.Id))
+                            : row.FromLibrary ? (Material)doc.GetElement(Material.Create(doc, row.Current.Name))
+                            : ((Material)doc.GetElement(new ElementId(row.SourceId))).Duplicate(row.Current.Name);
                         var c = row.Current;
                         var o = row.Original;
+                        if (!row.IsNew && row.NameChanged) m.Name = c.Name;
                         if (!c.Cut.Foreground.SameAs(o.Cut.Foreground))
                         {
-                            m.CutForegroundPatternId = new ElementId(c.Cut.Foreground.PatternId);
+                            m.CutForegroundPatternId = Pattern(c.Cut.Foreground.PatternId);
                             if (c.Cut.Foreground.Colour != null) m.CutForegroundPatternColor = MaterialLineStyles.ToColor(c.Cut.Foreground.Colour);
                         }
                         if (!c.Cut.Background.SameAs(o.Cut.Background))
                         {
-                            m.CutBackgroundPatternId = new ElementId(c.Cut.Background.PatternId);
+                            m.CutBackgroundPatternId = Pattern(c.Cut.Background.PatternId);
                             if (c.Cut.Background.Colour != null) m.CutBackgroundPatternColor = MaterialLineStyles.ToColor(c.Cut.Background.Colour);
                         }
                         if (!c.Surface.Foreground.SameAs(o.Surface.Foreground))
                         {
-                            m.SurfaceForegroundPatternId = new ElementId(c.Surface.Foreground.PatternId);
+                            m.SurfaceForegroundPatternId = Pattern(c.Surface.Foreground.PatternId);
                             if (c.Surface.Foreground.Colour != null) m.SurfaceForegroundPatternColor = MaterialLineStyles.ToColor(c.Surface.Foreground.Colour);
                         }
                         if (!c.Surface.Background.SameAs(o.Surface.Background))
                         {
-                            m.SurfaceBackgroundPatternId = new ElementId(c.Surface.Background.PatternId);
+                            m.SurfaceBackgroundPatternId = Pattern(c.Surface.Background.PatternId);
                             if (c.Surface.Background.Colour != null) m.SurfaceBackgroundPatternColor = MaterialLineStyles.ToColor(c.Surface.Background.Colour);
                         }
                         foreach (var f in row.ChangedFields)
@@ -133,7 +163,7 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                             else m.LookupParameter(f.Name)?.Set(f.Value);
                         }
                         // Only KK_Walls materials get a finish line (Daniel, 2026-12-10).
-                        if (row.ShowsLine && (row.LineChanged || row.IsNew))
+                        if (row.ShowsLine && (row.LineChanged || row.IsNew || row.NameChanged))
                         {
                             var style = MaterialLineStyles.Ensure(doc, c.LineStyleName, c.NewLineLook);
                             var pattern = doc.GetElement(style.GetLinePatternId(GraphicsStyleType.Projection)) as LinePatternElement;

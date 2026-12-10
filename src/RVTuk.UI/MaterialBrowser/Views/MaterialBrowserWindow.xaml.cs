@@ -27,9 +27,45 @@ namespace RVTuk.UI.MaterialBrowser.Views
             if (sender is FrameworkElement el && el.DataContext is MaterialRowViewModel row) _vm.Selected = row;
         }
 
-        private void Swatch_Click(object sender, MouseButtonEventArgs e)
+        private void Row_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            // Only the project's own materials are edited; the library's and suggestions are not.
+            if (!(sender is FrameworkElement el) || !(el.DataContext is MaterialRowViewModel row) || !row.IsModel || row.IsEditing)
+                e.Handled = true;
+        }
+
+        private void Edit_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is MaterialRowViewModel row) row.BeginEdit();
+        }
+
+        private void Action_Click(object sender, RoutedEventArgs e)
         {
             if (!(sender is FrameworkElement el) || !(el.DataContext is MaterialRowViewModel row)) return;
+            _vm.Selected = row;
+            string? error = null;
+            switch (el.Tag as string)
+            {
+                case "download": _vm.Download(row); break;
+                case "sync": _vm.Sync(row); break;
+                case "update":
+                case "add": error = _vm.SaveToLibrary(row); break;
+                case "suggest": error = _vm.Suggest(row); break;
+                case "reqok": error = _vm.Resolve(row, accept: true); break;
+                case "reqno": error = _vm.Resolve(row, accept: false); break;
+                case "editno": row.CancelEdit(); break;
+                case "editok":
+                    if (row.HasNameError) error = row.NameError;
+                    else row.AcceptEdit();
+                    break;
+            }
+            if (error != null)
+                MessageBox.Show(this, error, "Material Browser", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        private void Swatch_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (!(sender is FrameworkElement el) || !(el.DataContext is MaterialRowViewModel row) || !row.IsEditing) return;
             switch (el.Tag as string)
             {
                 case "cut":
@@ -95,7 +131,9 @@ namespace RVTuk.UI.MaterialBrowser.Views
 
         private void Duplicate_Click(object sender, RoutedEventArgs e)
         {
+            if ((sender as FrameworkElement)?.DataContext is MaterialRowViewModel clicked) _vm.Selected = clicked;
             var source = _vm.Selected;
+            if (source == null || !source.IsModel) return;
             if (source == null) return;
             var ask = new NameWindow("Duplicate material", "Name of the copy of " + source.Name + ":",
                 _vm.SuggestCopyName(source.Name),

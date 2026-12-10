@@ -140,3 +140,91 @@ public class MaterialLineStyleStoreTests : IDisposable
         Assert.Empty(MaterialLineStyleStore.ReadAll(_db));
     }
 }
+
+public class MaterialLibraryTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "rvtuk_mlib_" + Guid.NewGuid().ToString("N"));
+    private string Db => Path.Combine(_root, ".DB", "RVTuk.db");
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_root, true); } catch { }
+    }
+
+    private static System.Collections.Generic.List<FillPatternInfo> Fills() => new System.Collections.Generic.List<FillPatternInfo>
+    {
+        new FillPatternInfo { Id = 10, Name = "<Solid fill>", IsDrafting = true, IsSolid = true },
+        new FillPatternInfo { Id = 11, Name = "Diagonal up", IsDrafting = true, Grids = new[] { new PatternGrid { Angle = 0.785, Offset = 0.01 } } },
+    };
+
+    private static MaterialRecord Record(string name, string description) => new MaterialRecord
+    {
+        Name = name,
+        Class = "KK_Walls",
+        Cut = new PatternPair { Foreground = new PatternSlot { PatternId = 11, Colour = new Rgb(1, 2, 3) } },
+        Surface = new PatternPair { Foreground = new PatternSlot { PatternId = 10, Colour = new Rgb(200, 200, 200) } },
+        Fields = new System.Collections.Generic.List<MaterialField>
+        {
+            new MaterialField { Name = "Class", Value = "KK_Walls" },
+            new MaterialField { Name = "Description", Value = description },
+        },
+    };
+
+    [Fact]
+    public void Saved_material_reads_back_and_matches()
+    {
+        var admin = new MaterialLibrary(Db, _root, true, Fills(), "daniel");
+        admin.Save(Record("Plaster", "15 mm"));
+
+        var other = new MaterialLibrary(Db, _root, false, Fills(), "dana");
+        var entry = Assert.Single(other.Entries);
+        Assert.True(MaterialLibrary.Same(Record("Plaster", "15 mm"), entry));
+        Assert.False(MaterialLibrary.Same(Record("Plaster", "20 mm"), entry));
+    }
+
+    [Fact]
+    public void A_pattern_the_project_lacks_gets_a_made_up_id_and_its_grids()
+    {
+        new MaterialLibrary(Db, _root, true, Fills(), "daniel").Save(Record("Plaster", "15 mm"));
+        var fills = Fills().Where(f => f.Id != 11).ToList();
+        var lib = new MaterialLibrary(Db, _root, false, fills, "dana");
+        var id = lib.Entries[0].Cut.Foreground.PatternId;
+        Assert.True(id < -1);
+        var made = fills.Single(f => f.Id == id);
+        Assert.Equal("Diagonal up", made.Name);
+        Assert.Single(made.Grids);
+        Assert.Equal(10, lib.Entries[0].Surface.Foreground.PatternId); // solid matches the project's own
+    }
+
+    [Fact]
+    public void Suggestion_reaches_the_admin_and_accepting_files_it()
+    {
+        new MaterialLibrary(Db, _root, true, Fills(), "daniel"); // the maintainer's first open makes the folder
+        new MaterialLibrary(Db, _root, false, Fills(), "dana").Suggest(Record("Brick", "Reclaimed"));
+
+        var admin = new MaterialLibrary(Db, _root, true, Fills(), "daniel");
+        var s = Assert.Single(admin.Suggestions);
+        Assert.Equal("dana", s.Material.By);
+        admin.Accept(s);
+        Assert.Empty(admin.Suggestions);
+        Assert.NotNull(admin.Find("brick"));
+        Assert.Empty(new MaterialLibrary(Db, _root, true, Fills(), "daniel").Suggestions);
+    }
+
+    [Fact]
+    public void Suggesting_without_the_folder_says_so()
+    {
+        var lib = new MaterialLibrary(Db, _root, false, Fills(), "dana");
+        Assert.Throws<DirectoryNotFoundException>(() => lib.Suggest(Record("Brick", "")));
+    }
+
+    [Fact]
+    public void Sync_copies_values_the_project_has()
+    {
+        var project = Record("Plaster", "old");
+        project.Fields.Add(new MaterialField { Name = "Mark", Value = "P1" });
+        MaterialLibrary.CopyInto(Record("Plaster", "new"), project);
+        Assert.Equal("new", project.Fields.Single(f => f.Name == "Description").Value);
+        Assert.Equal("P1", project.Fields.Single(f => f.Name == "Mark").Value);
+    }
+}
