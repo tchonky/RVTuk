@@ -120,8 +120,10 @@ namespace RVTuk.Core.KeynoteEditor
             }
             var parent = keynotes.ToDictionary(k => k.Key, k => k.Parent, StringComparer.Ordinal);
             foreach (var k in keynotes)
-            {
                 if (k.Parent.Length > 0 && !keys.Contains(k.Parent)) return $"{k.Key} is under {k.Parent}, which is not in the file.";
+            // Every parent is a key now, so the walk up never leaves the list.
+            foreach (var k in keynotes)
+            {
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 for (var p = k.Parent; p.Length > 0; p = parent[p])
                     if (!seen.Add(p) || p == k.Key) return $"{k.Key} is inside itself.";
