@@ -31,7 +31,7 @@ first), then in one undo step points the project's keynote table at the office f
 and re-points or clears the elements. Elements that cannot be changed (in a group, owned by somebody
 else) are counted and keep their keynote.
 
-**Status:** built, Revit 2024–2027, **not yet compiled or checked in Revit**. Behind
+**Status:** built, Revit 2024–2027, compiled and its Core tests pass, but **not yet checked in Revit**. Behind
 `RegisterKeynoteEditor` in `src/RVTuk.Revit/Application.cs`, hidden in the installer.
 
 **Entry point:** `src/RVTuk.Revit/KeynoteEditor/Commands/KeynoteEditorCommand.cs`; the file format
