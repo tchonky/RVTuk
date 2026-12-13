@@ -32,6 +32,8 @@ namespace RVTuk.Core.FamilyBrowser.Database
         // refresh) and a SqliteConnection must not run concurrent commands.
         private readonly object _readGate = new object();
 
+        public string DatabasePath => _databasePath;
+
         public BrowserRepository(string databasePath)
         {
             SqliteNative.EnsureLoaded();

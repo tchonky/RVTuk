@@ -20,16 +20,20 @@ namespace RVTuk.Core.FamilyBrowser.Util
         /// <summary>Someone asked the maintainer to fix this family (an open request).</summary>
         public const string FixRequested = "Fix requested";
 
-        public static IReadOnlyList<string> All { get; } = new[] { Project, Library, FixRequested };
+        /// <summary>The family's index breaks the office parameter standard (Standards page).</summary>
+        public const string NotStandard = "Not standard";
+
+        public static IReadOnlyList<string> All { get; } = new[] { Project, Library, FixRequested, NotStandard };
 
         public static bool IsBuiltIn(string? tag) =>
             tag != null && All.Any(b => string.Equals(b, tag.Trim(), StringComparison.OrdinalIgnoreCase));
 
-        public static IEnumerable<string> For(VersionStatus status, bool fixRequested)
+        public static IEnumerable<string> For(VersionStatus status, bool fixRequested, bool notStandard = false)
         {
             if (status != VersionStatus.None) yield return Project;
             if (status != VersionStatus.ModelOnly) yield return Library;
             if (fixRequested) yield return FixRequested;
+            if (notStandard) yield return NotStandard;
         }
     }
 
@@ -57,8 +61,8 @@ namespace RVTuk.Core.FamilyBrowser.Util
         }
 
         /// <summary>Own tags followed by the built-in ones that apply.</summary>
-        public static IReadOnlyList<string> TagsOf(string? storedTags, VersionStatus status, bool fixRequested)
-            => OwnTags(storedTags).Concat(BuiltInTags.For(status, fixRequested)).ToList();
+        public static IReadOnlyList<string> TagsOf(string? storedTags, VersionStatus status, bool fixRequested, bool notStandard = false)
+            => OwnTags(storedTags).Concat(BuiltInTags.For(status, fixRequested, notStandard)).ToList();
 
         /// <summary>What Edit Info stores: the own tags joined with ", ", or null when none.</summary>
         public static string? CleanStoredTags(string? typed)

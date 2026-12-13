@@ -55,6 +55,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             : Is(BuiltInTags.Project) ? "Added automatically to every family loaded in the open project"
             : Is(BuiltInTags.Library) ? "Added automatically to every family in the library"
             : Is(BuiltInTags.FixRequested) ? "Added automatically to every family with an open fix request"
+            : Is(BuiltInTags.NotStandard) ? "Added automatically to every family off the office parameter standard"
             : "Show only families with this tag";
 
         private bool Is(string tag) => string.Equals(Name, tag, System.StringComparison.OrdinalIgnoreCase);

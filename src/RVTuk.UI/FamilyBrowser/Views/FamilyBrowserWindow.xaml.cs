@@ -37,6 +37,14 @@ namespace RVTuk.UI.FamilyBrowser.Views
 
         public FamilyBrowserViewModel ViewModel { get; private set; } = null!;
 
+        // What only Revit can give the parameter standard; kept here so a reloaded library gets it too.
+        private StandardsHost? _standardsHost;
+        public StandardsHost? StandardsHost
+        {
+            get => _standardsHost;
+            set { _standardsHost = value; if (ViewModel != null) ViewModel.StandardsHost = value; }
+        }
+
         public FamilyBrowserWindow(
             AppConfig config,
             Func<ProjectSnapshot> getProjectFamilies,
@@ -123,6 +131,7 @@ namespace RVTuk.UI.FamilyBrowser.Views
             vm.Owner = this;
             vm.EditInfoRequested += OnEditInfoRequested;
             vm.RequestDialog = ShowRequestDialog;
+            if (_standardsHost != null) vm.StandardsHost = _standardsHost;
 
             if (ViewModel != null)
             {

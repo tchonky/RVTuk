@@ -6,10 +6,13 @@ using RVTuk.Core.FamilyBrowser.Database;
 using RVTuk.Core.FamilyBrowser.Extraction;
 using RVTuk.Core.FamilyBrowser.Models;
 using RVTuk.Revit.FamilyBrowser.Extraction;
+using RVTuk.Revit.FamilyBrowser.ExternalEvents;
+using RVTuk.UI.FamilyBrowser.ViewModels;
 using RVTuk.UI.FamilyBrowser.Views;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Windows.Interop;
 
@@ -225,6 +228,7 @@ namespace RVTuk.Revit.FamilyBrowser.Commands
                     System.Windows.Application.Current.DispatcherUnhandledException -= dispatcherHandler;
                     if (ReferenceEquals(Application.BrowserWindow, window)) Application.BrowserWindow = null;
                 };
+                window.StandardsHost = MakeStandardsHost(commandData.Application.Application);
                 Application.BrowserWindow = window; // set before Show() so handler can close it if layout throws
                 new WindowInteropHelper(window).Owner = revitWindow;
                 window.Show();
@@ -237,6 +241,30 @@ namespace RVTuk.Revit.FamilyBrowser.Commands
                     $"Failed to open the browser:\n\n{ex.GetType().Name}: {ex.Message}\n\n{ex.StackTrace}");
                 return Result.Failed;
             }
+        }
+
+        // What the office parameter standard needs from Revit: its year, its parameter groups
+        // (labels, read here on the main thread once) and the fix, through FixFamilyEventHandler.
+        private static StandardsHost MakeStandardsHost(Autodesk.Revit.ApplicationServices.Application app)
+        {
+            var groups = ParameterUtils.GetAllBuiltInGroups()
+                .Select(id => new ParameterGroupOption(id.TypeId, FixFamilyEventHandler.GroupLabel(id)))
+                .Where(g => g.TypeId.Length > 0)
+                .Append(new ParameterGroupOption("", RVTuk.Core.FamilyBrowser.Standards.ParameterStandard.OtherGroup))
+                .OrderBy(g => g.Label, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+            return new StandardsHost
+            {
+                RevitYear = int.TryParse(app.VersionNumber, out var y) ? y : 0,
+                Groups = groups,
+                FixFamily = request =>
+                {
+                    Application.FixFamilyHandler.Prepare(request);
+                    Raise(Application.FixFamilyEvent);
+                    Application.FixFamilyHandler.WaitForCompletion();
+                    return Application.FixFamilyHandler.Result;
+                },
+            };
         }
 
         /// <summary>

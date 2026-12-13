@@ -45,6 +45,8 @@ namespace RVTuk.Revit
         public static ExternalEvent GetFamiliesEvent { get; private set; } = null!;
         public static LoadFamilyEventHandler LoadFamilyHandler { get; private set; } = null!;
         public static ExternalEvent LoadFamilyEvent { get; private set; } = null!;
+        public static FixFamilyEventHandler FixFamilyHandler { get; private set; } = null!;
+        public static ExternalEvent FixFamilyEvent { get; private set; } = null!;
         public static OpenFamilyEditorEventHandler OpenFamilyEditorHandler { get; private set; } = null!;
         public static ExternalEvent OpenFamilyEditorEvent { get; private set; } = null!;
         public static EditProjectFamilyEventHandler EditProjectFamilyHandler { get; private set; } = null!;
@@ -176,6 +178,8 @@ namespace RVTuk.Revit
             EditProjectFamilyEvent   = ExternalEvent.Create(EditProjectFamilyHandler);
             GetFamilyPreviewsHandler = new GetFamilyPreviewsEventHandler();
             GetFamilyPreviewsEvent   = ExternalEvent.Create(GetFamilyPreviewsHandler);
+            FixFamilyHandler = new FixFamilyEventHandler();
+            FixFamilyEvent   = ExternalEvent.Create(FixFamilyHandler);
 
             // The browser's ✓/↑ badges describe the project the last ⟳ compared: tell it when
             // another document becomes active or that one closes (cheap: no API work here).

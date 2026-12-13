@@ -130,3 +130,26 @@ namespace RVTuk.Core.FamilyBrowser.Standards
         }
     }
 }
+
+namespace RVTuk.Core.FamilyBrowser.Standards
+{
+    /// <summary>What the browser asks Revit to do to one library family.</summary>
+    public sealed class FixRequest
+    {
+        public string FullPath { get; set; } = "";
+        /// <summary>Absolute path of the office shared parameter file.</summary>
+        public string SharedParameterFile { get; set; } = "";
+        /// <summary>The rules that cover this family's category, with their categories cleared (already applied).</summary>
+        public IReadOnlyList<ParameterRule> Rules { get; set; } = Array.Empty<ParameterRule>();
+        public int LibraryYear { get; set; }
+    }
+
+    public enum FixOutcome { Saved, Unchanged, Skipped, Failed }
+
+    public sealed class FixResult
+    {
+        public FixOutcome Outcome { get; set; }
+        /// <summary>What was done or left alone, or why it was skipped or failed.</summary>
+        public List<string> Lines { get; set; } = new List<string>();
+    }
+}

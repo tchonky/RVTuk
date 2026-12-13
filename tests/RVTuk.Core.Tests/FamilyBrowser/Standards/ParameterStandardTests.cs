@@ -58,6 +58,13 @@ public class ParameterStandardTests : IDisposable
     }
 
     [Fact]
+    public void NotStandard_IsABuiltInTag()
+    {
+        Assert.Contains("Not standard", RVTuk.Core.FamilyBrowser.Util.FamilyFilter.TagsOf(null, VersionStatus.None, false, notStandard: true));
+        Assert.Equal(new[] { "Library" }, RVTuk.Core.FamilyBrowser.Util.FamilyFilter.TagsOf("not standard", VersionStatus.None, false));
+    }
+
+    [Fact]
     public void LibraryYear_AndSkips()
     {
         Assert.Equal(2024, ParameterStandard.LibraryYear(Enumerable.Repeat(2024, 87).Concat(Enumerable.Repeat(2023, 11)).Append(0)));
