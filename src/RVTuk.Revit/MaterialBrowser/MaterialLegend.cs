@@ -198,13 +198,13 @@ namespace RVTuk.Revit.MaterialBrowser
             return made.Id;
         }
 
-        /// <summary>"RVTuk Legend – &lt;material&gt;": the material's cut pattern and colours (its surface pattern when it has no cut one), refreshed every run.</summary>
+        /// <summary>"RVTuk Legend – &lt;material&gt;": the material's surface (face) pattern and colours (its cut pattern when it has no surface one), refreshed every run.</summary>
         private static ElementId RegionType(Document doc, Material m)
         {
             var name = "RVTuk Legend – " + m.Name;
             var types = new FilteredElementCollector(doc).OfClass(typeof(FilledRegionType)).Cast<FilledRegionType>().ToList();
             var type = types.FirstOrDefault(t => t.Name == name) ?? (FilledRegionType)types.First().Duplicate(name);
-            bool cut = m.CutForegroundPatternId != ElementId.InvalidElementId || m.CutBackgroundPatternId != ElementId.InvalidElementId;
+            bool cut = m.SurfaceForegroundPatternId == ElementId.InvalidElementId && m.SurfaceBackgroundPatternId == ElementId.InvalidElementId;
             try
             {
                 type.ForegroundPatternId = cut ? m.CutForegroundPatternId : m.SurfaceForegroundPatternId;
