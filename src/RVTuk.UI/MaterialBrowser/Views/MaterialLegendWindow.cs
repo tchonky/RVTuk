@@ -57,20 +57,28 @@ namespace RVTuk.UI.MaterialBrowser.Views
                 });
                 foreach (var m in mine)
                 {
-                    var box = new CheckBox { IsChecked = m.Show, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) };
+                    var box = new CheckBox { IsChecked = m.Show, Focusable = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) };
                     box.Click += (_, __) => m.Show = box.IsChecked == true;
                     var row = new StackPanel { Orientation = Orientation.Horizontal };
                     row.Children.Add(box);
                     row.Children.Add(new TextBlock { Text = m.Mark.Length > 0 ? m.Mark + " - " + m.Name : m.Name });
                     var item = new ListBoxItem { Content = row };
                     rows[item] = (m, box);
+                    // A click on the box of a selected row sets every selected row to that box's new state, and keeps the selection.
+                    box.PreviewMouseLeftButtonDown += (_, e) =>
+                    {
+                        if (!item.IsSelected || list.SelectedItems.Count < 2) return;
+                        SetSelected(box.IsChecked != true);
+                        e.Handled = true;
+                    };
                     list.Items.Add(item);
                 }
             }
             if (rows.Count == 0)
                 list.Items.Add(new ListBoxItem { Content = "No material of a KK_ class is used in this model.", IsEnabled = false });
             // Space switches the selected rows together: all ticked if the first was not, else all unticked.
-            list.KeyDown += (_, e) =>
+            // Preview: the ListBox takes Space for selection before KeyDown would see it.
+            list.PreviewKeyDown += (_, e) =>
             {
                 if (e.Key != Key.Space) return;
                 var selected = Selected().ToList();

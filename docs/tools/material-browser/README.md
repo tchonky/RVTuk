@@ -83,7 +83,7 @@ workshared material borrowed by somebody else (OK then changes nothing and says 
 
 The **Material Legend** button (Setup panel) lists the KK_ materials the model uses (every element's
 materials, painted faces included), by class, each as `Mark - Name` with a tick (Ctrl or Shift selects
-several; Tick selected, Untick selected or Space switch them together), plus each class's title (drawn
+several; Tick selected, Untick selected, Space, or a click on one selected row's box switch them together), plus each class's title (drawn
 in a box on top of every legend of that class; empty for none), blocks per legend, block width, square
 size and scale.
 **Update legends** wipes and redraws the legend views `4-TE_1WP – Walls`, `4-TE_1FP – Floors`,
