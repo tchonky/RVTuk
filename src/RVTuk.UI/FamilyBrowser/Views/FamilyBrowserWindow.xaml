@@ -5,7 +5,7 @@
         xmlns:ctrl="clr-namespace:RVTuk.UI.Shared.Controls"
         xmlns:v="clr-namespace:RVTuk.UI.FamilyBrowser.Views"
         Title="RVTuk — Family Browser"
-        Width="900" Height="620" MinWidth="660" MinHeight="420"
+        Width="1280" Height="820" MinWidth="660" MinHeight="420"
         WindowStartupLocation="CenterScreen"
         PreviewMouseDown="Window_PreviewMouseDown"
         LocationChanged="Window_MovedOrDeactivated" Deactivated="Window_MovedOrDeactivated">
@@ -730,10 +730,9 @@
                 </TextBlock>
                 <!-- Grid-view toggle (2x2 squares). Hand-drawn vector to match the other icon-only
                      buttons in this window rather than an emoji. -->
-                <!-- Requests (fixes and new families), with the open count as a badge. The maintainer's
-                     only (Daniel, 2026-12-13): view-only users ask from the family and the footer. -->
+                <!-- Requests (fixes and new families), with the open count as a badge. Shown to everybody:
+                     view-only users follow and withdraw their own requests here. -->
                 <ToggleButton Grid.Column="3" Width="30" Height="28" Padding="0" Margin="0,0,4,0"
-                              Visibility="{Binding CanEdit, Converter={StaticResource BoolVis}}"
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                               IsChecked="{Binding IsShowingRequests, Mode=OneWay}"
                               Command="{Binding ToggleRequestsCommand}"

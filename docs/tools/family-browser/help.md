@@ -45,7 +45,7 @@ Switch to the project window first. The check does not work while a family is op
 - **Request a fix** (under Load) tells the library maintainer that the selected family needs fixing or changing. Describe what is wrong. If you already changed the family in your project, tick **Attach my project's version** so the maintainer can see your change.
 - **Request family** (bottom of the list) asks for a family the library doesn't have. It is also offered when a search finds nothing.
 - **Suggest for Library** (on a family that is in your project but not in the library, where the maintainer has **Save to Library**) sends that family itself to the maintainer, with an optional note. If the maintainer approves it, it is added to the library and appears after the next Scan.
-- The maintainer's inbox button at the bottom lists every open request, with their number on it. View-only users don't have it: a fix request on a family shows above its instructions, where you can **Withdraw** your own.
+- The inbox button at the bottom lists every open request, with their number on it. Check it before asking for the same thing twice. You can **Withdraw** your own requests.
 - A family with an open fix request shows 🔧 in the list, the **Fix requested** tag, and the request above its instructions.
 - Your Windows user name and the date are added. The maintainer sees a request once Desktop Connector has uploaded it, usually within a minute, and marks it **Done** when it is handled.
 

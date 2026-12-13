@@ -78,6 +78,10 @@ namespace RVTuk.Core.Shared.Config
         /// (AppConfigTests.Config_ReadsAcrossBothSerializers). The key name is frozen.</summary>
         public bool RoundPositionsWholeCentimetresOnly { get; set; }
 
+        /// <summary>The Family Browser window's last size and place, "left,top,width,height[,max]"
+        /// in device-independent pixels; empty until it is first closed.</summary>
+        public string FamilyBrowserWindowBounds { get; set; } = string.Empty;
+
         /// <summary>Per-model output folders, most-recently-used last, capped at
         /// <see cref="DwgExportFolderCap"/> so the config file can't grow unbounded.</summary>
         /// <summary>The Material Browser's Configuration tab: which parameters to show, in order.

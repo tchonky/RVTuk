@@ -67,7 +67,39 @@ namespace RVTuk.UI.FamilyBrowser.Views
             _getFamilyPreviews = getFamilyPreviews;
             // Links in the instructions and the Help page open in the web browser.
             AddHandler(Hyperlink.RequestNavigateEvent, new RequestNavigateEventHandler(RichTextBoxHelper.OpenLink));
+            ApplySavedBounds(config.FamilyBrowserWindowBounds);
             LoadWithConfig(config);
+        }
+
+        // The last size and place, if it still lands on a screen (a monitor may have gone).
+        private void ApplySavedBounds(string saved)
+        {
+            var parts = (saved ?? "").Split(',');
+            if (parts.Length < 4) return;
+            var n = new double[4];
+            for (int i = 0; i < 4; i++)
+                if (!double.TryParse(parts[i], System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out n[i])) return;
+            var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            if (n[2] < MinWidth || n[3] < MinHeight || !screen.IntersectsWith(new Rect(n[0], n[1], n[2], 40))) return;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = n[0]; Top = n[1]; Width = n[2]; Height = n[3];
+            if (parts.Length > 4 && parts[4] == "max") WindowState = WindowState.Maximized;
+        }
+
+        private void SaveBounds()
+        {
+            try
+            {
+                var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+                var config = ConfigManager.LoadConfig(); // fresh: Settings may have changed it meanwhile
+                config.FamilyBrowserWindowBounds = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0:0},{1:0},{2:0},{3:0}{4}", b.Left, b.Top, b.Width, b.Height,
+                    WindowState == WindowState.Maximized ? ",max" : "");
+                ConfigManager.SaveConfig(config);
+            }
+            catch { /* a size not remembered is no reason to fail closing */ }
         }
 
         /// <summary>
@@ -396,6 +428,7 @@ namespace RVTuk.UI.FamilyBrowser.Views
 
         protected override void OnClosed(EventArgs e)
         {
+            SaveBounds();
             ViewModel?.Dispose();
             base.OnClosed(e);
         }
