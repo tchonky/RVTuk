@@ -82,7 +82,10 @@ workshared material borrowed by somebody else (OK then changes nothing and says 
 ## Material Legend
 
 The **Material Legend** button (Setup panel) lists the KK_ materials the model uses (every element's
-materials, painted faces included), by class, each with a tick, plus blocks per legend and block width.
+materials, painted faces included), by class, each as `Mark - Name` with a tick (Ctrl or Shift selects
+several; Tick selected, Untick selected or Space switch them together), plus each class's title (drawn
+in a box on top of every legend of that class; empty for none), blocks per legend, block width, square
+size and scale.
 **Update legends** wipes and redraws the legend views `4-TE_1WP – Walls`, `4-TE_1FP – Floors`,
 `4-TE_1CS – Ceilings`, `4-TE_1GE – General` (Daniel's sheet codes, 2026-12-13; `4-TE_1WP – Walls 2`… when a class has more blocks than one legend holds; a legend no
 longer needed is left empty, never deleted, since it may be on a sheet). Placed legends update on
@@ -100,9 +103,10 @@ has no cut pattern), refreshed on every update. The two text types are made at 2
 and then left as the office sets them.
 
 Revit lets an add-in copy a legend but not create one, so a project needs one legend (any) first; the
-command says so. The ticks (as the materials left out, so new materials start ticked), blocks per
-legend (8), block width (120 mm), square size (22 mm) and scale (1:1) are kept in the project on Project Information (Extensible Storage
-`RVTukMaterialLegend2`).
+command says so. The ticks (as the materials left out, so new materials start ticked), titles, blocks per
+legend (8), block width (120 mm), square size (22 mm) and scale (1:1) are kept in the project on Project
+Information as one JSON text (`LegendSettings`, Extensible Storage `RVTukMaterialLegendSettings`), so a
+new setting needs no new schema; the first release's ticks are read once.
 
 Every text starts with a Right-to-Left Embedding (U+202B), so Hebrew mixed with Latin and numbers reads in the right order (Daniel, 2026-12-13).
 

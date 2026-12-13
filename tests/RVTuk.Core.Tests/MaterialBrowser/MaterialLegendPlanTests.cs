@@ -21,4 +21,20 @@ public class MaterialLegendPlanTests
         Assert.Equal(new[] { "W-1", "W-2" }, legends[0].Materials.Select(m => m.Mark).ToArray());
         Assert.Equal(new[] { "W-3" }, legends[1].Materials.Select(m => m.Mark).ToArray());
     }
+
+    [Fact]
+    public void SettingsSurviveTheirJsonAndFillWhatIsMissing()
+    {
+        var s = new LegendSettings { Scale = 20, Hidden = { "a" } };
+        s.Titles[1] = "רצפות";
+        var back = LegendSettings.FromJson(s.ToJson());
+        Assert.Equal(20, back.Scale);
+        Assert.Equal(new[] { "a" }, back.Hidden);
+        Assert.Equal("רצפות", back.TitleOf("KK_Floors"));
+
+        var old = LegendSettings.FromJson("{\"Scale\":5}");
+        Assert.Equal(8, old.PerLegend);
+        Assert.Equal(4, old.Titles.Count);
+        Assert.Equal(1, LegendSettings.FromJson("not json").Scale);
+    }
 }
