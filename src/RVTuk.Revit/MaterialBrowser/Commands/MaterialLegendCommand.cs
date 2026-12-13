@@ -10,7 +10,7 @@ using RVTuk.UI.MaterialBrowser.Views;
 namespace RVTuk.Revit.MaterialBrowser.Commands
 {
     /// <summary>
-    /// Material Legend: a tick list of the KK_ materials the model uses, then the "RVTuk Materials – …"
+    /// Material Legend: a tick list of the KK_ materials the model uses, then the "4-TE_1… – <class>"
     /// legends redrawn from them (see <see cref="MaterialLegend"/>), as one undo step.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
@@ -71,7 +71,7 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     drawn = MaterialLegend.Draw(doc, seed, materials, window.PerLegend, window.WidthMm);
                     tx.Commit();
                 }
-                TaskDialog.Show(Title, $"{materials.Count(m => m.Show)} materials drawn in {drawn} legend view(s), named \"{MaterialLegendPlan.ViewPrefix}…\".");
+                TaskDialog.Show(Title, $"{materials.Count(m => m.Show)} materials drawn in {drawn} legend view(s), named \"4-TE_1WP – Walls\" and so on.");
                 return Result.Succeeded;
             }
             catch (Exception ex)

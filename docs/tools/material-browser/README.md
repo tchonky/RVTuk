@@ -83,8 +83,8 @@ workshared material borrowed by somebody else (OK then changes nothing and says 
 
 The **Material Legend** button (Setup panel) lists the KK_ materials the model uses (every element's
 materials, painted faces included), by class, each with a tick, plus blocks per legend and block width.
-**Update legends** wipes and redraws the legend views `RVTuk Materials – Walls`, `– Floors`,
-`– Ceilings`, `– General` (`– Walls 2`… when a class has more blocks than one legend holds; a legend no
+**Update legends** wipes and redraws the legend views `4-TE_1WP – Walls`, `4-TE_1FP – Floors`,
+`4-TE_1CS – Ceilings`, `4-TE_1GE – General` (Daniel's sheet codes, 2026-12-13; `4-TE_1WP – Walls 2`… when a class has more blocks than one legend holds; a legend no
 longer needed is left empty, never deleted, since it may be on a sheet). Placed legends update on
 every sheet at once. Hand edits inside these views are lost on the next update.
 

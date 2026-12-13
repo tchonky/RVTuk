@@ -9,7 +9,7 @@ using RVTuk.Revit.Shared;
 namespace RVTuk.Revit.MaterialBrowser
 {
     /// <summary>
-    /// Draws the "RVTuk Materials – …" legend views: per material a frame, its Mark, its parameters as a
+    /// Draws the "4-TE_1WP – Walls"… legend views: per material a frame, its Mark, its parameters as a
     /// bold label and a value aligned at one offset, and a square centred beside them — its cut pattern as
     /// a filled region, or for KK_Walls the line style Wall Finishes draws it with. Legend views, so one
     /// can go on many sheets; the API cannot create one, only duplicate one. Each run wipes what the views
@@ -38,7 +38,7 @@ namespace RVTuk.Revit.MaterialBrowser
             double width = widthMm * Mm;
 
             var ours = new FilteredElementCollector(doc).OfClass(typeof(View)).Cast<View>()
-                .Where(v => v.ViewType == ViewType.Legend && !v.IsTemplate && v.Name.StartsWith(MaterialLegendPlan.ViewPrefix))
+                .Where(v => v.ViewType == ViewType.Legend && !v.IsTemplate && MaterialLegendPlan.IsOurs(v.Name))
                 .ToDictionary(v => v.Name);
             // A legend no longer needed is left empty, not deleted: it may be on a sheet.
             foreach (var v in ours.Values) Wipe(doc, v);

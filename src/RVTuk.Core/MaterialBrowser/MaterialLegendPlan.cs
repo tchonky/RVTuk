@@ -21,7 +21,17 @@ namespace RVTuk.Core.MaterialBrowser
     /// </summary>
     public static class MaterialLegendPlan
     {
-        public const string ViewPrefix = "RVTuk Materials – ";
+        /// <summary>Each class's legend name starts with the office's sheet code for it (Daniel, 2026-12-13).</summary>
+        public static readonly IReadOnlyDictionary<string, string> Codes = new Dictionary<string, string>
+        {
+            ["KK_Walls"] = "4-TE_1WP",
+            ["KK_Floors"] = "4-TE_1FP",
+            ["KK_Ceilings"] = "4-TE_1CS",
+            ["KK_General"] = "4-TE_1GE",
+        };
+
+        /// <summary>True for a legend this tool draws, which every run wipes.</summary>
+        public static bool IsOurs(string viewName) => Codes.Values.Any(c => viewName.StartsWith(c + " – "));
         public const string HeaderLabel = "טיפוס גמר:";
 
         /// <summary>The block's lines under the header: the material parameter, and its Hebrew label. An empty value leaves its line out.</summary>
@@ -47,7 +57,7 @@ namespace RVTuk.Core.MaterialBrowser
                     .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
                 for (int i = 0; i * perLegend < mine.Count; i++)
-                    legends.Add((ViewPrefix + title + (i == 0 ? "" : " " + (i + 1)), mine.Skip(i * perLegend).Take(perLegend).ToList()));
+                    legends.Add((Codes[cls] + " – " + title + (i == 0 ? "" : " " + (i + 1)), mine.Skip(i * perLegend).Take(perLegend).ToList()));
             }
             return legends;
         }
