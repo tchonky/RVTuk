@@ -45,11 +45,11 @@ namespace RVTuk.Core.MaterialBrowser
             ("Comments", "הערות:"),
         };
 
-        public static List<(string ViewName, List<LegendMaterial> Materials)> Legends(IEnumerable<LegendMaterial> materials, int perLegend)
+        public static List<(string ViewName, string Class, List<LegendMaterial> Materials)> Legends(IEnumerable<LegendMaterial> materials, int perLegend)
         {
             perLegend = Math.Max(1, perLegend);
             var all = materials.Where(m => m.Show).ToList();
-            var legends = new List<(string, List<LegendMaterial>)>();
+            var legends = new List<(string, string, List<LegendMaterial>)>();
             foreach (var (title, cls) in MaterialTabs.All)
             {
                 var mine = all.Where(m => m.Class == cls)
@@ -57,9 +57,54 @@ namespace RVTuk.Core.MaterialBrowser
                     .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                     .ToList();
                 for (int i = 0; i * perLegend < mine.Count; i++)
-                    legends.Add((Codes[cls] + " – " + title + (i == 0 ? "" : " " + (i + 1)), mine.Skip(i * perLegend).Take(perLegend).ToList()));
+                    legends.Add((Codes[cls] + " – " + title + (i == 0 ? "" : " " + (i + 1)), cls, mine.Skip(i * perLegend).Take(perLegend).ToList()));
             }
             return legends;
+        }
+    }
+
+    /// <summary>
+    /// The legend's settings, kept in the project as one JSON text so a new setting never needs a new
+    /// storage schema. Read and written alike on every framework (no dictionaries: the two JSON writers differ there).
+    /// </summary>
+    public sealed class LegendSettings
+    {
+        /// <summary>UniqueIds of the materials left out; new materials start ticked.</summary>
+        public List<string> Hidden { get; set; } = new List<string>();
+        public int PerLegend { get; set; } = 8;
+        public int WidthMm { get; set; } = 120;
+        public int SquareMm { get; set; } = 22;
+        /// <summary>The legend views' scale, 1:Scale. Sizes above are on the sheet.</summary>
+        public int Scale { get; set; } = 1;
+        /// <summary>The title on top of every legend of a class, in <see cref="MaterialTabs.All"/> order; empty for none.</summary>
+        public List<string> Titles { get; set; } = DefaultTitles();
+
+        private static List<string> DefaultTitles() => new List<string> { "מקרא גמר קירות", "מקרא גמר רצפות", "מקרא גמר תקרות", "מקרא גמר כללי" };
+
+        public string TitleOf(string cls)
+        {
+            int i = MaterialTabs.All.Select(t => t.Class).ToList().IndexOf(cls);
+            return i >= 0 && i < Titles.Count ? Titles[i] ?? "" : "";
+        }
+
+        public string ToJson() => Json.Write(this);
+
+        /// <summary>Unreadable text gives the defaults; a missing value (net48's reader skips initialisers) takes its default.</summary>
+        public static LegendSettings FromJson(string? json)
+        {
+            LegendSettings? s = null;
+            try { if (!string.IsNullOrEmpty(json)) s = Json.Read<LegendSettings>(json!); }
+            catch (Exception) { }
+            s ??= new LegendSettings();
+            var d = new LegendSettings();
+            s.Hidden ??= d.Hidden;
+            s.Titles ??= d.Titles;
+            while (s.Titles.Count < MaterialTabs.All.Count) s.Titles.Add("");
+            if (s.PerLegend <= 0) s.PerLegend = d.PerLegend;
+            if (s.WidthMm <= 0) s.WidthMm = d.WidthMm;
+            if (s.SquareMm <= 0) s.SquareMm = d.SquareMm;
+            if (s.Scale <= 0) s.Scale = d.Scale;
+            return s;
         }
     }
 }
