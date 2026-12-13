@@ -9,7 +9,7 @@ using RVTuk.Revit.Shared;
 namespace RVTuk.Revit.MaterialBrowser
 {
     /// <summary>
-    /// Draws the "RVTuk Materials – …" legend views: per material a frame, its Mark, its parameters as a
+    /// Draws the "4-TE_1WP – Walls"… legend views: per material a frame, its Mark, its parameters as a
     /// bold label and a value aligned at one offset, and a square centred beside them — its cut pattern as
     /// a filled region, or for KK_Walls the line style Wall Finishes draws it with. Legend views, so one
     /// can go on many sheets; the API cannot create one, only duplicate one. Each run wipes what the views
@@ -38,7 +38,7 @@ namespace RVTuk.Revit.MaterialBrowser
             double width = widthMm * Mm;
 
             var ours = new FilteredElementCollector(doc).OfClass(typeof(View)).Cast<View>()
-                .Where(v => v.ViewType == ViewType.Legend && !v.IsTemplate && v.Name.StartsWith(MaterialLegendPlan.ViewPrefix))
+                .Where(v => v.ViewType == ViewType.Legend && !v.IsTemplate && MaterialLegendPlan.IsOurs(v.Name))
                 .ToDictionary(v => v.Name);
             // A legend no longer needed is left empty, not deleted: it may be on a sheet.
             foreach (var v in ours.Values) Wipe(doc, v);
@@ -66,13 +66,13 @@ namespace RVTuk.Revit.MaterialBrowser
             var boldRight = Options(bold, HorizontalTextAlignment.Right);
             var blocks = mats.Select(m =>
             {
-                var b = new Block { Material = m, Head = TextNote.Create(doc, view.Id, XYZ.Zero, MaterialLegendPlan.HeaderLabel, right) };
+                var b = new Block { Material = m, Head = TextNote.Create(doc, view.Id, XYZ.Zero, Rtl(MaterialLegendPlan.HeaderLabel), right) };
                 var mark = Text(m, "Mark");
-                if (mark.Length > 0) b.Mark = TextNote.Create(doc, view.Id, XYZ.Zero, mark, Options(bold, HorizontalTextAlignment.Left));
+                if (mark.Length > 0) b.Mark = TextNote.Create(doc, view.Id, XYZ.Zero, Rtl(mark), Options(bold, HorizontalTextAlignment.Left));
                 foreach (var (parameter, label) in MaterialLegendPlan.Lines)
                 {
                     var value = Text(m, parameter);
-                    if (value.Length > 0) b.Lines.Add((TextNote.Create(doc, view.Id, XYZ.Zero, label, boldRight), null, value));
+                    if (value.Length > 0) b.Lines.Add((TextNote.Create(doc, view.Id, XYZ.Zero, Rtl(label), boldRight), null, value));
                 }
                 return b;
             }).ToList();
@@ -83,7 +83,7 @@ namespace RVTuk.Revit.MaterialBrowser
             double valueRight = width - Pad - labelWidth - 1.5 * Mm;
             double valueWidth = Math.Max(valueRight - SquareColumn - Pad, TextNote.GetMinimumAllowedWidth(doc, regular));
             foreach (var b in blocks)
-                b.Lines = b.Lines.Select(l => (l.Label, (TextNote?)TextNote.Create(doc, view.Id, XYZ.Zero, valueWidth, l.Text, right), l.Text)).ToList();
+                b.Lines = b.Lines.Select(l => (l.Label, (TextNote?)TextNote.Create(doc, view.Id, XYZ.Zero, valueWidth, Rtl(l.Text), right), l.Text)).ToList();
             doc.Regenerate();
 
             double top = 0;
@@ -161,6 +161,9 @@ namespace RVTuk.Revit.MaterialBrowser
                 .ToElementIds();
             if (old.Count > 0) doc.Delete(old);
         }
+
+        /// <summary>A Right-to-Left Embedding (U+202B) first, so Revit orders Hebrew mixed with Latin and numbers right (Daniel, 2026-12-13).</summary>
+        private static string Rtl(string text) => "\u202B" + text;
 
         private static string Text(Material m, string parameter) => m.LookupParameter(parameter)?.AsString()?.Trim() ?? "";
 

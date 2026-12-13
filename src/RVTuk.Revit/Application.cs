@@ -126,7 +126,7 @@ namespace RVTuk.Revit
         private static readonly bool RegisterKeynoteEditor = !HideUnreadyTools;
 
         /// <summary>
-        /// Material Legend: the "RVTuk Materials – …" legend views, a block per KK_ material the model
+        /// Material Legend: the "4-TE_1WP – Walls"… legend views, a block per KK_ material the model
         /// uses. Hidden in the installer until checked in Revit.
         /// </summary>
         private static readonly bool RegisterMaterialLegend = !HideUnreadyTools;
@@ -629,7 +629,7 @@ namespace RVTuk.Revit
                     assemblyPath,
                     typeof(MaterialLegendCommand).FullName!)
                 {
-                    ToolTip = "Draw or update the RVTuk Materials legends: a block per material the model uses, with its parameters and its pattern or finish line."
+                    ToolTip = "Draw or update the material legends (4-TE_1WP, 4-TE_1FP, 4-TE_1CS, 4-TE_1GE): a block per material the model uses, with its parameters and its pattern or finish line."
                 };
                 legendBtn.LargeImage = CreateMaterialLegendIcon(32);
                 legendBtn.Image      = CreateMaterialLegendIcon(16);
