@@ -98,8 +98,8 @@ Dimensions, Finishing, Color, Comments) as a bold label (`RVTuk Legend Bold`) an
 measured after a regeneration, then moved into place, so the alignment does not depend on how Revit
 anchors right-aligned text. A square sits centred beside the text: for KK_Walls a detail line in the
 material's Wall Finishes line style (Daniel, 2026-12-13), otherwise a filled region of type
-`RVTuk Legend – <material>`, whose patterns and colours are the material's cut ones (surface ones when it
-has no cut pattern), refreshed on every update. The two text types are made at 2.5 mm the first time
+`RVTuk Legend – <material>`, whose patterns and colours are the material's surface (face) ones (cut ones
+when it has no surface pattern; Daniel, 2026-12-13), refreshed on every update. The two text types are made at 2.5 mm the first time
 and then left as the office sets them.
 
 Revit lets an add-in copy a legend but not create one, so a project needs one legend (any) first; the
