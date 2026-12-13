@@ -104,7 +104,9 @@ command says so. The ticks (as the materials left out, so new materials start ti
 legend (8) and width (120 mm) are kept in the project on Project Information (Extensible Storage
 `RVTukMaterialLegend`).
 
-**To check in Revit first:** Hebrew mixed with Latin in one text note (bidirectional order), a model
+Every text starts with a Right-to-Left Embedding (U+202B), so Hebrew mixed with Latin and numbers reads in the right order (Daniel, 2026-12-13).
+
+**To check in Revit first:** a model
 fill pattern on a filled region type, and that `View.Scale = 1` is accepted on a legend.
 
 **Entry point:** `src/RVTuk.Revit/MaterialBrowser/Commands/MaterialLegendCommand.cs`; drawing in
