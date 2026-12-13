@@ -88,7 +88,7 @@ materials, painted faces included), by class, each with a tick, plus blocks per 
 longer needed is left empty, never deleted, since it may be on a sheet). Placed legends update on
 every sheet at once. Hand edits inside these views are lost on the next update.
 
-Each block, drawn at 1:1 so millimetres are sheet millimetres: a frame of detail lines, a header
+Each block, sized in sheet millimetres and drawn at the legend scale chosen (1:1 to start; a larger scale shows more of a pattern drawn to real size, while text stays sheet-sized): a frame of detail lines, a header
 `טיפוס גמר:` with the Mark in bold, then a line per non-empty parameter (Description, Model,
 Dimensions, Finishing, Color, Comments) as a bold label (`RVTuk Legend Bold`) and a value
 (`RVTuk Legend`, wrapped) that all start one offset past the widest label. The text is made first,
@@ -101,13 +101,13 @@ and then left as the office sets them.
 
 Revit lets an add-in copy a legend but not create one, so a project needs one legend (any) first; the
 command says so. The ticks (as the materials left out, so new materials start ticked), blocks per
-legend (8) and width (120 mm) are kept in the project on Project Information (Extensible Storage
-`RVTukMaterialLegend`).
+legend (8), block width (120 mm), square size (22 mm) and scale (1:1) are kept in the project on Project Information (Extensible Storage
+`RVTukMaterialLegend2`).
 
 Every text starts with a Right-to-Left Embedding (U+202B), so Hebrew mixed with Latin and numbers reads in the right order (Daniel, 2026-12-13).
 
 **To check in Revit first:** a model
-fill pattern on a filled region type, and that `View.Scale = 1` is accepted on a legend.
+fill pattern on a filled region type.
 
 **Entry point:** `src/RVTuk.Revit/MaterialBrowser/Commands/MaterialLegendCommand.cs`; drawing in
 `MaterialLegend.cs`; the plan (classes, order, split) in `RVTuk.Core/MaterialBrowser/MaterialLegendPlan.cs`.

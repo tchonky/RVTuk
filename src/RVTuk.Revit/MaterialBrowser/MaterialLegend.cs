@@ -13,12 +13,11 @@ namespace RVTuk.Revit.MaterialBrowser
     /// bold label and a value aligned at one offset, and a square centred beside them — its cut pattern as
     /// a filled region, or for KK_Walls the line style Wall Finishes draws it with. Legend views, so one
     /// can go on many sheets; the API cannot create one, only duplicate one. Each run wipes what the views
-    /// own and draws again, at scale 1:1 so millimetres on the sheet are millimetres here.
+    /// own and draws again; sizes are given in sheet millimetres and the view's scale is chosen too.
     /// </summary>
     public static class MaterialLegend
     {
         private const double Mm = 1 / 304.8;
-        private const double SquareColumn = 28 * Mm, Square = 22 * Mm, Pad = 2 * Mm, Header = 7 * Mm, LineGap = 0.8 * Mm, BlockGap = 6 * Mm;
         private const string WallsClass = "KK_Walls";
 
         private sealed class Block
@@ -30,12 +29,13 @@ namespace RVTuk.Revit.MaterialBrowser
         }
 
         /// <summary>Call inside a transaction. Returns how many legend views were drawn.</summary>
-        public static int Draw(Document doc, View seed, IEnumerable<LegendMaterial> materials, int perLegend, int widthMm)
+        public static int Draw(Document doc, View seed, IEnumerable<LegendMaterial> materials, int perLegend, int widthMm, int squareMm, int scale)
         {
             var regular = TextType(doc, "RVTuk Legend", bold: false);
             var bold = TextType(doc, "RVTuk Legend Bold", bold: true);
             var office = MaterialLineStyles.LoadOffice();
-            double width = widthMm * Mm;
+            // Sizes are millimetres on the sheet; the view holds them at its scale, while text stays sheet-sized.
+            double u = scale * Mm;
 
             var ours = new FilteredElementCollector(doc).OfClass(typeof(View)).Cast<View>()
                 .Where(v => v.ViewType == ViewType.Legend && !v.IsTemplate && MaterialLegendPlan.IsOurs(v.Name))
@@ -52,15 +52,16 @@ namespace RVTuk.Revit.MaterialBrowser
                     view.Name = name;
                     Wipe(doc, view);
                 }
-                view.Scale = 1;
-                DrawColumn(doc, view, mats.Select(m => (Material)doc.GetElement(m.Key)).ToList(), width, regular, bold, office);
+                view.Scale = scale;
+                DrawColumn(doc, view, mats.Select(m => (Material)doc.GetElement(m.Key)).ToList(), widthMm * u, squareMm * u, u, scale, regular, bold, office);
             }
             return legends.Count;
         }
 
-        private static void DrawColumn(Document doc, View view, List<Material> mats, double width, ElementId regular, ElementId bold,
+        private static void DrawColumn(Document doc, View view, List<Material> mats, double width, double square, double u, int scale, ElementId regular, ElementId bold,
             IReadOnlyDictionary<string, MaterialLineStyle> office)
         {
+            double squareColumn = square + 6 * u, pad = 2 * u, header = 7 * u, lineGap = 0.8 * u, blockGap = 6 * u;
             // Text first, anywhere: its size is known only after a regeneration, then it is moved into place.
             var right = Options(regular, HorizontalTextAlignment.Right);
             var boldRight = Options(bold, HorizontalTextAlignment.Right);
@@ -80,8 +81,9 @@ namespace RVTuk.Revit.MaterialBrowser
 
             // Every value starts at one offset: past the widest label.
             double labelWidth = blocks.SelectMany(b => b.Lines).Select(l => Size(l.Label, view).W).DefaultIfEmpty(0).Max();
-            double valueRight = width - Pad - labelWidth - 1.5 * Mm;
-            double valueWidth = Math.Max(valueRight - SquareColumn - Pad, TextNote.GetMinimumAllowedWidth(doc, regular));
+            double valueRight = width - pad - labelWidth - 1.5 * u;
+            // A text note's width is in sheet units, whatever the view's scale.
+            double valueWidth = Math.Max((valueRight - squareColumn - pad) / scale, TextNote.GetMinimumAllowedWidth(doc, regular));
             foreach (var b in blocks)
                 b.Lines = b.Lines.Select(l => (l.Label, (TextNote?)TextNote.Create(doc, view.Id, XYZ.Zero, valueWidth, Rtl(l.Text), right), l.Text)).ToList();
             doc.Regenerate();
@@ -89,22 +91,22 @@ namespace RVTuk.Revit.MaterialBrowser
             double top = 0;
             foreach (var b in blocks)
             {
-                Place(doc, b.Head, view, width - Pad, top - 1.5 * Mm, alignRight: true);
-                if (b.Mark != null) Place(doc, b.Mark, view, SquareColumn + 3 * Mm, top - 1.5 * Mm, alignRight: false);
-                double y = top - Header - 1.5 * Mm;
+                Place(doc, b.Head, view, width - pad, top - 1.5 * u, alignRight: true);
+                if (b.Mark != null) Place(doc, b.Mark, view, squareColumn + 3 * u, top - 1.5 * u, alignRight: false);
+                double y = top - header - 1.5 * u;
                 foreach (var (label, value, _) in b.Lines)
                 {
-                    Place(doc, label, view, width - Pad, y, alignRight: true);
+                    Place(doc, label, view, width - pad, y, alignRight: true);
                     Place(doc, value!, view, valueRight, y, alignRight: true);
-                    y -= Math.Max(Size(label, view).H, Size(value!, view).H) + LineGap;
+                    y -= Math.Max(Size(label, view).H, Size(value!, view).H) + lineGap;
                 }
-                double bottom = Math.Min(y - Pad, top - Header - Square - 4 * Mm);
+                double bottom = Math.Min(y - pad, top - header - square - 4 * u);
 
                 Rect(doc, view, 0, bottom, width, top);
-                Line(doc, view, SquareColumn, bottom, SquareColumn, top);
-                Line(doc, view, SquareColumn, top - Header, width, top - Header);
+                Line(doc, view, squareColumn, bottom, squareColumn, top);
+                Line(doc, view, squareColumn, top - header, width, top - header);
 
-                double cx = SquareColumn / 2, cy = (top + bottom) / 2, h = Square / 2;
+                double cx = squareColumn / 2, cy = (top + bottom) / 2, h = square / 2;
                 if (b.Material.MaterialClass == WallsClass)
                 {
                     var style = MaterialLineStyles.Ensure(doc, MaterialLineStyles.NameFor(b.Material, office), MaterialLineStyles.NewLookFor(doc, b.Material, office));
@@ -122,7 +124,7 @@ namespace RVTuk.Revit.MaterialBrowser
                     FilledRegion.Create(doc, RegionType(doc, b.Material), view.Id, new List<CurveLoop> { loop });
                 }
                 Rect(doc, view, cx - h, cy - h, cx + h, cy + h);
-                top = bottom - BlockGap;
+                top = bottom - blockGap;
             }
         }
 
@@ -211,37 +213,42 @@ namespace RVTuk.Revit.MaterialBrowser
     /// <summary>The legend's settings, kept in the project on its Project Information: the materials left out, blocks per legend, block width.</summary>
     public static class MaterialLegendSettings
     {
-        private static readonly Guid SchemaGuid = new Guid("0c4b1f2e-7d43-4a8e-9c65-3e2f9b6d1a57");
+        // v2 adds SquareMm and Scale; a schema's fields cannot change, so it has a new id (v1 lived one morning).
+        private static readonly Guid SchemaGuid = new Guid("5e8a3c71-2b94-4f06-8d1e-a7c4e9b2f350");
 
-        public static (HashSet<string> Hidden, int PerLegend, int WidthMm) Read(Document doc)
+        public static (HashSet<string> Hidden, int PerLegend, int WidthMm, int SquareMm, int Scale) Read(Document doc)
         {
             var schema = Schema.Lookup(SchemaGuid);
             var entity = schema == null ? null : doc.ProjectInformation.GetEntity(schema);
-            if (entity == null || !entity.IsValid()) return (new HashSet<string>(), 8, 120);
-            return (new HashSet<string>(entity.Get<IList<string>>("Hidden")), entity.Get<int>("PerLegend"), entity.Get<int>("WidthMm"));
+            if (entity == null || !entity.IsValid()) return (new HashSet<string>(), 8, 120, 22, 1);
+            return (new HashSet<string>(entity.Get<IList<string>>("Hidden")), entity.Get<int>("PerLegend"), entity.Get<int>("WidthMm"), entity.Get<int>("SquareMm"), entity.Get<int>("Scale"));
         }
 
         /// <summary>Call inside a transaction.</summary>
-        public static void Save(Document doc, IEnumerable<string> hidden, int perLegend, int widthMm)
+        public static void Save(Document doc, IEnumerable<string> hidden, int perLegend, int widthMm, int squareMm, int scale)
         {
             var schema = Schema.Lookup(SchemaGuid) ?? Build();
             var entity = new Entity(schema);
             entity.Set<IList<string>>("Hidden", hidden.ToList());
             entity.Set("PerLegend", perLegend);
             entity.Set("WidthMm", widthMm);
+            entity.Set("SquareMm", squareMm);
+            entity.Set("Scale", scale);
             doc.ProjectInformation.SetEntity(entity);
         }
 
         private static Schema Build()
         {
             var builder = new SchemaBuilder(SchemaGuid);
-            builder.SetSchemaName("RVTukMaterialLegend");
+            builder.SetSchemaName("RVTukMaterialLegend2");
             builder.SetVendorId("KnafoKlimor");
             builder.SetReadAccessLevel(AccessLevel.Public);
             builder.SetWriteAccessLevel(AccessLevel.Public);
             builder.AddArrayField("Hidden", typeof(string));
             builder.AddSimpleField("PerLegend", typeof(int));
             builder.AddSimpleField("WidthMm", typeof(int));
+            builder.AddSimpleField("SquareMm", typeof(int));
+            builder.AddSimpleField("Scale", typeof(int));
             return builder.Finish();
         }
     }

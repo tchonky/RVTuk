@@ -41,7 +41,7 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
             try
             {
                 var classes = new HashSet<string>(MaterialTabs.All.Select(t => t.Class));
-                var (hidden, perLegend, widthMm) = MaterialLegendSettings.Read(doc);
+                var (hidden, perLegend, widthMm, squareMm, scale) = MaterialLegendSettings.Read(doc);
                 var materials = UsedMaterials(doc)
                     .Select(id => doc.GetElement(id) as Material)
                     .Where(m => m != null && classes.Contains(m.MaterialClass ?? ""))
@@ -55,7 +55,7 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     })
                     .ToList();
 
-                var window = new MaterialLegendWindow(materials, perLegend, widthMm);
+                var window = new MaterialLegendWindow(materials, perLegend, widthMm, squareMm, scale);
                 new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
                 if (window.ShowDialog() != true) return Result.Cancelled;
 
@@ -67,8 +67,8 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                 using (var tx = new Transaction(doc, "RVTuk — Material Legend"))
                 {
                     tx.Start();
-                    MaterialLegendSettings.Save(doc, hidden, window.PerLegend, window.WidthMm);
-                    drawn = MaterialLegend.Draw(doc, seed, materials, window.PerLegend, window.WidthMm);
+                    MaterialLegendSettings.Save(doc, hidden, window.PerLegend, window.WidthMm, window.SquareMm, window.Scale);
+                    drawn = MaterialLegend.Draw(doc, seed, materials, window.PerLegend, window.WidthMm, window.SquareMm, window.Scale);
                     tx.Commit();
                 }
                 TaskDialog.Show(Title, $"{materials.Count(m => m.Show)} materials drawn in {drawn} legend view(s), named \"4-TE_1WP – Walls\" and so on.");

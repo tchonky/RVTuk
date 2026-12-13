@@ -15,19 +15,28 @@ namespace RVTuk.UI.MaterialBrowser.Views
     {
         private readonly TextBox perLegendBox;
         private readonly TextBox widthBox;
+        private readonly TextBox squareBox;
+        private readonly TextBox scaleBox;
 
         public int PerLegend { get; private set; }
         public int WidthMm { get; private set; }
+        public int SquareMm { get; private set; }
+        /// <summary>The legend view's scale, 1:Scale. Sizes above are on the sheet; patterns drawn to real size show more of themselves at a larger scale.</summary>
+        public int Scale { get; private set; }
 
-        public MaterialLegendWindow(IReadOnlyList<LegendMaterial> materials, int perLegend, int widthMm)
+        public MaterialLegendWindow(IReadOnlyList<LegendMaterial> materials, int perLegend, int widthMm, int squareMm, int scale)
         {
             PickerParts.Theme(this, "RVTuk – Material Legend", 440, 620);
             PerLegend = perLegend;
             WidthMm = widthMm;
+            SquareMm = squareMm;
+            Scale = scale;
 
             var settings = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
             perLegendBox = Number(settings, "Blocks per legend", perLegend);
             widthBox = Number(settings, "Block width (mm)", widthMm);
+            squareBox = Number(settings, "Square (mm)", squareMm);
+            scaleBox = Number(settings, "Scale 1:", scale);
 
             var list = new StackPanel();
             foreach (var (title, cls) in MaterialTabs.All)
@@ -52,6 +61,8 @@ namespace RVTuk.UI.MaterialBrowser.Views
             {
                 PerLegend = Read(perLegendBox, PerLegend, 1, 100);
                 WidthMm = Read(widthBox, WidthMm, 60, 400);
+                SquareMm = Read(squareBox, SquareMm, 5, 80);
+                Scale = Read(scaleBox, Scale, 1, 500);
                 DialogResult = true;
             };
             buttons.Children.Add(update);
