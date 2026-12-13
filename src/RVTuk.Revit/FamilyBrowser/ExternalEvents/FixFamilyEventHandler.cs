@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -38,6 +38,31 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
             string? label = null;
             try { if (!id.Empty()) label = LabelUtils.GetLabelForGroup(id); } catch { }
             return string.IsNullOrEmpty(label) ? ParameterStandard.OtherGroup : label!;
+        }
+
+        /// <summary>Moves a shared parameter to another group and says whether it really moved.
+        /// Revit silently ignores SetGroupTypeId to Other (the empty id; seen in Revit 2024 on
+        /// 2026-12-13), so Other goes through ReplaceParameter twice, to a family parameter and
+        /// back, which keeps values, formulas and labels.</summary>
+        private static bool MoveGroup(Document doc, FamilyParameter fp, ForgeTypeId target,
+            Dictionary<Guid, ExternalDefinition> definitions)
+        {
+            bool There(FamilyParameter p) => GroupLabel(p.Definition.GetGroupTypeId()) == GroupLabel(target);
+            ((InternalDefinition)fp.Definition).SetGroupTypeId(target);
+            if (There(fp)) return true;
+            if (!fp.IsShared || !definitions.TryGetValue(fp.GUID, out var shared)) return false;
+            var fm = doc.FamilyManager;
+            using var sub = new SubTransaction(doc);
+            sub.Start();
+            try
+            {
+                var temp = fm.ReplaceParameter(fp, "RVTuk move " + Guid.NewGuid().ToString("N").Substring(0, 8), target, fp.IsInstance);
+                var back = fm.ReplaceParameter(temp, shared, target, temp.IsInstance);
+                if (There(back)) { sub.Commit(); return true; }
+            }
+            catch (Exception) { /* rolled back below: the family stays as it was */ }
+            sub.RollBack();
+            return false;
         }
 
         private static ForgeTypeId GroupId(string typeId) => typeId.Length == 0 ? new ForgeTypeId() : new ForgeTypeId(typeId);
@@ -128,9 +153,12 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                                 break;
                             case RuleState.WrongGroup:
                                 var fp = parameters[models.IndexOf(c.Existing!)];
-                                ((InternalDefinition)fp.Definition).SetGroupTypeId(target);
-                                result.Lines.Add($"moved {name} from {c.Existing!.ParamGroup} to {GroupLabel(target)}");
-                                changed = true;
+                                if (MoveGroup(doc, fp, target, definitions))
+                                {
+                                    result.Lines.Add($"moved {name} from {c.Existing!.ParamGroup} to {GroupLabel(target)}");
+                                    changed = true;
+                                }
+                                else result.Lines.Add($"could not move {name} to {GroupLabel(target)}, left in {c.Existing!.ParamGroup}");
                                 if (c.TypeDiffers) result.Lines.Add($"{name} left as {(fp.IsInstance ? "instance" : "type")}");
                                 break;
                             case RuleState.TypeDiffers:
