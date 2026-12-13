@@ -139,7 +139,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
         public const string UnknownToolTip =
             "Loaded in the project, but RVTuk can't tell whether it matches the library: it was loaded " +
             "before RVTuk noted where families come from, or from outside the library, and there is no " +
-            "_Version to compare. Load it once from here to check it from then on.";
+            "Version to compare. Load it once from here to check it from then on.";
 
         // The library file as of the last ⟳ (size, last write UTC), for re-judging after a Rescan.
         private long? _libraryFileSize;

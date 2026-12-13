@@ -436,11 +436,11 @@
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}"/>
-                                        <Setter Property="ToolTip" Value="Family version (_Version parameter)"/>
+                                        <Setter Property="ToolTip" Value="Family version (Version parameter)"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding VersionIsInstance}" Value="True">
                                                 <Setter Property="Foreground" Value="{StaticResource Brush.Warning}"/>
-                                                <Setter Property="ToolTip" Value="_Version is an instance parameter — change it to a type parameter (office standard)"/>
+                                                <Setter Property="ToolTip" Value="Version is an instance parameter — change it to a type parameter (office standard)"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -547,10 +547,10 @@
                                             Visibility="{Binding HasVersion, Converter={StaticResource BoolVis}}">
                                         <Border.Style>
                                             <Style TargetType="Border">
-                                                <Setter Property="ToolTip" Value="Family version (_Version parameter)"/>
+                                                <Setter Property="ToolTip" Value="Family version (Version parameter)"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding VersionIsInstance}" Value="True">
-                                                        <Setter Property="ToolTip" Value="_Version is an instance parameter — change it to a type parameter (office standard)"/>
+                                                        <Setter Property="ToolTip" Value="Version is an instance parameter — change it to a type parameter (office standard)"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>

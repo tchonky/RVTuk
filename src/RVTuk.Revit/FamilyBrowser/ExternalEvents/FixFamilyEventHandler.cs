@@ -40,16 +40,14 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
             return string.IsNullOrEmpty(label) ? ParameterStandard.OtherGroup : label!;
         }
 
-        /// <summary>Moves a shared parameter to another group and says whether it really moved.
-        /// Revit silently ignores SetGroupTypeId to Other (the empty id; seen in Revit 2024 on
-        /// 2026-12-13), so Other goes through ReplaceParameter twice, to a family parameter and
-        /// back, which keeps values, formulas and labels.</summary>
+        /// <summary>Moves a shared parameter to another group and says whether it moved.
+        /// SetGroupTypeId is not used: in Revit 2024 (2026-12-13) it ignored Other outright and,
+        /// for other groups, changed the group in memory but not in the saved file. The move goes
+        /// through FamilyManager.ReplaceParameter instead, to a family parameter and back to the
+        /// shared one, which keeps values, formulas and labels.</summary>
         private static bool MoveGroup(Document doc, FamilyParameter fp, ForgeTypeId target,
             Dictionary<Guid, ExternalDefinition> definitions)
         {
-            bool There(FamilyParameter p) => GroupLabel(p.Definition.GetGroupTypeId()) == GroupLabel(target);
-            ((InternalDefinition)fp.Definition).SetGroupTypeId(target);
-            if (There(fp)) return true;
             if (!fp.IsShared || !definitions.TryGetValue(fp.GUID, out var shared)) return false;
             var fm = doc.FamilyManager;
             using var sub = new SubTransaction(doc);
@@ -58,11 +56,31 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
             {
                 var temp = fm.ReplaceParameter(fp, "RVTuk move " + Guid.NewGuid().ToString("N").Substring(0, 8), target, fp.IsInstance);
                 var back = fm.ReplaceParameter(temp, shared, target, temp.IsInstance);
-                if (There(back)) { sub.Commit(); return true; }
+                if (GroupLabel(back.Definition.GetGroupTypeId()) == GroupLabel(target)) { sub.Commit(); return true; }
             }
             catch (Exception) { /* rolled back below: the family stays as it was */ }
             sub.RollBack();
             return false;
+        }
+
+        /// <summary>Reopens the saved file and lists what is not where the fix put it.</summary>
+        private static List<string> ReadBack(Autodesk.Revit.ApplicationServices.Application app, string path, Dictionary<Guid, (string Name, string Group)> expected)
+        {
+            var wrong = new List<string>();
+            Document? doc = null;
+            try
+            {
+                doc = app.OpenDocumentFile(path);
+                var found = new Dictionary<Guid, string>();
+                foreach (FamilyParameter fp in doc.FamilyManager.Parameters)
+                    if (fp.IsShared) found[fp.GUID] = GroupLabel(fp.Definition.GetGroupTypeId());
+                foreach (var e in expected)
+                    if (!found.TryGetValue(e.Key, out var group)) wrong.Add($"{e.Value.Name} is missing from the saved file");
+                    else if (group != e.Value.Group) wrong.Add($"{e.Value.Name} is still in {group} in the saved file");
+            }
+            catch (Exception ex) { wrong.Add("could not reopen the saved file to check it: " + ex.Message); }
+            finally { try { doc?.Close(false); } catch { } }
+            return wrong;
         }
 
         private static ForgeTypeId GroupId(string typeId) => typeId.Length == 0 ? new ForgeTypeId() : new ForgeTypeId(typeId);
@@ -135,6 +153,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                 var checks = ParameterStandard.Check(request.Rules, null, models, id => GroupLabel(GroupId(id)));
 
                 bool changed = false;
+                var expected = new Dictionary<Guid, (string Name, string Group)>();
                 using (var t = new Transaction(doc, "RVTuk office parameter standard"))
                 {
                     t.Start();
@@ -148,6 +167,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                                 if (!Guid.TryParse(c.Rule.Guid, out var guid) || !definitions.TryGetValue(guid, out var def))
                                 { result.Lines.Add($"{name} not in the shared parameter file, left alone"); break; }
                                 fm.AddParameter(def, target, c.Rule.IsInstance);
+                                expected[guid] = (name, GroupLabel(target));
                                 result.Lines.Add($"added {name}");
                                 changed = true;
                                 break;
@@ -155,6 +175,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                                 var fp = parameters[models.IndexOf(c.Existing!)];
                                 if (MoveGroup(doc, fp, target, definitions))
                                 {
+                                    expected[fp.GUID] = (name, GroupLabel(target));
                                     result.Lines.Add($"moved {name} from {c.Existing!.ParamGroup} to {GroupLabel(target)}");
                                     changed = true;
                                 }
@@ -193,6 +214,16 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
 
                 if (int.TryParse(fileYear, out var y) && y < running) result.Lines.Add($"upgraded from Revit {y}");
                 result.Outcome = FixOutcome.Saved;
+
+                // Trust the file, not the session: close it and look again.
+                doc.Close(false);
+                doc = null;
+                var wrong = ReadBack(app, path, expected);
+                if (wrong.Count > 0)
+                {
+                    result.Lines.AddRange(wrong);
+                    result.Outcome = FixOutcome.Failed;
+                }
             }
             finally
             {

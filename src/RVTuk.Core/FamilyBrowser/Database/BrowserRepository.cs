@@ -165,7 +165,7 @@ namespace RVTuk.Core.FamilyBrowser.Database
                        f.IsFavorite,
                        {(_hasVersionColumns ? "f.Version" : "NULL")},
                        {(_hasParameterInfo
-                           ? $"EXISTS(SELECT 1 FROM Parameters p WHERE p.FamilyId = f.Id AND p.ParameterName = '{FamilyVersionCheck.ParameterName}' COLLATE NOCASE AND p.IsInstance = 1)"
+                           ? $"EXISTS(SELECT 1 FROM Parameters p WHERE p.FamilyId = f.Id AND p.ParameterName COLLATE NOCASE IN ({string.Join(",", FamilyVersionCheck.ParameterNames.Select(n => "'" + n + "'"))}) AND p.IsInstance = 1)"
                            : "0")}
                 FROM Families f
                 LEFT JOIN Thumbnail t ON t.FamilyId = f.Id
