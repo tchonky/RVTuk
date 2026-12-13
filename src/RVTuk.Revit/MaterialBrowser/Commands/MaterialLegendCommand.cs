@@ -94,7 +94,6 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     ids.UnionWith(e.GetMaterialIds(true));
                 }
                 catch (Autodesk.Revit.Exceptions.ApplicationException) { }
-                catch (Autodesk.Revit.Exceptions.ArgumentException) { }
             }
             return ids;
         }
