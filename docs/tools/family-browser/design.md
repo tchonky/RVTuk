@@ -276,7 +276,7 @@ Mock: artifact `WSoncJAB1xPoiHwKXh7cE3`; built from the 29 Nov draft (`specs/202
   checked by Daniel in Revit 2024 on 2026-12-13); type/instance and clashes only reported; saves, deletes
   the backups the save made, re-indexes through the rescan. `_Version` is not bumped: the load stamp
   already flags a changed file.
-- The 📥 Requests button is the maintainer's only since 2026-12-13 (Daniel).
+- The 📥 Requests button shows for everybody (briefly the maintainer's only on 2026-12-13, put back the same day, Daniel).
 
 ## 6. Network share + concurrency (1 writer / many readers)
 
