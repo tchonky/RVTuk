@@ -78,3 +78,34 @@ workshared material borrowed by somebody else (OK then changes nothing and says 
 `src/RVTuk.Revit/Application.cs`, on (in the installer for other computers too, since 2026-12-10).
 
 **Entry point:** `src/RVTuk.Revit/MaterialBrowser/Commands/MaterialBrowserCommand.cs`.
+
+## Material Legend
+
+The **Material Legend** button (Setup panel) lists the KK_ materials the model uses (every element's
+materials, painted faces included), by class, each with a tick, plus blocks per legend and block width.
+**Update legends** wipes and redraws the legend views `RVTuk Materials – Walls`, `– Floors`,
+`– Ceilings`, `– General` (`– Walls 2`… when a class has more blocks than one legend holds; a legend no
+longer needed is left empty, never deleted, since it may be on a sheet). Placed legends update on
+every sheet at once. Hand edits inside these views are lost on the next update.
+
+Each block, drawn at 1:1 so millimetres are sheet millimetres: a frame of detail lines, a header
+`טיפוס גמר:` with the Mark in bold, then a line per non-empty parameter (Description, Model,
+Dimensions, Finishing, Color, Comments) as a bold label (`RVTuk Legend Bold`) and a value
+(`RVTuk Legend`, wrapped) that all start one offset past the widest label. The text is made first,
+measured after a regeneration, then moved into place, so the alignment does not depend on how Revit
+anchors right-aligned text. A square sits centred beside the text: for KK_Walls a detail line in the
+material's Wall Finishes line style (Daniel, 2026-12-13), otherwise a filled region of type
+`RVTuk Legend – <material>`, whose patterns and colours are the material's cut ones (surface ones when it
+has no cut pattern), refreshed on every update. The two text types are made at 2.5 mm the first time
+and then left as the office sets them.
+
+Revit lets an add-in copy a legend but not create one, so a project needs one legend (any) first; the
+command says so. The ticks (as the materials left out, so new materials start ticked), blocks per
+legend (8) and width (120 mm) are kept in the project on Project Information (Extensible Storage
+`RVTukMaterialLegend`).
+
+**To check in Revit first:** Hebrew mixed with Latin in one text note (bidirectional order), a model
+fill pattern on a filled region type, and that `View.Scale = 1` is accepted on a legend.
+
+**Entry point:** `src/RVTuk.Revit/MaterialBrowser/Commands/MaterialLegendCommand.cs`; drawing in
+`MaterialLegend.cs`; the plan (classes, order, split) in `RVTuk.Core/MaterialBrowser/MaterialLegendPlan.cs`.

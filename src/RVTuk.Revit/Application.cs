@@ -126,6 +126,12 @@ namespace RVTuk.Revit
         private static readonly bool RegisterKeynoteEditor = !HideUnreadyTools;
 
         /// <summary>
+        /// Material Legend: the "RVTuk Materials – …" legend views, a block per KK_ material the model
+        /// uses. Hidden in the installer until checked in Revit.
+        /// </summary>
+        private static readonly bool RegisterMaterialLegend = !HideUnreadyTools;
+
+        /// <summary>
         /// Neo Properties is still unreleased: no ribbon panel, no dockable pane, no selection
         /// tracking. Flip to true in a dev build to work on it.
         /// (The Project Comparator was removed from this repo entirely — it lives on as its own
@@ -615,6 +621,22 @@ namespace RVTuk.Revit
                 setupPanel.AddItem(materialBtn);
             }
 
+            if (RegisterMaterialLegend)
+            {
+                var legendBtn = new PushButtonData(
+                    "MaterialLegend",
+                    "Material\nLegend",
+                    assemblyPath,
+                    typeof(MaterialLegendCommand).FullName!)
+                {
+                    ToolTip = "Draw or update the RVTuk Materials legends: a block per material the model uses, with its parameters and its pattern or finish line."
+                };
+                legendBtn.LargeImage = CreateMaterialLegendIcon(32);
+                legendBtn.Image      = CreateMaterialLegendIcon(16);
+
+                setupPanel.AddItem(legendBtn);
+            }
+
             if (RegisterKeynoteEditor)
             {
                 var keynoteBtn = new PushButtonData(
@@ -726,6 +748,31 @@ namespace RVTuk.Revit
                 ctx.DrawLine(blue, new WpfPoint(s * 0.50, s * 0.25), new WpfPoint(s * 0.88, s * 0.25));
                 foreach (var y in new[] { 0.58, 0.72, 0.86 })
                     ctx.DrawLine(white, new WpfPoint(s * 0.12, s * y), new WpfPoint(s * (y > 0.8 ? 0.62 : 0.88), s * y));
+            }
+            var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        private static BitmapSource CreateMaterialLegendIcon(int size)
+        {
+            var dv = new DrawingVisual();
+            using (var ctx = dv.RenderOpen())
+            {
+                double s = size;
+                ctx.DrawRectangle(new SolidColorBrush(WpfColor.FromRgb(0x25, 0x25, 0x26)), null, new Rect(0, 0, s, s));
+
+                // Three stacked blocks, each a small square beside two text lines.
+                var white = new Pen(new SolidColorBrush(WpfColor.FromRgb(0xF0, 0xF0, 0xF0)), Math.Max(1, s * 0.05));
+                white.Freeze();
+                var blue = new SolidColorBrush(WpfColor.FromRgb(0x3C, 0x9C, 0xFF));
+                foreach (var y in new[] { 0.08, 0.38, 0.68 })
+                {
+                    ctx.DrawRectangle(blue, null, new Rect(s * 0.10, s * y, s * 0.22, s * 0.22));
+                    ctx.DrawLine(white, new WpfPoint(s * 0.42, s * (y + 0.05)), new WpfPoint(s * 0.90, s * (y + 0.05)));
+                    ctx.DrawLine(white, new WpfPoint(s * 0.42, s * (y + 0.17)), new WpfPoint(s * 0.75, s * (y + 0.17)));
+                }
             }
             var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(dv);
