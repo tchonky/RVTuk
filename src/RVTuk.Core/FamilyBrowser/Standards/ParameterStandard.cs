@@ -23,6 +23,13 @@ namespace RVTuk.Core.FamilyBrowser.Standards
         /// <summary>Category names; empty = every category.</summary>
         public List<string> Categories { get; set; } = new List<string>();
 
+        /// <summary>A copy that later edits on the Standards page cannot reach; <paramref name="withCategories"/> false clears them.</summary>
+        public ParameterRule Clone(bool withCategories = true) => new ParameterRule
+        {
+            Guid = Guid, Name = Name, DataType = DataType, GroupTypeId = GroupTypeId, IsInstance = IsInstance,
+            Categories = withCategories ? new List<string>(Categories) : new List<string>(),
+        };
+
         public bool AppliesTo(string? category) =>
             Categories.Count == 0 || Categories.Any(c => string.Equals(c, category, StringComparison.OrdinalIgnoreCase));
     }

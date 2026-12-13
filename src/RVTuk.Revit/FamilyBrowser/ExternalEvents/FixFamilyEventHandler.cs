@@ -141,7 +141,13 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                                 break;
                         }
                     }
-                    if (changed) t.Commit(); else t.RollBack();
+                    if (!changed) t.RollBack();
+                    else if (t.Commit() != TransactionStatus.Committed)
+                    {
+                        result.Lines.Clear();
+                        Skip(result, FixOutcome.Failed, "Revit rolled the change back; nothing saved");
+                        return;
+                    }
                 }
 
                 if (!changed)
@@ -153,7 +159,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
 
                 var backupsBefore = new HashSet<string>(ParameterStandard.Backups(path), StringComparer.OrdinalIgnoreCase);
                 try { doc.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true }); }
-                catch (Autodesk.Revit.Exceptions.InvalidOperationException) { doc.Save(); }
+                catch (Exception) { doc.Save(); } // ponytail: SaveAs onto its own path is unverified in Revit; Save is the fallback
                 foreach (var b in ParameterStandard.Backups(path).Where(b => !backupsBefore.Contains(b)))
                     try { File.Delete(b); } catch { /* a leftover backup is harmless */ }
 

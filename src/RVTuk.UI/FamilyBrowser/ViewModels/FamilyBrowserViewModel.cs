@@ -730,18 +730,23 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
         }
         public bool HasSelectedStandardBanner => _selectedStandardBanner != null;
 
-        private void LoadStandard()
+        private void LoadStandard() => (_standardRules, _standardParams) = ReadStandard();
+
+        // Thread-safe: reads the DB only. Unsaved edits on the Standards page win over the stored rules.
+        private (List<ParameterRule> Rules, Dictionary<long, List<ParameterModel>> Params) ReadStandard()
         {
             try
             {
-                _standardRules = ParameterStandardStore.ReadAll(_repo.DatabasePath);
-                _standardParams = _standardRules.Count == 0 ? new Dictionary<long, List<ParameterModel>>() : _repo.GetAllParameters();
+                var editing = _standards;
+                var rules = editing != null && editing.IsDirty ? editing.CurrentRules.Select(r => r.Clone()).ToList()
+                          : ParameterStandardStore.ReadAll(_repo.DatabasePath);
+                var prms = rules.Count == 0 && editing == null ? new Dictionary<long, List<ParameterModel>>() : _repo.GetAllParameters();
+                return (rules, prms);
             }
             catch
             {
                 // A locked or half-synced DB: no standard shown, nothing flagged.
-                _standardRules = new List<ParameterRule>();
-                _standardParams = new Dictionary<long, List<ParameterModel>>();
+                return (new List<ParameterRule>(), new Dictionary<long, List<ParameterModel>>());
             }
         }
 
@@ -750,11 +755,14 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             ?? (typeId.Length == 0 ? ParameterStandard.OtherGroup : typeId);
 
         // Without Revit's group labels nothing can be compared: nothing is flagged.
-        private void ApplyStandard(IEnumerable<FamilyBrowserItemViewModel> items)
+        private void ApplyStandard(IEnumerable<FamilyBrowserItemViewModel> items,
+            List<ParameterRule>? rules = null, Dictionary<long, List<ParameterModel>>? prms = null)
         {
+            rules ??= _standardRules;
+            prms ??= _standardParams;
             foreach (var i in items)
-                i.StandardResults = _standardsHost != null && !i.IsModelOnly && _standardParams.TryGetValue(i.Id, out var ps)
-                    ? ParameterStandard.Check(_standardRules, i.Category, ps, GroupLabel)
+                i.StandardResults = _standardsHost != null && !i.IsModelOnly && prms.TryGetValue(i.Id, out var ps)
+                    ? ParameterStandard.Check(rules, i.Category, ps, GroupLabel)
                     : (IReadOnlyList<RuleResult>)Array.Empty<RuleResult>();
         }
 
@@ -855,7 +863,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             if (toRun.Count == 0 || Warn(text.ToString(), MessageBoxButton.OKCancel, MessageBoxImage.Question, "Fix families") != MessageBoxResult.OK)
                 return;
 
-            var rulesFor = _standardRules.ToList();
+            var rulesFor = _standardRules.Select(r => r.Clone()).ToList(); // edits during the run can't reach it
             IsLoading = true;
             _batchStopReason = null;
             ThreadPool.QueueUserWorkItem(_ =>
@@ -876,11 +884,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                             result = host.FixFamily(new FixRequest
                             {
                                 FullPath = fullPath, SharedParameterFile = sharedFile, LibraryYear = libraryYear,
-                                Rules = rulesFor.Where(r => r.AppliesTo(item.Category)).Select(r => new ParameterRule
-                                {
-                                    Guid = r.Guid, Name = r.Name, DataType = r.DataType,
-                                    GroupTypeId = r.GroupTypeId, IsInstance = r.IsInstance,
-                                }).ToList(),
+                                Rules = rulesFor.Where(r => r.AppliesTo(item.Category)).Select(r => r.Clone(withCategories: false)).ToList(),
                             });
                     }
                     catch (RevitBusyException ex) { _batchStopReason = ex.Message; break; }
@@ -989,6 +993,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                 int outdated = 0;
                 ProjectComparison? comparison = null;
                 ProjectSnapshot? project = null;
+                (List<ParameterRule> Rules, Dictionary<long, List<ParameterModel>> Params) standard = default;
                 try
                 {
                     // Read-only refresh: reload the index and compare it against the open
@@ -999,7 +1004,8 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                         .Select(f => new FamilyBrowserItemViewModel(f))
                         .ToList();
                     ApplyFavorites(items);
-                    ApplyStandard(items);
+                    standard = ReadStandard(); // a scan, or rules saved since, change what is flagged
+                    ApplyStandard(items, standard.Rules, standard.Params);
 
                     // Version check compares the _Version shared parameter: the library value is
                     // captured into the index by the deep scan, the project value is read off the
@@ -1070,6 +1076,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                 finally
                 {
                     var finalItems = newAllItems;
+                    var finalStandard = standard;
                     int finalOutdated = outdated;
                     var finalComparison = comparison;
                     var finalProject = project;
@@ -1091,6 +1098,8 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                                     && (i.Id != 0 || string.Equals(i.FileName, selected.FileName, StringComparison.OrdinalIgnoreCase)))
                                     ?? selected;
                             _allItems = finalItems;
+                            (_standardRules, _standardParams) = finalStandard;
+                            UpdateSelectedStandard();
                             ApplyRequestFlags();
                             _stash = null;
                             IsComparisonHidden = false;
