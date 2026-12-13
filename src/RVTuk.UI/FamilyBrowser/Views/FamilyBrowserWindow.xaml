@@ -86,7 +86,7 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300" MinWidth="200"/>
+            <ColumnDefinition x:Name="LeftPanelColumn" Width="400" MinWidth="200"/>
             <ColumnDefinition Width="5"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>

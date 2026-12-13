@@ -68,6 +68,8 @@ namespace RVTuk.UI.FamilyBrowser.Views
             // Links in the instructions and the Help page open in the web browser.
             AddHandler(Hyperlink.RequestNavigateEvent, new RequestNavigateEventHandler(RichTextBoxHelper.OpenLink));
             ApplySavedBounds(config.FamilyBrowserWindowBounds);
+            if (config.FamilyBrowserLeftPanelWidth >= LeftPanelColumn.MinWidth)
+                LeftPanelColumn.Width = new GridLength(config.FamilyBrowserLeftPanelWidth);
             LoadWithConfig(config);
         }
 
@@ -97,6 +99,7 @@ namespace RVTuk.UI.FamilyBrowser.Views
                 config.FamilyBrowserWindowBounds = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "{0:0},{1:0},{2:0},{3:0}{4}", b.Left, b.Top, b.Width, b.Height,
                     WindowState == WindowState.Maximized ? ",max" : "");
+                config.FamilyBrowserLeftPanelWidth = Math.Round(LeftPanelColumn.ActualWidth);
                 ConfigManager.SaveConfig(config);
             }
             catch { /* a size not remembered is no reason to fail closing */ }

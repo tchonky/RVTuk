@@ -82,6 +82,9 @@ namespace RVTuk.Core.Shared.Config
         /// in device-independent pixels; empty until it is first closed.</summary>
         public string FamilyBrowserWindowBounds { get; set; } = string.Empty;
 
+        /// <summary>The Family Browser's left panel width, as last dragged; 0 until then.</summary>
+        public double FamilyBrowserLeftPanelWidth { get; set; }
+
         /// <summary>Per-model output folders, most-recently-used last, capped at
         /// <see cref="DwgExportFolderCap"/> so the config file can't grow unbounded.</summary>
         /// <summary>The Material Browser's Configuration tab: which parameters to show, in order.
