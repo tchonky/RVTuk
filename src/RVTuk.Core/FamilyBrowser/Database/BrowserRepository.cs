@@ -238,7 +238,8 @@ namespace RVTuk.Core.FamilyBrowser.Database
             var result = new Dictionary<long, List<ParameterModel>>();
             if (!_hasVersionColumns || !IndexRepository.ColumnExists(_connection, "Parameters", "Guid")) return result;
             using var cmd = _connection.CreateCommand();
-            cmd.CommandText = "SELECT f.Id, p.ParameterName, p.DataType, p.IsInstance, p.ParamGroup, p.Kind, p.Guid " +
+            var formula = IndexRepository.ColumnExists(_connection, "Parameters", "Formula") ? "p.Formula" : "NULL";
+            cmd.CommandText = $"SELECT f.Id, p.ParameterName, p.DataType, p.IsInstance, p.ParamGroup, p.Kind, p.Guid, {formula} " +
                               "FROM Families f LEFT JOIN Parameters p ON p.FamilyId = f.Id WHERE f.ParametersExtracted = 1";
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -255,6 +256,7 @@ namespace RVTuk.Core.FamilyBrowser.Database
                     ParamGroup    = reader.IsDBNull(4) ? null : reader.GetString(4),
                     Kind          = reader.IsDBNull(5) ? null : reader.GetString(5),
                     Guid          = reader.IsDBNull(6) ? null : reader.GetString(6),
+                    Formula       = reader.IsDBNull(7) ? null : reader.GetString(7),
                 });
             }
             return result;

@@ -52,15 +52,24 @@ namespace RVTuk.Core.FamilyBrowser.Standards
         { Rule = rule; State = state; Existing = existing; TypeDiffers = typeDiffers; }
 
         public bool IsProblem => State != RuleState.Ok;
-        /// <summary>The fix adds it or moves it; type/instance and clashes are only reported.</summary>
+        /// <summary>The fix adds, moves, replaces a family parameter of its name, or makes an
+        /// instance parameter with a formula a type one; the rest is only reported.</summary>
         public bool IsFixable => State == RuleState.Missing || State == RuleState.WrongGroup
-            || (State == RuleState.NameClash && Existing!.Kind != "Shared");
+            || (State == RuleState.NameClash && Existing!.Kind != "Shared")
+            || CanMakeType;
+
+        /// <summary>Instance where the standard says type, but a formula drives it, so every
+        /// instance holds the same value and making it a type parameter loses nothing (Daniel, 2026-12-14).</summary>
+        public bool CanMakeType => TypeDiffers && Existing!.IsInstance && !Rule.IsInstance
+            && !string.IsNullOrWhiteSpace(Existing.Formula);
 
         /// <summary>One plain line, as the browser and the report show it.</summary>
         public string Describe(string groupLabel)
         {
             string kind(bool inst) => inst ? "instance" : "type";
-            var typeNote = TypeDiffers
+            var typeNote = CanMakeType
+                ? " It is an instance parameter with a formula; Fix makes it a type parameter, keeping the formula."
+                : TypeDiffers
                 ? $" It is {(Existing!.IsInstance ? "an instance" : "a type")} parameter; the standard says {kind(Rule.IsInstance)}. Reported, never changed."
                 : "";
             return State switch

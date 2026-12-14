@@ -42,6 +42,19 @@ public class ParameterStandardTests : IDisposable
         Assert.Contains("never changed", r.Describe("Other"));
     }
 
+    [Theory]
+    [InlineData("1", true)]   // a formula keeps the value: Fix makes it type
+    [InlineData(null, false)] // no formula: instances may differ, only reported
+    public void InstanceWhereTypeIsWanted_FixableOnlyWithAFormula(string? formula, bool fixable)
+    {
+        var rule = new ParameterRule { Guid = Guid.NewGuid().ToString(), Name = "Version", GroupTypeId = "", IsInstance = false };
+        var r = ParameterStandard.Check(new[] { rule }, null,
+            new[] { new ParameterModel { ParameterName = "Version", Guid = rule.Guid, Kind = "Shared", ParamGroup = "Other", IsInstance = true, Formula = formula } },
+            _ => "Other").Single();
+        Assert.Equal(RuleState.TypeDiffers, r.State);
+        Assert.Equal(fixable, r.IsFixable);
+    }
+
     [Fact]
     public void FamilyParameterWithTheName_IsAClash_FixedByReplacing()
     {

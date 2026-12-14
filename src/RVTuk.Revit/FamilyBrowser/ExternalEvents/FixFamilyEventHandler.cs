@@ -83,6 +83,37 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
             return wrong;
         }
 
+        private static string? SafeFormula(FamilyParameter fp) { try { return fp.Formula; } catch { return null; } }
+
+        /// <summary>Makes an instance parameter with a formula a type one (its formula keeps the
+        /// value); otherwise reports the type/instance difference. Found by GUID: a move replaced it.</summary>
+        private static bool FixType(Document doc, RuleResult c, string name, FixResult result)
+        {
+            var fm = doc.FamilyManager;
+            var fp = Guid.TryParse(c.Rule.Guid, out var g) ? fm.get_Parameter(g) : null;
+            if (fp == null) return false;
+            if (!c.CanMakeType)
+            {
+                result.Lines.Add($"{name} left as {(fp.IsInstance ? "instance" : "type")}");
+                return false;
+            }
+            using var sub = new SubTransaction(doc);
+            sub.Start();
+            try
+            {
+                fm.MakeType(fp);
+                sub.Commit();
+                result.Lines.Add($"made {name} a type parameter");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                sub.RollBack();
+                result.Lines.Add($"could not make {name} a type parameter: {ex.Message}");
+                return false;
+            }
+        }
+
         private static ForgeTypeId GroupId(string typeId) => typeId.Length == 0 ? new ForgeTypeId() : new ForgeTypeId(typeId);
 
         public void Execute(UIApplication app)
@@ -148,6 +179,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                     Kind = fp.IsShared ? "Shared" : "Family",
                     IsInstance = fp.IsInstance,
                     ParamGroup = GroupLabel(fp.Definition.GetGroupTypeId()),
+                    Formula = SafeFormula(fp),
                 }).ToList();
                 // The browser already chose the rules for this family's category.
                 var checks = ParameterStandard.Check(request.Rules, null, models, id => GroupLabel(GroupId(id)));
@@ -180,10 +212,10 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                                     changed = true;
                                 }
                                 else result.Lines.Add($"could not move {name} to {GroupLabel(target)}, left in {c.Existing!.ParamGroup}");
-                                if (c.TypeDiffers) result.Lines.Add($"{name} left as {(fp.IsInstance ? "instance" : "type")}");
+                                if (c.TypeDiffers) changed |= FixType(doc, c, name, result);
                                 break;
                             case RuleState.TypeDiffers:
-                                result.Lines.Add($"{name} left as {(c.Existing!.IsInstance ? "instance" : "type")}");
+                                changed |= FixType(doc, c, name, result);
                                 break;
                             case RuleState.NameClash:
                                 var clash = parameters[models.IndexOf(c.Existing!)];

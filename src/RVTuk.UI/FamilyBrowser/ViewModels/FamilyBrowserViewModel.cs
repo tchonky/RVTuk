@@ -856,7 +856,9 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             text.AppendLine();
             text.AppendLine($"Parameters to add: {results.Count(r => r.State == RuleState.Missing)}");
             text.AppendLine($"Parameters to move to their group: {results.Count(r => r.State == RuleState.WrongGroup)}");
-            text.AppendLine($"Reported and left alone: {results.Count(r => r.State == RuleState.TypeDiffers || (r.State == RuleState.NameClash && !r.IsFixable) || (r.State == RuleState.WrongGroup && r.TypeDiffers))}");
+            text.AppendLine($"Family parameters to replace with the shared one: {results.Count(r => r.State == RuleState.NameClash && r.IsFixable)}");
+            text.AppendLine($"Instance parameters with a formula to make type: {results.Count(r => r.CanMakeType)}");
+            text.AppendLine($"Reported and left alone: {results.Count(r => (r.TypeDiffers && !r.CanMakeType) || (r.State == RuleState.NameClash && !r.IsFixable))}");
             if (upgraded > 0) text.AppendLine($"\n{upgraded} saved in an older Revit will be upgraded to {libraryYear}.");
             if (skipped.Count > 0) text.AppendLine($"\n{skipped.Count} skipped (newer or unknown Revit year): {string.Join(", ", skipped.Select(i => i.DisplayName).Take(10))}");
             text.AppendLine("\nAutodesk Docs keeps each file's previous version.");
