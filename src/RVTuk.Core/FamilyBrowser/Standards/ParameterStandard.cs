@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using RVTuk.Core.FamilyBrowser.Models;
@@ -53,7 +53,8 @@ namespace RVTuk.Core.FamilyBrowser.Standards
 
         public bool IsProblem => State != RuleState.Ok;
         /// <summary>The fix adds it or moves it; type/instance and clashes are only reported.</summary>
-        public bool IsFixable => State == RuleState.Missing || State == RuleState.WrongGroup;
+        public bool IsFixable => State == RuleState.Missing || State == RuleState.WrongGroup
+            || (State == RuleState.NameClash && Existing!.Kind != "Shared");
 
         /// <summary>One plain line, as the browser and the report show it.</summary>
         public string Describe(string groupLabel)
@@ -69,7 +70,7 @@ namespace RVTuk.Core.FamilyBrowser.Standards
                 RuleState.TypeDiffers => typeNote.TrimStart(),
                 RuleState.NameClash  => Existing!.Kind == "Shared"
                     ? "Another shared parameter has this name. Left alone."
-                    : "A family parameter has this name, not the office's shared one. Left alone.",
+                    : $"A family parameter has this name. Fix replaces it with the office's shared one in {groupLabel}, keeping its values and formulas.",
                 _ => $"In {groupLabel}, as a {kind(Existing!.IsInstance)} parameter.",
             };
         }

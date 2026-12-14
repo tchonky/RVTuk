@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -43,9 +43,17 @@ public class ParameterStandardTests : IDisposable
     }
 
     [Fact]
-    public void FamilyParameterWithTheName_IsAClash_NotFixable()
+    public void FamilyParameterWithTheName_IsAClash_FixedByReplacing()
     {
         var r = One(Version, new ParameterModel { ParameterName = "_version", Kind = "Family", ParamGroup = "Other" });
+        Assert.Equal(RuleState.NameClash, r.State);
+        Assert.True(r.IsFixable);
+    }
+
+    [Fact]
+    public void OtherSharedParameterWithTheName_IsAClash_LeftAlone()
+    {
+        var r = One(Version, new ParameterModel { ParameterName = "_version", Kind = "Shared", Guid = Guid.NewGuid().ToString(), ParamGroup = "Other" });
         Assert.Equal(RuleState.NameClash, r.State);
         Assert.False(r.IsFixable);
     }

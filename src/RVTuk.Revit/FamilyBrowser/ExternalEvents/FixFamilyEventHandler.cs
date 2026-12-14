@@ -186,7 +186,27 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                                 result.Lines.Add($"{name} left as {(c.Existing!.IsInstance ? "instance" : "type")}");
                                 break;
                             case RuleState.NameClash:
-                                result.Lines.Add($"{name}: another parameter has this name, left alone");
+                                var clash = parameters[models.IndexOf(c.Existing!)];
+                                if (clash.IsShared || !Guid.TryParse(c.Rule.Guid, out var clashGuid) || !definitions.TryGetValue(clashGuid, out var office))
+                                { result.Lines.Add($"{name}: another shared parameter has this name, left alone"); break; }
+                                using (var sub = new SubTransaction(doc))
+                                {
+                                    sub.Start();
+                                    try
+                                    {
+                                        // Keeps values, formulas and labels; type/instance stays as it was.
+                                        fm.ReplaceParameter(clash, office, target, clash.IsInstance);
+                                        sub.Commit();
+                                        expected[clashGuid] = (name, GroupLabel(target));
+                                        result.Lines.Add($"replaced the family parameter {name} with the office's shared one");
+                                        changed = true;
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        sub.RollBack();
+                                        result.Lines.Add($"could not replace the family parameter {name}: {ex.Message}");
+                                    }
+                                }
                                 break;
                         }
                     }

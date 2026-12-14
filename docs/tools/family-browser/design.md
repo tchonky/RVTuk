@@ -272,10 +272,14 @@ Mock: artifact `WSoncJAB1xPoiHwKXh7cE3`; built from the 29 Nov draft (`specs/202
 - **Standards page** (ruler button, maintainer only, like ⚙): edit the rules, re-checked live; Save writes
   the DB (also before a fix), so a drop-down change doesn't make Desktop Connector upload it.
 - **Fix** (`FixFamilyEventHandler`): only from the library's Revit year (`LibraryYear`, the most common
-  year in the index); adds (`FamilyManager.AddParameter`) and moves (`InternalDefinition.SetGroupTypeId`,
-  checked by Daniel in Revit 2024 on 2026-12-13); type/instance and clashes only reported; saves, deletes
-  the backups the save made, re-indexes through the rescan. `_Version` is not bumped: the load stamp
-  already flags a changed file.
+  year in the index); adds (`FamilyManager.AddParameter`), moves (`FamilyManager.ReplaceParameter` to a
+  family parameter and back: `SetGroupTypeId` changed the group only in the session, never in the saved
+  file, Revit 2024, 2026-12-13), and replaces a family (not shared) parameter of the same name with the
+  office's shared one (`ReplaceParameter`, Daniel 2026-12-14); type/instance and a clash with another
+  shared parameter only reported; saves, deletes the backups the save made, reopens the file to confirm
+  each change (temporary, to go once Daniel has seen moves stick), re-indexes through the rescan. The
+  version parameter is `Version` (was `_Version`, Daniel 2026-12-13); both names are read. It is not
+  bumped: the load stamp already flags a changed file.
 - The 📥 Requests button shows for everybody (briefly the maintainer's only on 2026-12-13, put back the same day, Daniel).
 
 ## 6. Network share + concurrency (1 writer / many readers)
