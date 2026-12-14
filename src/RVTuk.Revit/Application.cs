@@ -581,7 +581,7 @@ namespace RVTuk.Revit
                     assemblyPath,
                     typeof(RoofHeightsCommand).FullName!)
                 {
-                    ToolTip = "Select roofs in a plan to write their height above the roof's bottom at every corner and shape point. Press with nothing selected to update every height after the roof changes."
+                    ToolTip = "Select roofs in a plan to write their height above the roof's bottom at every corner and shape point, and the slope of every sloped face. Press with nothing selected to update every height after the roof changes."
                 };
                 roofBtn.LargeImage = CreateRoofHeightsIcon(32);
                 roofBtn.Image      = CreateRoofHeightsIcon(16);
