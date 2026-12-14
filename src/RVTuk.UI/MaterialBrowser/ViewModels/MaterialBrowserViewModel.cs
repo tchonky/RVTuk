@@ -84,6 +84,15 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         /// <summary>The office library; null when no library is set on this PC.</summary>
         public MaterialLibrary? Library { get; }
         public bool IsAdmin => Library?.IsAdmin == true;
+        public bool HasLibrary => Library != null;
+
+        private bool _showLibrary = true;
+        /// <summary>The Configuration tab's switch: list the office library's materials the project lacks, or hide them.</summary>
+        public bool ShowLibrary
+        {
+            get => _showLibrary;
+            set { SetProperty(ref _showLibrary, value); Refilter(); }
+        }
 
         public string Query
         {
@@ -130,10 +139,9 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
 
         internal void Refilter()
         {
-            bool searching = !string.IsNullOrWhiteSpace(_query);
             foreach (var t in ClassTabs)
                 t.Refresh(_rows.Where(r => InTab(r, t.Class) && MaterialSearch.Matches(r.SearchText, _query))
-                    .Concat(searching
+                    .Concat(_showLibrary
                         ? _libraryRows.Where(r => !InProject(r.Name) && InTab(r, t.Class) && MaterialSearch.Matches(r.SearchText, _query))
                         : Enumerable.Empty<MaterialRowViewModel>()));
             RequestsTab.Refresh(_requestRows.Where(r => MaterialSearch.Matches(r.SearchText, _query)));

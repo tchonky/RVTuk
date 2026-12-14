@@ -230,6 +230,10 @@
             <!-- Configuration: which parameters show, and in what order -->
             <DataTemplate DataType="{x:Type vm:ConfigurationTabViewModel}">
                 <DockPanel Margin="8">
+                    <CheckBox DockPanel.Dock="Top" Margin="0,0,0,12" IsChecked="{Binding Owner.ShowLibrary}"
+                              Visibility="{Binding Owner.HasLibrary, Converter={StaticResource Visible}}"
+                              Content="Show the office library's materials"
+                              ToolTip="List the library's materials this project lacks on their tabs, ready to load (⬇)"/>
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource Brush.TextMuted}"
                                Text="Tick the parameters to show, and drag them by ⠿ to set their order (or Alt+↑/↓ on a box). Columns fill top to bottom, three rows each."/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -278,6 +282,30 @@
         </DockPanel>
 
         <TabControl ItemsSource="{Binding AllTabs}">
+            <!-- The tabs dock left, Configuration alone at the right end, as on the mock. -->
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Background="{StaticResource Brush.Bg}"
+                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1">
+                            <DockPanel IsItemsHost="True" LastChildFill="False"/>
+                        </Border>
+                        <Border Background="{StaticResource Brush.Panel}" Padding="4">
+                            <ContentPresenter ContentSource="SelectedContent"/>
+                        </Border>
+                    </DockPanel>
+                </ControlTemplate>
+            </TabControl.Template>
+            <TabControl.ItemContainerStyle>
+                <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                    <Setter Property="DockPanel.Dock" Value="Left"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Header}" Value="Configuration">
+                            <Setter Property="DockPanel.Dock" Value="Right"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TabControl.ItemContainerStyle>
             <TabControl.ItemTemplate>
                 <DataTemplate><TextBlock Text="{Binding Header}"/></DataTemplate>
             </TabControl.ItemTemplate>

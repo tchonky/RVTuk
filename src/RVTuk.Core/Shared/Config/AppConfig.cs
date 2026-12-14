@@ -84,6 +84,9 @@ namespace RVTuk.Core.Shared.Config
         /// Null (absent) means the defaults, MaterialFieldLayout.DefaultShown.</summary>
         public System.Collections.Generic.List<MaterialBrowser.MaterialFieldSetting>? MaterialBrowserFields { get; set; }
 
+        /// <summary>The Material Browser's switch for the office library's materials the project lacks.</summary>
+        public bool MaterialBrowserShowLibrary { get; set; } = true;
+
         public System.Collections.Generic.List<DwgExportFolderEntry> DwgExportFolders { get; set; } =
             new System.Collections.Generic.List<DwgExportFolderEntry>();
 

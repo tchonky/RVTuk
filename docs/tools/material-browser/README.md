@@ -22,7 +22,7 @@ The layout was settled with Daniel on an HTML mock (2026-12-10). Each row shows,
   never listed (Daniel, 2026-12-10): a material's keynote is shown by a keynote tag instead.
   Until then Comments took three rows and Keynote had a picker.
 
-The last tab, **Configuration**, chooses which parameters show and in what order (drag a row by its ⠿ grip, or Alt+↑/↓ on its box). It is kept per PC
+The last tab, **Configuration**, at the right end of the tab row, chooses which parameters show and in what order (drag a row by its ⠿ grip, or Alt+↑/↓ on its box). It is kept per PC
 in the RVTuk config (`MaterialBrowserFields`), whether or not OK is pressed. Until then:
 Description, Class, Comments, Keywords | Dimensions, Finishing, Color (the office's shared parameters, shown when the project has them) | Mark, Manufacturer, Model (`MaterialFieldLayout`
 in `src/RVTuk.Core/MaterialBrowser/MaterialBrowserLayout.cs`).
@@ -47,8 +47,10 @@ its text parameters, **not** its render appearance, physical or thermal data. A 
 name with its grids; a project that lacks it gets it made from them when a material using it is
 saved (`MaterialLibrary` in Core, `Pattern` in the command).
 
-- **While searching**, the library's materials that the project lacks are listed too, highlighted
-  green, read-only, with **⬇**: the material is made in the project on OK.
+- The library's materials that the project lacks are listed on their tabs too (searched like the
+  rest), highlighted green, read-only, with **⬇**: the material is made in the project on OK. The
+  Configuration tab's **Show the office library's materials** switch hides them; kept per PC
+  (`MaterialBrowserShowLibrary`, on by default; Daniel, 2026-12-14). Until then they showed only while searching.
 - A project material that **differs** from the library's of the same name (class, patterns,
   colours, or a parameter both have) shows **⟲ Sync**: it takes the library's version, on OK.
   The maintainer also gets **⇧ Update**, which puts the project's version in the library at once.
