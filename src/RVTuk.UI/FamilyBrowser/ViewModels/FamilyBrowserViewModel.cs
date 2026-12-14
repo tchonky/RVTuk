@@ -870,6 +870,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             {
                 var report = new List<string>();
                 int saved = 0;
+                bool verified = false;
                 for (int n = 0; n < toRun.Count; n++)
                 {
                     if (_batchStopReason != null) break;
@@ -883,14 +884,16 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                         lock (_loadLock)
                             result = host.FixFamily(new FixRequest
                             {
-                                FullPath = fullPath, SharedParameterFile = sharedFile, LibraryYear = libraryYear,
+                                FullPath = fullPath, SharedParameterFile = sharedFile, LibraryYear = libraryYear, Verify = !verified,
                                 Rules = rulesFor.Where(r => r.AppliesTo(item.Category)).Select(r => r.Clone(withCategories: false)).ToList(),
                             });
                     }
                     catch (RevitBusyException ex) { _batchStopReason = ex.Message; break; }
                     catch (Exception ex) { result = new FixResult { Outcome = FixOutcome.Failed, Lines = { ex.Message } }; }
+                    if (result.NotKept) _batchStopReason = "Stopped: Revit did not keep the changes in the first family saved.";
                     if (result.Outcome == FixOutcome.Saved)
                     {
+                        verified = true;
                         saved++;
                         // Re-index it, so the list shows the new groups and the next scan does not reopen it.
                         try

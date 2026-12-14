@@ -276,8 +276,8 @@ Mock: artifact `WSoncJAB1xPoiHwKXh7cE3`; built from the 29 Nov draft (`specs/202
   family parameter and back: `SetGroupTypeId` changed the group only in the session, never in the saved
   file, Revit 2024, 2026-12-13), and replaces a family (not shared) parameter of the same name with the
   office's shared one (`ReplaceParameter`, Daniel 2026-12-14); type/instance and a clash with another
-  shared parameter only reported; saves, deletes the backups the save made, reopens the file to confirm
-  each change (temporary, to go once Daniel has seen moves stick), re-indexes through the rescan. The
+  shared parameter only reported; saves, deletes the backups the save made, reopens the first saved family
+  of a batch to confirm its changes, stopping the batch if they were not kept (Daniel, 2026-12-14), re-indexes through the rescan. The
   version parameter is `Version` (was `_Version`, Daniel 2026-12-13); both names are read. It is not
   bumped: the load stamp already flags a changed file.
 - The 📥 Requests button shows for everybody (briefly the maintainer's only on 2026-12-13, put back the same day, Daniel).

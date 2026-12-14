@@ -236,6 +236,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                 result.Outcome = FixOutcome.Saved;
 
                 // Trust the file, not the session: close it and look again.
+                if (!request.Verify) return;
                 doc.Close(false);
                 doc = null;
                 var wrong = ReadBack(app, path, expected);
@@ -243,6 +244,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                 {
                     result.Lines.AddRange(wrong);
                     result.Outcome = FixOutcome.Failed;
+                    result.NotKept = true;
                 }
             }
             finally

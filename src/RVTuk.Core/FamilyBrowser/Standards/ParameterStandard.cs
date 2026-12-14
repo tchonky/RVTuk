@@ -150,6 +150,9 @@ namespace RVTuk.Core.FamilyBrowser.Standards
         /// <summary>The rules that cover this family's category, with their categories cleared (already applied).</summary>
         public IReadOnlyList<ParameterRule> Rules { get; set; } = Array.Empty<ParameterRule>();
         public int LibraryYear { get; set; }
+        /// <summary>Reopen the saved file to confirm the changes: a batch asks it of its first saved
+        /// family only (Daniel, 2026-12-14), as a guard against Revit not keeping a change.</summary>
+        public bool Verify { get; set; }
     }
 
     public enum FixOutcome { Saved, Unchanged, Skipped, Failed }
@@ -159,5 +162,7 @@ namespace RVTuk.Core.FamilyBrowser.Standards
         public FixOutcome Outcome { get; set; }
         /// <summary>What was done or left alone, or why it was skipped or failed.</summary>
         public List<string> Lines { get; set; } = new List<string>();
+        /// <summary>Saved, but reopening it showed a change was not kept.</summary>
+        public bool NotKept { get; set; }
     }
 }
