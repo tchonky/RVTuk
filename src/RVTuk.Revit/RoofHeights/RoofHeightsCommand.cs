@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
@@ -10,12 +11,14 @@ namespace RVTuk.Revit.RoofHeights
 {
     /// <summary>
     /// Roof Heights: the roof's height above its own (flat) bottom, written as a text at points of
-    /// its top. With roofs selected, a text goes at every corner and shape point of their top that
-    /// has none yet in the active view. Every press then rewrites every Roof Heights text in the
-    /// project, so pressing it with nothing selected is the Update.
+    /// its top, in metres with a sign (+0.05). A selected roof with no texts in the active view gets
+    /// one at every corner and shape point of its top; the user deletes the ones not needed. Every
+    /// press then rewrites every Roof Heights text in the project and never adds any back, so
+    /// pressing it with nothing selected is the Update.
     ///
     /// Each text keeps its roof's UniqueId and the point it measures (Extensible Storage), so it
-    /// can be dragged away and still measure that point. A point no longer on the roof shows "?".
+    /// can be dragged away and still measure that point. A point no longer on the roof shows "?";
+    /// a roof whose texts are all "?" gets fresh ones when selected again.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class RoofHeightsCommand : IExternalCommand
@@ -53,7 +56,7 @@ namespace RVTuk.Revit.RoofHeights
                     ? "Select one or more roofs in a plan, then press Roof Heights to write their heights."
                     : $"{updated} roof height texts updated.");
             else if (added == 0)
-                TaskDialog.Show(Title, "No new points: every point of the selected roofs already has a height text in this view (or no top face was found). Heights were updated.");
+                TaskDialog.Show(Title, "The selected roofs already have height texts in this view, so none were added; they were updated. To start a roof over, delete its texts and press again.");
             return Result.Succeeded;
         }
 
@@ -62,10 +65,10 @@ namespace RVTuk.Revit.RoofHeights
         {
             var mine = Texts(doc).Where(t => t.OwnerViewId == view.Id && Read(t).roof == roof.UniqueId).ToList();
 
-            // A "?" lost its point when the outline changed: the new corners replace it.
-            var lost = mine.Where(t => t.Text.Trim() == "?").Select(t => t.Id).ToList();
-            if (lost.Count > 0) doc.Delete(lost);
-            var have = mine.Where(t => !lost.Contains(t.Id)).Select(t => Read(t).point).ToList();
+            // Texts the user deleted stay deleted: a roof that still has texts here gets no new ones,
+            // unless they all lost their point ("?") when the outline changed.
+            if (mine.Any(t => t.Text.Trim() != "?")) return 0;
+            if (mine.Count > 0) doc.Delete(mine.Select(t => t.Id).ToList());
 
             var typeId = doc.GetDefaultElementTypeId(ElementTypeGroup.TextNoteType);
             if (typeId == ElementId.InvalidElementId)
@@ -74,7 +77,6 @@ namespace RVTuk.Revit.RoofHeights
             int added = 0;
             foreach (var p in new RoofGeometry(roof).TopPoints)
             {
-                if (have.Any(h => NearXY(h, p))) continue;
                 var text = TextNote.Create(doc, view.Id, p, "?", typeId);
                 var entity = new Entity(GetSchema());
                 entity.Set("RoofUniqueId", roof.UniqueId);
@@ -88,7 +90,6 @@ namespace RVTuk.Revit.RoofHeights
         /// <summary>Rewrites every Roof Heights text in the project; returns how many.</summary>
         private static int Update(Document doc)
         {
-            var units = doc.GetUnits();
             var geometry = new Dictionary<string, RoofGeometry?>();
             int n = 0;
             foreach (var text in Texts(doc))
@@ -98,7 +99,7 @@ namespace RVTuk.Revit.RoofHeights
                     geometry[roofId] = g = doc.GetElement(roofId) is RoofBase r ? new RoofGeometry(r) : null;
 
                 var top = g?.TopZAt(point);
-                var value = top == null ? "?" : UnitFormatUtils.Format(units, SpecTypeId.Length, top.Value - g!.BottomZ, false);
+                var value = top == null ? "?" : ((top.Value - g!.BottomZ) * 0.3048).ToString("+0.00;-0.00", CultureInfo.InvariantCulture);
                 if (text.Text.Trim() != value) text.Text = value;
                 n++;
             }
