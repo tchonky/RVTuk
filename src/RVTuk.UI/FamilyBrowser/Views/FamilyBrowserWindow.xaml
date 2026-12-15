@@ -5,7 +5,7 @@
         xmlns:ctrl="clr-namespace:RVTuk.UI.Shared.Controls"
         xmlns:v="clr-namespace:RVTuk.UI.FamilyBrowser.Views"
         Title="RVTuk — Family Browser"
-        Width="900" Height="620" MinWidth="660" MinHeight="420"
+        Width="1280" Height="820" MinWidth="660" MinHeight="420"
         WindowStartupLocation="CenterScreen"
         PreviewMouseDown="Window_PreviewMouseDown"
         LocationChanged="Window_MovedOrDeactivated" Deactivated="Window_MovedOrDeactivated">
@@ -86,7 +86,7 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300" MinWidth="200"/>
+            <ColumnDefinition x:Name="LeftPanelColumn" Width="400" MinWidth="200"/>
             <ColumnDefinition Width="5"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
@@ -420,24 +420,33 @@
                                 <TextBlock Text="{Binding Category}"
                                            Foreground="{StaticResource Brush.TextMuted}" FontSize="10"/>
                             </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                            <!-- Off the office parameter standard: how many rules it breaks. -->
+                            <TextBlock FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Margin="4,0,0,0" Foreground="{StaticResource Brush.UpdateOrange}"
+                                       ToolTip="{Binding StandardToolTip}"
+                                       Visibility="{Binding HasStandardProblems, Converter={StaticResource BoolVis}}">
+                                <Run Text="&#x26A0;"/><Run Text="{Binding StandardProblemCount, Mode=OneWay}"/>
+                            </TextBlock>
                             <!-- Red version = _Version is an instance parameter (off-standard;
                                  the family needs it changed to a type parameter). -->
-                            <TextBlock Grid.Column="2" Text="{Binding Version}" FontSize="10"
+                            <TextBlock Text="{Binding Version}" FontSize="10"
                                        VerticalAlignment="Center" Margin="4,0,0,0"
                                        Visibility="{Binding HasVersion, Converter={StaticResource BoolVis}}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}"/>
-                                        <Setter Property="ToolTip" Value="Family version (_Version parameter)"/>
+                                        <Setter Property="ToolTip" Value="Family version (Version parameter)"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding VersionIsInstance}" Value="True">
                                                 <Setter Property="Foreground" Value="{StaticResource Brush.Warning}"/>
-                                                <Setter Property="ToolTip" Value="_Version is an instance parameter — change it to a type parameter (office standard)"/>
+                                                <Setter Property="ToolTip" Value="Version is an instance parameter — change it to a type parameter (office standard)"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
+                            </StackPanel>
                             <TextBlock Grid.Column="3" Text="&#x2713;" Foreground="{StaticResource Brush.Success}"
                                        VerticalAlignment="Center" Margin="4,0,2,0"
                                        Visibility="{Binding ShowUpToDate, Converter={StaticResource BoolVis}}"/>
@@ -538,10 +547,10 @@
                                             Visibility="{Binding HasVersion, Converter={StaticResource BoolVis}}">
                                         <Border.Style>
                                             <Style TargetType="Border">
-                                                <Setter Property="ToolTip" Value="Family version (_Version parameter)"/>
+                                                <Setter Property="ToolTip" Value="Family version (Version parameter)"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding VersionIsInstance}" Value="True">
-                                                        <Setter Property="ToolTip" Value="_Version is an instance parameter — change it to a type parameter (office standard)"/>
+                                                        <Setter Property="ToolTip" Value="Version is an instance parameter — change it to a type parameter (office standard)"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -673,6 +682,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Button Grid.Column="0" Width="30" Height="28" Padding="0" FontSize="13"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
@@ -720,7 +730,8 @@
                 </TextBlock>
                 <!-- Grid-view toggle (2x2 squares). Hand-drawn vector to match the other icon-only
                      buttons in this window rather than an emoji. -->
-                <!-- Requests (fixes and new families), with the open count as a badge. -->
+                <!-- Requests (fixes and new families), with the open count as a badge. Shown to everybody:
+                     view-only users follow and withdraw their own requests here. -->
                 <ToggleButton Grid.Column="3" Width="30" Height="28" Padding="0" Margin="0,0,4,0"
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                               IsChecked="{Binding IsShowingRequests, Mode=OneWay}"
@@ -759,7 +770,21 @@
                         </Canvas>
                     </Viewbox>
                 </ToggleButton>
-                <ToggleButton Grid.Column="5" Width="30" Height="28" Padding="0" FontSize="13"
+                <!-- The office parameter standard: the maintainer's only. -->
+                <ToggleButton Grid.Column="5" Width="30" Height="28" Padding="0" Margin="0,0,4,0"
+                              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                              Visibility="{Binding CanEdit, Converter={StaticResource BoolVis}}"
+                              IsChecked="{Binding IsShowingStandards, Mode=OneWay}"
+                              Command="{Binding ToggleStandardsCommand}"
+                              ToolTip="Office parameter standard: the parameters every family should have, and where">
+                    <Viewbox Width="16" Height="16">
+                        <Canvas Width="24" Height="24">
+                            <Path Data="{v:Icon ruler-2}" Stroke="{StaticResource Brush.Text}" StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </Canvas>
+                    </Viewbox>
+                </ToggleButton>
+                <ToggleButton Grid.Column="6" Width="30" Height="28" Padding="0" FontSize="13"
                               HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                               IsChecked="{Binding IsShowingSettings, Mode=OneWay}"
                               Command="{Binding ToggleSettingsCommand}"
@@ -1076,12 +1101,60 @@
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <TextBox Grid.Row="0" Margin="0,0,0,4"
+                            <!-- The office parameter standard for this family (from the index). -->
+                            <StackPanel Grid.Row="0" Margin="0,0,0,8"
+                                        Visibility="{Binding ShowSelectedStandard, Converter={StaticResource BoolVis}}">
+                                <Border BorderBrush="{StaticResource Brush.UpdateOrange}" BorderThickness="1" Padding="8,5" Margin="0,0,0,6"
+                                        Visibility="{Binding HasSelectedStandardBanner, Converter={StaticResource BoolVis}}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Fix this family" Padding="10,3"
+                                                Command="{Binding FixSelectedCommand}"
+                                                Visibility="{Binding CanEdit, Converter={StaticResource BoolVis}}"
+                                                ToolTip="Add the missing parameters and move the ones in the wrong group, then save the family"/>
+                                        <CheckBox DockPanel.Dock="Right" Content="Force" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                  IsChecked="{Binding ForceFix}"
+                                                  Visibility="{Binding CanEdit, Converter={StaticResource BoolVis}}"
+                                                  ToolTip="Also switch type / instance to the standard's, even where that may lose values (asks first)"/>
+                                        <TextBlock Text="{Binding SelectedStandardBanner}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                </Border>
+                                <TextBlock Text="Office standard" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                                <ItemsControl ItemsSource="{Binding SelectedStandardRows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:StandardRow}">
+                                            <Grid Margin="0,1">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="20"/>
+                                                    <ColumnDefinition Width="110"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Icon}" FontWeight="Bold" HorizontalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{StaticResource Brush.Success}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsProblem}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{StaticResource Brush.UpdateOrange}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding Text}" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource Brush.TextMuted}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <TextBox Grid.Row="1" Margin="0,0,0,4"
                                      Text="{Binding ParameterFilter, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="Filter parameters by name, group, or kind"/>
-                            <DataGrid Grid.Row="1" ItemsSource="{Binding FilteredParameters}"
+                            <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredParameters}"
                                       AutoGenerateColumns="False" IsReadOnly="True"
                                       GridLinesVisibility="Horizontal">
                                 <DataGrid.Columns>
@@ -1269,6 +1342,108 @@
                              VerticalScrollBarVisibility="Auto"
                              ctrl:RichTextBoxHelper.MarkdownSource="{Binding HelpMarkdownRaw}"/>
             </Grid>
+
+            <!-- STANDARDS (the office parameter standard; the maintainer's only) -->
+            <ScrollViewer Grid.Row="0" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding IsShowingStandards, Converter={StaticResource BoolVis}}">
+                <StackPanel Margin="18,14,18,18">
+                    <TextBlock Text="Office parameter standard" FontSize="15" FontWeight="Bold"/>
+                    <TextBlock Margin="0,4,0,10" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource Brush.TextMuted}"
+                               Text="Kept in the library database, the same for everyone. Families off it carry a warning and the Not standard tag. Changes show in the list at once; Save keeps them."/>
+                    <StackPanel DataContext="{Binding Standards}">
+                        <TextBlock FontSize="11" Foreground="{StaticResource Brush.TextMuted}" TextWrapping="Wrap">
+                            <Run Text="Shared parameter file: "/><Run Text="{Binding SharedParameterFile, Mode=OneWay}"/>
+                        </TextBlock>
+                        <TextBlock Text="{Binding Error}" Foreground="{StaticResource Brush.Warning}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding HasError, Converter={StaticResource BoolVis}}"/>
+                        <Grid Margin="0,10,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="160"/>
+                                <ColumnDefinition Width="100"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="30"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Parameter" Foreground="{StaticResource Brush.TextMuted}"/>
+                            <TextBlock Grid.Column="1" Text="Group" Foreground="{StaticResource Brush.TextMuted}"/>
+                            <TextBlock Grid.Column="2" Text="When added, as" Foreground="{StaticResource Brush.TextMuted}"/>
+                            <TextBlock Grid.Column="3" Text="Applies to" Foreground="{StaticResource Brush.TextMuted}"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Rules}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:RuleRowViewModel}">
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="130"/>
+                                            <ColumnDefinition Width="160"/>
+                                            <ColumnDefinition Width="100"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="30"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding DataType}" FontSize="10" Foreground="{StaticResource Brush.TextMuted}"/>
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                  ItemsSource="{Binding DataContext.Groups, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                  SelectedItem="{Binding Group}" DisplayMemberPath="Label"/>
+                                        <ComboBox Grid.Column="2" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                  SelectedIndex="{Binding KindIndex}">
+                                            <ComboBoxItem Content="Type"/>
+                                            <ComboBoxItem Content="Instance"/>
+                                        </ComboBox>
+                                        <!-- Categories: none ticked = every category. -->
+                                        <ComboBox Grid.Column="3" VerticalAlignment="Center" ItemsSource="{Binding Categories}"
+                                                  IsEditable="True" IsReadOnly="True" Text="{Binding CategoriesText, Mode=OneWay}"
+                                                  ToolTip="None ticked means every category">
+                                            <!-- Stretched, so a click anywhere on a row hits its checkbox and the list stays open. -->
+                                            <ComboBox.ItemContainerStyle>
+                                                <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                                    <Setter Property="Padding" Value="0"/>
+                                                </Style>
+                                            </ComboBox.ItemContainerStyle>
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:CategoryChoice}">
+                                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" Padding="4,0,0,0" Margin="6,3"/>
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <Button Grid.Column="4" Content="&#x2715;" Padding="0" Margin="4,0,0,0" BorderThickness="0"
+                                                Background="Transparent" ToolTip="Remove from the standard"
+                                                Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <DockPanel Margin="0,10,0,0">
+                            <Button DockPanel.Dock="Right" Content="Add" Padding="12,3" Margin="6,0,0,0" Command="{Binding AddCommand}"/>
+                            <ComboBox ItemsSource="{Binding Available}" SelectedItem="{Binding ToAdd}" IsTextSearchEnabled="True"
+                                      TextSearch.TextPath="Name" ToolTip="A parameter from the office shared parameter file">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock>
+                                            <Run Text="{Binding Name, Mode=OneWay}"/>
+                                            <Run Text="{Binding GroupName, Mode=OneWay}" Foreground="{StaticResource Brush.TextMuted}"/>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </DockPanel>
+                        <Button Content="Save" HorizontalAlignment="Left" Padding="14,3" Margin="0,8,0,0" Command="{Binding SaveCommand}"
+                                ToolTip="Write the standard to the library database"/>
+                        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,14,0,8"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Fix the families shown…" Padding="14,4"
+                                Command="{Binding FixShownCommand}"
+                                ToolTip="Adds what is missing, moves what is in the wrong group, replaces a same-named family parameter, and makes an instance parameter with a formula type. Other type / instance differences only with Force."/>
+                        <CheckBox Content="Force type / instance changes" Margin="10,0,0,0" VerticalAlignment="Center"
+                                  IsChecked="{Binding ForceFix}"
+                                  ToolTip="Also switch type / instance to the standard's where that may lose values (asks first)"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
 
             <!-- REQUESTS (fixes and new families; files in the library's .Requests folder) -->
             <ScrollViewer Grid.Row="0" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto"

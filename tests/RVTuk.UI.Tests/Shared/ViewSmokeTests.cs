@@ -33,8 +33,9 @@ namespace RVTuk.UI.Tests.Shared
                 .ToList();
             // 10 since the Topo Tools pane gave way to the ribbon edit session; 11 with the Area
             // Calc usage picker; 12 with the Area Calc table; 13 with the Family Browser's
-            // request window.
-            Assert.Equal(13, views.Count);
+            // request window; 18 with the Material Browser and Keynote Editor windows (the count
+            // was not raised when they came, so this failed on master from December 2026).
+            Assert.Equal(18, views.Count);
 
             var folder = Path.Combine(Path.GetTempPath(), "rvtuk_smoke_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);

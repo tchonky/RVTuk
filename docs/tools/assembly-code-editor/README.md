@@ -44,5 +44,5 @@ left as it was and the reason is shown; lines that Revit leaves out are listed.
 
 **Entry point:** `src/RVTuk.Revit/AssemblyCodeEditor/Commands/AssemblyCodeEditorCommand.cs`; the file
 format is `src/RVTuk.Core/AssemblyCodeEditor/AssemblyCodeFile.cs`, the window
-`src/RVTuk.UI/AssemblyCodeEditor/`. Behind `RegisterAssemblyCodeEditor` in `Application.cs`, hidden in
-the installer.
+`src/RVTuk.UI/AssemblyCodeEditor/`. Behind `RegisterAssemblyCodeEditor` in `Application.cs`, in the Setup
+panel's slide-out.

@@ -78,11 +78,21 @@ namespace RVTuk.Core.Shared.Config
         /// (AppConfigTests.Config_ReadsAcrossBothSerializers). The key name is frozen.</summary>
         public bool RoundPositionsWholeCentimetresOnly { get; set; }
 
+        /// <summary>The Family Browser window's last size and place, "left,top,width,height[,max]"
+        /// in device-independent pixels; empty until it is first closed.</summary>
+        public string FamilyBrowserWindowBounds { get; set; } = string.Empty;
+
+        /// <summary>The Family Browser's left panel width, as last dragged; 0 until then.</summary>
+        public double FamilyBrowserLeftPanelWidth { get; set; }
+
         /// <summary>Per-model output folders, most-recently-used last, capped at
         /// <see cref="DwgExportFolderCap"/> so the config file can't grow unbounded.</summary>
         /// <summary>The Material Browser's Configuration tab: which parameters to show, in order.
         /// Null (absent) means the defaults, MaterialFieldLayout.DefaultShown.</summary>
         public System.Collections.Generic.List<MaterialBrowser.MaterialFieldSetting>? MaterialBrowserFields { get; set; }
+
+        /// <summary>The Material Browser's switch for the office library's materials the project lacks.</summary>
+        public bool MaterialBrowserShowLibrary { get; set; } = true;
 
         public System.Collections.Generic.List<DwgExportFolderEntry> DwgExportFolders { get; set; } =
             new System.Collections.Generic.List<DwgExportFolderEntry>();

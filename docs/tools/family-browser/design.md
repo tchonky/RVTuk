@@ -258,6 +258,33 @@ Parameters tab adds **Group** and **Kind** columns and a filter textbox above th
 
 ---
 
+### 5a. The office parameter standard (2026-12-13)
+
+Supersedes "no write-back" above for one case: the office's shared parameters and their group.
+Mock: artifact `WSoncJAB1xPoiHwKXh7cE3`; built from the 29 Nov draft (`specs/2026-11-29-standard-parameters-design.md`).
+- **Rules** in the library DB, table `ParameterStandard` (`ParameterStandardStore`, a self-contained
+  store like `MaterialLineStyleStore`): shared parameter GUID and name, group `ForgeTypeId.TypeId`
+  (empty = Other), type/instance used only when added, categories (none = all), order.
+- **Check** (`ParameterStandard.Check`, Core) from the index, no Revit: per rule Ok, Missing, WrongGroup,
+  TypeDiffers or NameClash. Groups compare by label (the index keeps labels; the Revit side passes
+  TypeId → label). Families not deep-scanned are not checked. The list shows ⚠n, the built-in tag
+  **Not standard**, and the Parameters tab an "Office standard" block. Works on readers' copies too.
+- **Standards page** (ruler button, maintainer only, like ⚙): edit the rules, re-checked live; Save writes
+  the DB (also before a fix), so a drop-down change doesn't make Desktop Connector upload it.
+- **Fix** (`FixFamilyEventHandler`): only from the library's Revit year (`LibraryYear`, the most common
+  year in the index); adds (`FamilyManager.AddParameter`), moves (`FamilyManager.ReplaceParameter` to a
+  family parameter and back: `SetGroupTypeId` changed the group only in the session, never in the saved
+  file, Revit 2024, 2026-12-13), and replaces a family (not shared) parameter of the same name with the
+  office's shared one (`ReplaceParameter`, Daniel 2026-12-14); locks the version parameter with a formula when it has none (the value its types share, `"1.0"` when empty, left alone when types differ; Daniel 2026-12-15), makes an instance parameter a type one where the standard
+  says type and a formula drives it, so no value is lost (`FamilyManager.MakeType`; Daniel 2026-12-14, for
+  `Version`: type with a formula, locked); other type/instance differences and a clash with another
+  shared parameter reported, and changed only with **Force** (a tick beside both Fix buttons, off each time the
+  window opens, and a second warning that data may be lost; Daniel, 2026-12-15); saves, deletes the backups the save made, reopens the first saved family
+  of a batch to confirm its changes, stopping the batch if they were not kept (Daniel, 2026-12-14), re-indexes through the rescan. The
+  version parameter is `Version` (was `_Version`, Daniel 2026-12-13); both names are read. It is not
+  bumped: the load stamp already flags a changed file.
+- The 📥 Requests button shows for everybody (briefly the maintainer's only on 2026-12-13, put back the same day, Daniel).
+
 ## 6. Network share + concurrency (1 writer / many readers)
 
 The DB may live on `\\server\share\…`, browsed by many users, written only by admin.

@@ -21,10 +21,10 @@ namespace RVTuk.Revit.TopoTools
     /// <summary>
     /// Puts our panels on Revit's Modify tab (what the user sees as "Modify | Toposolid" and the
     /// like) and takes them off again. Outside a Topo Edit session that is the Topo Tools
-    /// shortcut, a panel with that one button, while exactly one toposolid that is not a
-    /// subdivision is selected. Floor ⇄ Topo is not on the tab, and a floor starts its session from
-    /// the RVTuk panel. The shortcut posts the RVTuk panel's Topo Tools command, so it does exactly
-    /// what that button does.
+    /// shortcut, a panel with that one button, while exactly one floor, or one toposolid that is
+    /// not a subdivision, is selected. Since 2026-12-15 (Daniel) it is the only way to start a
+    /// session: Topo Tools sits on the Topo Edit panel, which shows only during one. The shortcut
+    /// posts that panel's Topo Tools command, so it does exactly what that button does.
     ///
     /// During a session the copy of the Topo Edit panel is there instead, whatever is selected: a
     /// second panel object showing the source of the Topo Edit panel on the Add-Ins tab, so it
@@ -77,7 +77,7 @@ namespace RVTuk.Revit.TopoTools
         private static ExternalEvent? _postEvent;
         private static PostCommandEventHandler? _postHandler;
 
-        /// <summary>The RVTuk panel's Topo Tools command, looked up at the first selection of one
+        /// <summary>The Topo Edit panel's Topo Tools command, looked up at the first selection of one
         /// toposolid: Apply, which makes the shortcut, must not call the Revit API.</summary>
         private static RevitCommandId? _topoToolsCommand;
 
@@ -97,6 +97,15 @@ namespace RVTuk.Revit.TopoTools
         /// <summary>What the last SelectionChanged said: exactly one toposolid, not a subdivision,
         /// is selected.</summary>
         private static bool _oneToposolidSelected;
+
+        /// <summary>Roof Heights rides along (Daniel, 2026-12-15): its own one-button panel while
+        /// only roofs are selected. Its command is looked up once; when the button is not on the
+        /// ribbon (hidden in the installer) the panel never shows, and nothing fails.</summary>
+        private const string RoofPanelId = "RVTuk_ContextualRoofHeights";
+        private static bool _roofsSelected;
+        private static RevitCommandId? _roofHeightsCommand;
+        private static bool _roofHeightsLookedUp;
+        private static AwRibbonPanel? _roofShortcut;
 
         private static bool _applyPending;
         private static bool _applying;
@@ -207,7 +216,7 @@ namespace RVTuk.Revit.TopoTools
             bool oneToposolid = IsOneToposolid(e);
             if (oneToposolid && _topoToolsCommand == null)
             {
-                string commandName = ModifyTabAccess.AddInsButtonId(Application.RibbonPanelName, Application.TopoToolsButtonName);
+                string commandName = ModifyTabAccess.AddInsButtonId(TopoEditPanel.PanelName, Application.TopoToolsButtonName);
                 _topoToolsCommand = RevitCommandId.LookupCommandId(commandName);
                 if (_topoToolsCommand == null)
                 {
@@ -216,16 +225,26 @@ namespace RVTuk.Revit.TopoTools
                 }
             }
             _oneToposolidSelected = oneToposolid;
+
+            var ids = e.GetSelectedElements();
+            var doc = e.GetDocument();
+            _roofsSelected = ids != null && ids.Count > 0 && doc != null && ids.All(id => doc.GetElement(id) is RoofBase);
+            if (_roofsSelected && !_roofHeightsLookedUp)
+            {
+                _roofHeightsLookedUp = true;
+                _roofHeightsCommand = RevitCommandId.LookupCommandId(ModifyTabAccess.AddInsButtonId(Application.RibbonPanelName, "RoofHeights"));
+            }
         }
 
-        /// <summary>Exactly one element is selected, and it is a toposolid that is not a
+        /// <summary>Exactly one element is selected, and it is a floor, or a toposolid that is not a
         /// subdivision.</summary>
         private static bool IsOneToposolid(SelectionChangedEventArgs e)
         {
             var ids = e.GetSelectedElements();
             if (ids == null || ids.Count != 1) return false;
             var doc = e.GetDocument();
-            return doc?.GetElement(ids.First()) is Toposolid topo && topo.HostTopoId == ElementId.InvalidElementId;
+            var element = doc?.GetElement(ids.First());
+            return element is Floor || element is Toposolid topo && topo.HostTopoId == ElementId.InvalidElementId;
         }
 
         private static void UnhookSelectionChanged()
@@ -352,6 +371,18 @@ namespace RVTuk.Revit.TopoTools
                     step = "removing the shortcut";
                     TakeOff(tab, _shortcut);
                 }
+
+                if (_roofsSelected && _roofHeightsCommand != null && IsContextual(tab) && !inEditMode)
+                {
+                    step = "adding the Roof Heights shortcut";
+                    _roofShortcut ??= MakeRoofShortcutPanel(_roofHeightsCommand);
+                    PutAtEnd(tab, _roofShortcut);
+                }
+                else if (_roofShortcut != null)
+                {
+                    step = "removing the Roof Heights shortcut";
+                    TakeOff(tab, _roofShortcut);
+                }
             }
             catch (Exception ex)
             {
@@ -404,10 +435,31 @@ namespace RVTuk.Revit.TopoTools
                 Orientation = System.Windows.Controls.Orientation.Vertical,
                 LargeImage = TopoIcons.TopoTools(32),
                 Image = TopoIcons.TopoTools(16),
-                ToolTip = "Open Topo Tools — the same as the Topo Tools button on the RVTuk panel",
+                ToolTip = "Select a toposolid or floor, then press: draw topo lines and set their heights on the lines",
                 CommandHandler = new PostCommandHandler(command),
             };
             var source = new AwRibbonPanelSource { Id = ShortcutPanelId, Title = Application.RibbonPanelName };
+            source.Items.Add(button);
+            return ModifyTabAccess.NewRevitPanel(source);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static AwRibbonPanel MakeRoofShortcutPanel(RevitCommandId command)
+        {
+            var button = new AwRibbonButton
+            {
+                Id = RoofPanelId + "_RoofHeights",
+                Text = "Roof\nHeights",
+                ShowText = true,
+                ShowImage = true,
+                Size = AwRibbonItemSize.Large,
+                Orientation = System.Windows.Controls.Orientation.Vertical,
+                LargeImage = Application.CreateRoofHeightsIcon(32),
+                Image = Application.CreateRoofHeightsIcon(16),
+                ToolTip = "Write each selected roof's height above its bottom at its corners and shape points, and update every roof height",
+                CommandHandler = new PostCommandHandler(command),
+            };
+            var source = new AwRibbonPanelSource { Id = RoofPanelId, Title = Application.RibbonPanelName };
             source.Items.Add(button);
             return ModifyTabAccess.NewRevitPanel(source);
         }
@@ -418,7 +470,7 @@ namespace RVTuk.Revit.TopoTools
         /// Makes the copy at a session start, once per Revit session: a panel of Revit's own class
         /// showing the source of the Topo Edit panel on the Add-Ins tab. Then, in a try of its own,
         /// gives it the Topo Tools icon for when it is folded; if that fails, the copy is kept and
-        /// folds to its first icon, the ✗. Runs before Apply, outside its fail-safe: a failure is
+        /// folds to its first icon, Topo Tools. Runs before Apply, outside its fail-safe: a failure is
         /// the copy's (<see cref="CopyFailed"/>).
         /// </summary>
         private static void MakeCopyOnce()

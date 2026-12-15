@@ -2,7 +2,9 @@
 using System;
 using System.Collections.Generic;
 using System.Windows.Media.Imaging;
+using System.Linq;
 using RVTuk.Core.FamilyBrowser.Models;
+using RVTuk.Core.FamilyBrowser.Standards;
 using RVTuk.Core.FamilyBrowser.Util;
 
 using RVTuk.UI.Shared.ViewModels;
@@ -46,11 +48,42 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             }
         }
 
-        // Own tags plus the built-in ones (Project, Library, Fix requested), kept until one of
-        // their inputs changes: the search reads them for every family on every keystroke.
+        // How the family meets the office parameter standard, from the index: one result per
+        // rule covering its category. Empty when there is no standard or the family is not
+        // deep-scanned (nothing is known, so nothing is flagged).
+        private IReadOnlyList<RuleResult> _standardResults = Array.Empty<RuleResult>();
+        public IReadOnlyList<RuleResult> StandardResults
+        {
+            get => _standardResults;
+            set
+            {
+                _standardResults = value;
+                _allTags = null;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(StandardProblemCount));
+                OnPropertyChanged(nameof(HasStandardProblems));
+                OnPropertyChanged(nameof(StandardToolTip));
+            }
+        }
+        public int StandardProblemCount => _standardResults.Count(r => r.IsProblem);
+        public bool HasStandardProblems => StandardProblemCount > 0;
+        public string StandardToolTip => "Off the office parameter standard:\n" +
+            string.Join("\n", _standardResults.Where(r => r.IsProblem).Select(r => $"{r.Rule.Name}: {(r.State == RuleState.Ok && r.NeedsFormula ? "no formula" : Label(r.State))}"));
+
+        public static string Label(RuleState s) => s switch
+        {
+            RuleState.Missing => "missing",
+            RuleState.WrongGroup => "wrong group",
+            RuleState.TypeDiffers => "type / instance differs",
+            RuleState.NameClash => "name clash",
+            _ => "OK",
+        };
+
+        // Own tags plus the built-in ones (Project, Library, Fix requested, Not standard), kept
+        // until one of their inputs changes: the search reads them for every family on every keystroke.
         private IReadOnlyList<string>? _allTags;
         public IReadOnlyList<string> AllTags =>
-            _allTags ??= FamilyFilter.TagsOf(Model.Tags, _versionStatus, _isFixRequested);
+            _allTags ??= FamilyFilter.TagsOf(Model.Tags, _versionStatus, _isFixRequested, HasStandardProblems);
 
         // Value of the _Version shared parameter — from the library index for indexed rows,
         // from the loaded family (symbols, else a placed instance) for model-only rows.
@@ -106,7 +139,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
         public const string UnknownToolTip =
             "Loaded in the project, but RVTuk can't tell whether it matches the library: it was loaded " +
             "before RVTuk noted where families come from, or from outside the library, and there is no " +
-            "_Version to compare. Load it once from here to check it from then on.";
+            "Version to compare. Load it once from here to check it from then on.";
 
         // The library file as of the last ⟳ (size, last write UTC), for re-judging after a Rescan.
         private long? _libraryFileSize;

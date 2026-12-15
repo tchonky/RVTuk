@@ -12,6 +12,7 @@ using RVTuk.Core.Shared.Config;
 using RVTuk.Core.FamilyBrowser.Database;
 using RVTuk.Core.FamilyBrowser.Models;
 using RVTuk.Core.FamilyBrowser.Requests;
+using RVTuk.Core.FamilyBrowser.Standards;
 using RVTuk.Core.FamilyBrowser.Util;
 using RVTuk.Core.Shared.Util;
 
@@ -19,7 +20,16 @@ using RVTuk.UI.Shared.ViewModels;
 
 namespace RVTuk.UI.FamilyBrowser.ViewModels
 {
-    public enum FamilyBrowserRightView { Detail, Settings, Help, Requests }
+    public enum FamilyBrowserRightView { Detail, Settings, Help, Requests, Standards }
+
+    /// <summary>One line of the selected family's "Office standard" block.</summary>
+    public sealed class StandardRow
+    {
+        public string Icon { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Text { get; set; } = "";
+        public bool IsProblem { get; set; }
+    }
 
     /// <summary>What the request window is asked to show.</summary>
     public sealed class RequestDialogInput
@@ -233,6 +243,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                 RebuildTagChips();
                 UpdateSelectedRequests();
                 LoadDetailAsync(value);
+                UpdateSelectedStandard();
                 OnPropertyChanged(nameof(HasSelection));
                 OnPropertyChanged(nameof(ShowDetailPane));
                 OnPropertyChanged(nameof(ShowUpdateInProject));
@@ -388,6 +399,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                 OnPropertyChanged(nameof(IsShowingSettings));
                 OnPropertyChanged(nameof(IsShowingHelp));
                 OnPropertyChanged(nameof(IsShowingRequests));
+                OnPropertyChanged(nameof(IsShowingStandards));
                 OnPropertyChanged(nameof(ShowDetailPane));
                 if (value == FamilyBrowserRightView.Help) _ = LoadHelpDocumentAsync();
             }
@@ -397,6 +409,15 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
         public bool IsShowingSettings => _rightView == FamilyBrowserRightView.Settings;
         public bool IsShowingHelp => _rightView == FamilyBrowserRightView.Help;
         public bool IsShowingRequests => _rightView == FamilyBrowserRightView.Requests;
+        /// <summary>Fix also switches type/instance without a formula, after a warning. Not kept: off each time the window opens.</summary>
+        private bool _forceFix;
+        public bool ForceFix
+        {
+            get => _forceFix;
+            set { if (_forceFix == value) return; _forceFix = value; OnPropertyChanged(); CommandManager.InvalidateRequerySuggested(); }
+        }
+
+        public bool IsShowingStandards => _rightView == FamilyBrowserRightView.Standards;
 
         public string? HelpMarkdownRaw
         {
@@ -430,6 +451,9 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
         public ICommand RemoveChipCommand { get; }
         public ICommand ClearCategoriesCommand { get; }
         public ICommand ToggleRequestsCommand { get; }
+        public ICommand ToggleStandardsCommand { get; }
+        public ICommand FixShownCommand { get; }
+        public ICommand FixSelectedCommand { get; }
         public ICommand RequestFixCommand { get; }
         public ICommand RequestNewFamilyCommand { get; }
         public ICommand MarkRequestDoneCommand { get; }
@@ -538,9 +562,16 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             ToggleHelpCommand      = new RelayCommand(() => RightView = RightView == FamilyBrowserRightView.Help
                 ? FamilyBrowserRightView.Detail : FamilyBrowserRightView.Help);
             ClearSearchCommand     = new RelayCommand(ClearSearchAndChips);
+            ToggleStandardsCommand = new RelayCommand(ToggleStandards, () => CanEdit && _standardsHost != null);
+            FixShownCommand        = new RelayCommand(() => Fix(FilteredItems.ToList()),
+                () => CanEdit && _standardsHost != null && !IsLoading && FilteredItems.Any(i => i.StandardResults.Any(r => r.IsFixableWith(ForceFix))));
+            FixSelectedCommand     = new RelayCommand(() => { if (SelectedItem != null) Fix(new[] { SelectedItem }); },
+                () => CanEdit && _standardsHost != null && !IsLoading && SelectedItem?.StandardResults.Any(r => r.IsFixableWith(ForceFix)) == true);
 
             _allItems = _repo.GetAllFamilies().Select(f => new FamilyBrowserItemViewModel(f)).ToList();
             ApplyFavorites(_allItems);
+            LoadStandard();
+            ApplyStandard(_allItems);
             LoadCategories();
             ApplyFilter();
             ReloadRequests();
@@ -624,6 +655,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             if (keep != null && !FilteredItems.Contains(keep)) SelectedItem = null;
             else OnPropertyChanged(nameof(SelectedItem));
             RebuildTagChips(); // a ⟳ or a request can change the selected family's built-in tags
+            UpdateStandardSummary();
         }
 
         // The dropdown under the search box: categories with their counts (narrowed by the typed
@@ -665,6 +697,258 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             for (int i = 0; i < BuiltInTags.All.Count; i++)
                 if (string.Equals(BuiltInTags.All[i], tag, StringComparison.OrdinalIgnoreCase)) return i;
             return int.MaxValue;
+        }
+
+        // ── The office parameter standard ───────────────────────────────────────────────
+        // Rules in the library DB; each library family is checked against them from the index,
+        // so the check costs no Revit and works for view-only users on their copy too. Only the
+        // maintainer edits the rules and runs a fix (Standards page).
+        private StandardsHost? _standardsHost;
+        private List<ParameterRule> _standardRules = new();
+        private Dictionary<long, List<ParameterModel>> _standardParams = new();
+
+        /// <summary>Set by the window from the Revit side; the group labels make the check possible.</summary>
+        public StandardsHost? StandardsHost
+        {
+            get => _standardsHost;
+            set
+            {
+                _standardsHost = value;
+                ApplyStandard(_allItems);
+                ApplyFilter();
+                UpdateSelectedStandard();
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+
+        private StandardsViewModel? _standards;
+        public StandardsViewModel? Standards
+        {
+            get => _standards;
+            private set => SetProperty(ref _standards, value);
+        }
+
+        public ObservableCollection<StandardRow> SelectedStandardRows { get; } = new();
+        public bool ShowSelectedStandard => SelectedStandardRows.Count > 0;
+        private string? _selectedStandardBanner;
+        public string? SelectedStandardBanner
+        {
+            get => _selectedStandardBanner;
+            private set { SetProperty(ref _selectedStandardBanner, value); OnPropertyChanged(nameof(HasSelectedStandardBanner)); }
+        }
+        public bool HasSelectedStandardBanner => _selectedStandardBanner != null;
+
+        private void LoadStandard() => (_standardRules, _standardParams) = ReadStandard();
+
+        // Thread-safe: reads the DB only. Unsaved edits on the Standards page win over the stored rules.
+        private (List<ParameterRule> Rules, Dictionary<long, List<ParameterModel>> Params) ReadStandard()
+        {
+            try
+            {
+                var editing = _standards;
+                var rules = editing != null && editing.IsDirty ? editing.CurrentRules.Select(r => r.Clone()).ToList()
+                          : ParameterStandardStore.ReadAll(_repo.DatabasePath);
+                var prms = rules.Count == 0 && editing == null ? new Dictionary<long, List<ParameterModel>>() : _repo.GetAllParameters();
+                return (rules, prms);
+            }
+            catch
+            {
+                // A locked or half-synced DB: no standard shown, nothing flagged.
+                return (new List<ParameterRule>(), new Dictionary<long, List<ParameterModel>>());
+            }
+        }
+
+        private string GroupLabel(string typeId) =>
+            _standardsHost?.Groups.FirstOrDefault(g => g.TypeId == typeId)?.Label
+            ?? (typeId.Length == 0 ? ParameterStandard.OtherGroup : typeId);
+
+        // Without Revit's group labels nothing can be compared: nothing is flagged.
+        private void ApplyStandard(IEnumerable<FamilyBrowserItemViewModel> items,
+            List<ParameterRule>? rules = null, Dictionary<long, List<ParameterModel>>? prms = null)
+        {
+            rules ??= _standardRules;
+            prms ??= _standardParams;
+            foreach (var i in items)
+                i.StandardResults = _standardsHost != null && !i.IsModelOnly && prms.TryGetValue(i.Id, out var ps)
+                    ? ParameterStandard.Check(rules, i.Category, ps, GroupLabel)
+                    : (IReadOnlyList<RuleResult>)Array.Empty<RuleResult>();
+        }
+
+        private static string StateIcon(RuleState s) => s switch
+        {
+            RuleState.Ok => "\u2713", RuleState.Missing => "+", RuleState.WrongGroup => "\u21C4",
+            RuleState.TypeDiffers => "!", _ => "\u2715",
+        };
+
+        private void UpdateSelectedStandard()
+        {
+            SelectedStandardRows.Clear();
+            var item = _selectedItem;
+            if (item != null)
+                foreach (var r in item.StandardResults)
+                    SelectedStandardRows.Add(new StandardRow
+                    {
+                        Icon = r.State == RuleState.Ok && r.NeedsFormula ? "ƒ" : StateIcon(r.State), Name = r.Rule.Name,
+                        Text = r.Describe(GroupLabel(r.Rule.GroupTypeId)), IsProblem = r.IsProblem,
+                    });
+            var problems = item?.StandardProblemCount ?? 0;
+            SelectedStandardBanner = problems == 0 ? null
+                : $"{problems} of {item!.StandardResults.Count} standard parameters need attention.";
+            OnPropertyChanged(nameof(ShowSelectedStandard));
+        }
+
+        private void UpdateStandardSummary()
+        {
+            if (_standards == null) return;
+            var shown = FilteredItems.Where(i => !i.IsModelOnly).ToList();
+            var results = shown.SelectMany(i => i.StandardResults).ToList();
+            int n(RuleState s) => results.Count(r => r.State == s);
+            var notScanned = shown.Count(i => !_standardParams.ContainsKey(i.Id));
+            _standards.Summary =
+                $"The {shown.Count} families the list shows: {n(RuleState.Missing)} missing, {n(RuleState.WrongGroup)} in the wrong group, " +
+                $"{n(RuleState.TypeDiffers)} type / instance, {n(RuleState.NameClash)} name clashes." +
+                (notScanned > 0 ? $" {notScanned} not deep-scanned yet, so not checked." : "");
+        }
+
+        private void ToggleStandards()
+        {
+            if (RightView == FamilyBrowserRightView.Standards) { RightView = FamilyBrowserRightView.Detail; return; }
+            if (_standards == null && _standardsHost != null)
+            {
+                var categories = _allItems.Where(i => !i.IsModelOnly && !string.IsNullOrEmpty(i.Category))
+                    .Select(i => i.Category!).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(c => c, StringComparer.CurrentCultureIgnoreCase).ToList();
+                Standards = new StandardsViewModel(_repo.DatabasePath, _config.LibraryFolderPath,
+                    _standardsHost.Groups, categories, StandardEdited);
+                if (_standardParams.Count == 0) _standardParams = _repo.GetAllParameters();
+            }
+            RightView = FamilyBrowserRightView.Standards;
+            UpdateStandardSummary();
+        }
+
+        // An edit on the Standards page re-checks the list at once, before it is saved.
+        private void StandardEdited()
+        {
+            _standardRules = _standards!.CurrentRules.ToList();
+            ApplyStandard(_allItems);
+            ApplyFilter();
+            UpdateSelectedStandard();
+        }
+
+        private void Fix(IReadOnlyList<FamilyBrowserItemViewModel> candidates)
+        {
+            var host = _standardsHost;
+            if (host == null) return;
+            if (_standards?.Save() is string saveError) { Warn("Could not save the standard:\n\n" + saveError); return; }
+
+            var libraryYear = ParameterStandard.LibraryYear(_allItems.Where(i => !i.IsModelOnly).Select(i => i.Model.RevitYear));
+            if (host.RevitYear != libraryYear)
+            {
+                Warn($"Run this from Revit {libraryYear}, the library's Revit year. Saving from Revit {host.RevitYear} " +
+                     "would upgrade every family it changes.");
+                return;
+            }
+            var sharedFile = Path.Combine(_config.LibraryFolderPath, SharedParameterFile.OfficeRelativePath);
+            if (!File.Exists(sharedFile)) { Warn($"Shared parameter file not found:\n{sharedFile}"); return; }
+
+            var force = ForceFix;
+            var items = candidates.Where(i => !i.IsModelOnly && i.StandardResults.Any(r => r.IsFixableWith(force)))
+                .OrderBy(i => i.DisplayName).ToList();
+            if (items.Count == 0) return;
+            var skipped = items.Where(i => ParameterStandard.SkipReason(i.Model.RevitYear, libraryYear) != null).ToList();
+            var toRun = items.Except(skipped).ToList();
+            var results = toRun.SelectMany(i => i.StandardResults).ToList();
+            var upgraded = toRun.Count(i => i.Model.RevitYear < libraryYear);
+
+            var text = new System.Text.StringBuilder();
+            text.AppendLine($"Save {toRun.Count} library famil{(toRun.Count == 1 ? "y" : "ies")} over their files?");
+            text.AppendLine();
+            text.AppendLine($"Parameters to add: {results.Count(r => r.State == RuleState.Missing)}");
+            text.AppendLine($"Parameters to move to their group: {results.Count(r => r.State == RuleState.WrongGroup)}");
+            text.AppendLine($"Family parameters to replace with the shared one: {results.Count(r => r.State == RuleState.NameClash && r.IsFixable)}");
+            text.AppendLine($"Version parameters to lock with a formula: {results.Count(r => r.NeedsFormula)}");
+            text.AppendLine($"Instance parameters with a formula to make type: {results.Count(r => r.CanMakeType)}");
+            var forced = results.Count(r => r.NeedsForce);
+            if (force) text.AppendLine($"Forced changes (type / instance, other shared parameters replaced): {forced}");
+            else text.AppendLine($"Reported and left alone (Force fixes them): {forced}");
+            if (upgraded > 0) text.AppendLine($"\n{upgraded} saved in an older Revit will be upgraded to {libraryYear}.");
+            if (skipped.Count > 0) text.AppendLine($"\n{skipped.Count} skipped (newer or unknown Revit year): {string.Join(", ", skipped.Select(i => i.DisplayName).Take(10))}");
+            text.AppendLine("\nAutodesk Docs keeps each file's previous version.");
+            if (toRun.Count == 0 || Warn(text.ToString(), MessageBoxButton.OKCancel, MessageBoxImage.Question, "Fix families") != MessageBoxResult.OK)
+                return;
+            if (force && forced > 0 && Warn(
+                    $"Force makes {forced} change{(forced == 1 ? "" : "s")} that may erase data from the families:\n\n" +
+                    "• An instance parameter made type keeps one value per type; the instances' own values are lost.\n" +
+                    "• A type parameter made instance stops showing in type schedules and tags.\n" +
+                    "• Another shared parameter with the standard's name is replaced by the office's: projects that " +
+                    "schedule or tag the old one lose it when the family is reloaded.\n\nContinue?",
+                    MessageBoxButton.OKCancel, MessageBoxImage.Warning, "Force fix") != MessageBoxResult.OK)
+                return;
+
+            var rulesFor = _standardRules.Select(r => r.Clone()).ToList(); // edits during the run can't reach it
+            IsLoading = true;
+            _batchStopReason = null;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                var report = new List<string>();
+                int saved = 0;
+                bool verified = false;
+                for (int n = 0; n < toRun.Count; n++)
+                {
+                    if (_batchStopReason != null) break;
+                    var item = toRun[n];
+                    var progress = $"Fixing {n + 1} of {toRun.Count} — {item.DisplayName}";
+                    _dispatcher.Invoke(() => BatchProgressText = progress);
+                    var fullPath = Path.Combine(_config.LibraryFolderPath, item.RelativePath);
+                    FixResult result;
+                    try
+                    {
+                        lock (_loadLock)
+                            result = host.FixFamily(new FixRequest
+                            {
+                                FullPath = fullPath, SharedParameterFile = sharedFile, LibraryYear = libraryYear, Verify = !verified, Force = force,
+                                Rules = rulesFor.Where(r => r.AppliesTo(item.Category)).Select(r => r.Clone(withCategories: false)).ToList(),
+                            });
+                    }
+                    catch (RevitBusyException ex) { _batchStopReason = ex.Message; break; }
+                    catch (Exception ex) { result = new FixResult { Outcome = FixOutcome.Failed, Lines = { ex.Message } }; }
+                    if (result.NotKept) _batchStopReason = "Stopped: Revit did not keep the changes in the first family saved.";
+                    if (result.Outcome == FixOutcome.Saved)
+                    {
+                        verified = true;
+                        saved++;
+                        // Re-index it, so the list shows the new groups and the next scan does not reopen it.
+                        try
+                        {
+                            var (ok, error) = _rescanFamily(item.Id, fullPath);
+                            if (!ok) result.Lines.Add("re-index failed: " + error);
+                        }
+                        catch (Exception ex) { result.Lines.Add("re-index failed: " + ex.Message); }
+                    }
+                    var outcome = result.Outcome == FixOutcome.Saved ? "" : result.Outcome.ToString().ToLowerInvariant() + ": ";
+                    report.Add($"{item.DisplayName} — {outcome}{string.Join("; ", result.Lines)}");
+                }
+                foreach (var i in skipped)
+                    report.Add($"{i.DisplayName} — skipped: {ParameterStandard.SkipReason(i.Model.RevitYear, libraryYear)}");
+                var stop = _batchStopReason;
+                _dispatcher.BeginInvoke(new Action(() =>
+                {
+                    IsLoading = false;
+                    BatchProgressText = null;
+                    LoadStandard();
+                    foreach (var i in toRun)
+                        try { if (_repo.GetFamily(i.Id) is FamilyBrowserItem fresh) i.Refresh(fresh); } catch { }
+                    if (_standards != null) _standardRules = _standards.CurrentRules.ToList();
+                    ApplyStandard(_allItems);
+                    ApplyFilter();
+                    UpdateSelectedStandard();
+                    if (_selectedItem != null) LoadDetailAsync(_selectedItem);
+                    // ponytail: a message box (Ctrl+C copies its text); a window if the report needs scrolling.
+                    Warn($"Saved {saved} of {toRun.Count}." + (stop != null ? " " + stop : "") + "\n\n" +
+                         string.Join("\n", report.Take(40)) + (report.Count > 40 ? $"\n…and {report.Count - 40} more." : ""),
+                         MessageBoxButton.OK, MessageBoxImage.Information, "Fix report");
+                }));
+            });
         }
 
         private void LoadDetailAsync(FamilyBrowserItemViewModel? item)
@@ -734,6 +1018,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                 int outdated = 0;
                 ProjectComparison? comparison = null;
                 ProjectSnapshot? project = null;
+                (List<ParameterRule> Rules, Dictionary<long, List<ParameterModel>> Params) standard = default;
                 try
                 {
                     // Read-only refresh: reload the index and compare it against the open
@@ -744,6 +1029,8 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                         .Select(f => new FamilyBrowserItemViewModel(f))
                         .ToList();
                     ApplyFavorites(items);
+                    standard = ReadStandard(); // a scan, or rules saved since, change what is flagged
+                    ApplyStandard(items, standard.Rules, standard.Params);
 
                     // Version check compares the _Version shared parameter: the library value is
                     // captured into the index by the deep scan, the project value is read off the
@@ -814,6 +1101,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                 finally
                 {
                     var finalItems = newAllItems;
+                    var finalStandard = standard;
                     int finalOutdated = outdated;
                     var finalComparison = comparison;
                     var finalProject = project;
@@ -835,6 +1123,8 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                                     && (i.Id != 0 || string.Equals(i.FileName, selected.FileName, StringComparison.OrdinalIgnoreCase)))
                                     ?? selected;
                             _allItems = finalItems;
+                            (_standardRules, _standardParams) = finalStandard;
+                            UpdateSelectedStandard();
                             ApplyRequestFlags();
                             _stash = null;
                             IsComparisonHidden = false;

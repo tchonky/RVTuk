@@ -32,6 +32,8 @@ namespace RVTuk.Core.FamilyBrowser.Database
         // refresh) and a SqliteConnection must not run concurrent commands.
         private readonly object _readGate = new object();
 
+        public string DatabasePath => _databasePath;
+
         public BrowserRepository(string databasePath)
         {
             SqliteNative.EnsureLoaded();
@@ -163,7 +165,7 @@ namespace RVTuk.Core.FamilyBrowser.Database
                        f.IsFavorite,
                        {(_hasVersionColumns ? "f.Version" : "NULL")},
                        {(_hasParameterInfo
-                           ? $"EXISTS(SELECT 1 FROM Parameters p WHERE p.FamilyId = f.Id AND p.ParameterName = '{FamilyVersionCheck.ParameterName}' COLLATE NOCASE AND p.IsInstance = 1)"
+                           ? $"EXISTS(SELECT 1 FROM Parameters p WHERE p.FamilyId = f.Id AND p.ParameterName COLLATE NOCASE IN ({string.Join(",", FamilyVersionCheck.ParameterNames.Select(n => "'" + n + "'"))}) AND p.IsInstance = 1)"
                            : "0")}
                 FROM Families f
                 LEFT JOIN Thumbnail t ON t.FamilyId = f.Id
@@ -225,6 +227,38 @@ namespace RVTuk.Core.FamilyBrowser.Database
                     Guid          = reader.IsDBNull(6) ? null : reader.GetString(6),
                     Formula       = reader.IsDBNull(7) ? null : reader.GetString(7),
                 });
+            return result;
+        });
+
+        // The parameters of every deep-scanned family, by family id (a scanned family with no
+        // parameters has an empty list; one not scanned since it changed is absent), for checking
+        // the library against the parameter standard. Empty when the DB predates those columns.
+        public Dictionary<long, List<ParameterModel>> GetAllParameters() => WithRead(() =>
+        {
+            var result = new Dictionary<long, List<ParameterModel>>();
+            if (!_hasVersionColumns || !IndexRepository.ColumnExists(_connection, "Parameters", "Guid")) return result;
+            using var cmd = _connection.CreateCommand();
+            var formula = IndexRepository.ColumnExists(_connection, "Parameters", "Formula") ? "p.Formula" : "NULL";
+            cmd.CommandText = $"SELECT f.Id, p.ParameterName, p.DataType, p.IsInstance, p.ParamGroup, p.Kind, p.Guid, {formula} " +
+                              "FROM Families f LEFT JOIN Parameters p ON p.FamilyId = f.Id WHERE f.ParametersExtracted = 1";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var id = reader.GetInt64(0);
+                if (!result.TryGetValue(id, out var list)) result[id] = list = new List<ParameterModel>();
+                if (reader.IsDBNull(1)) continue;
+                list.Add(new ParameterModel
+                {
+                    FamilyId      = id,
+                    ParameterName = reader.GetString(1),
+                    DataType      = reader.GetString(2),
+                    IsInstance    = reader.GetInt32(3) == 1,
+                    ParamGroup    = reader.IsDBNull(4) ? null : reader.GetString(4),
+                    Kind          = reader.IsDBNull(5) ? null : reader.GetString(5),
+                    Guid          = reader.IsDBNull(6) ? null : reader.GetString(6),
+                    Formula       = reader.IsDBNull(7) ? null : reader.GetString(7),
+                });
+            }
             return result;
         });
 
