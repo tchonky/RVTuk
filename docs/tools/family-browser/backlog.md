@@ -85,6 +85,11 @@ Bugs, improvements, and ideas for the Family Browser tool. Toolkit-wide items li
 
 ## ✅ Done
 
+- [x] **List rows lost their right-hand columns after scrolling** (2026-12-15, Daniel): a long
+  family name widened every row on screen, pushing the version, status marks and favourite star
+  out of view. The list view no longer scrolls sideways, so long names wrap to two lines and
+  trim. Not yet checked in Revit.
+
 - [x] **Office parameter standard** (2026-12-13, PR #32): rules in the library DB, ⚠ and the Not
   standard tag from the index, Standards page and Fix for the maintainer (design §5a). Not yet
   checked in Revit.

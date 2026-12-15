@@ -365,11 +365,16 @@
                     HorizontalAlignment="Stretch"
                     Background="{StaticResource Brush.AccentDark}"/>
 
-            <!-- Family list (compact rows) — hidden while the grid view is active -->
+            <!-- Family list (compact rows) — hidden while the grid view is active.
+                 No horizontal scrolling: with it, the ScrollViewer gives each row unlimited width,
+                 so a long name never wraps and widens its row; the rows on screen all stretch to
+                 the widest one, pushing the version, status and favourite columns out of sight
+                 once a long name scrolls into view. -->
             <ListBox Grid.Row="3"
                      ItemsSource="{Binding FilteredItems}"
                      SelectedItem="{Binding SelectedItem}"
                      AlternationCount="2"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      BorderThickness="0,1,0,0">
                 <ListBox.Style>
                     <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
