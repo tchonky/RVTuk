@@ -41,6 +41,36 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- An on/off switch: a pill whose knob slides right, green when on. -->
+            <Style x:Key="Switch" TargetType="CheckBox">
+                <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="CheckBox">
+                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                                <Border x:Name="Pill" Width="32" Height="18" CornerRadius="9" Background="#555555"
+                                        BorderThickness="1" BorderBrush="Transparent">
+                                    <Ellipse x:Name="Knob" Width="14" Height="14" Fill="#DDDDDD" HorizontalAlignment="Left" Margin="1,0"/>
+                                </Border>
+                                <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Pill" Property="Background" Value="#3FA58A"/>
+                                    <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- The symbol buttons right of a row's parameters; the words are in the tooltip. -->
             <Style x:Key="Act" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Width" Value="40"/>
@@ -265,10 +295,6 @@
             <!-- Configuration: which parameters show, and in what order -->
             <DataTemplate DataType="{x:Type vm:ConfigurationTabViewModel}">
                 <DockPanel Margin="8">
-                    <CheckBox DockPanel.Dock="Top" Margin="0,0,0,12" IsChecked="{Binding Owner.ShowLibrary}"
-                              Visibility="{Binding Owner.HasLibrary, Converter={StaticResource Visible}}"
-                              Content="Show the office library's materials"
-                              ToolTip="List the library's materials this project lacks on their tabs, ready to load (⬇)"/>
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource Brush.TextMuted}"
                                Text="Tick the parameters to show, and drag them by ⠿ to set their order (or Alt+↑/↓ on a box). Columns fill top to bottom, three rows each."/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -323,7 +349,14 @@
                     <DockPanel>
                         <Border DockPanel.Dock="Top" Background="{StaticResource Brush.Bg}"
                                 BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1">
-                            <DockPanel IsItemsHost="True" LastChildFill="False"/>
+                            <DockPanel>
+                                <!-- Beside Configuration, a switch for the library's materials (Daniel, 2026-12-15). -->
+                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="Office library"
+                                          IsChecked="{Binding ShowLibrary}" Margin="14,0,6,0"
+                                          Visibility="{Binding HasLibrary, Converter={StaticResource Visible}}"
+                                          ToolTip="Show the office library's materials this project lacks on their tabs, ready to load (⬇)"/>
+                                <DockPanel IsItemsHost="True" LastChildFill="False"/>
+                            </DockPanel>
                         </Border>
                         <Border Background="{StaticResource Brush.Panel}" Padding="4">
                             <ContentPresenter ContentSource="SelectedContent"/>
