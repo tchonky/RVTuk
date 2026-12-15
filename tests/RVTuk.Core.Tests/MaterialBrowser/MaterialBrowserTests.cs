@@ -20,6 +20,18 @@ public class PatternGeometryTests
     }
 
     [Fact]
+    public void ANegativeOffsetDrawsTheSameLines()
+    {
+        // .pat files may give the offset negative; dropping that grid drew squares as U shapes.
+        var down = new PatternGrid { Angle = 0, Offset = -0.25, Shift = 0.1 };
+        var up = new PatternGrid { Angle = 0, Offset = 0.25, Shift = -0.1 };
+        Assert.Equal(
+            PatternGeometry.Lines(new[] { up }, 1.0).Select(l => Math.Round(l.Y1, 9)).OrderBy(y => y),
+            PatternGeometry.Lines(new[] { down }, 1.0).Select(l => Math.Round(l.Y1, 9)).OrderBy(y => y));
+        Assert.Equal(5, PatternGeometry.Lines(new[] { down }, 1.0).Count);
+    }
+
+    [Fact]
     public void DashesAreCutAtTheSquaresEdge()
     {
         // Dash 0.4, gap 0.2 along y = 0.5, starting at x = -0.1: 0–0.3, 0.5–0.9, then 1.1 is outside.

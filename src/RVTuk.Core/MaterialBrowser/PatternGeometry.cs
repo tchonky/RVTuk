@@ -26,7 +26,9 @@ namespace RVTuk.Core.MaterialBrowser
 
             foreach (var g in grids)
             {
-                if (g.Offset <= 0) continue;
+                if (g.Offset == 0) continue;
+                // A negative offset (as .pat files allow) is the same lines counted the other way.
+                double offset = Math.Abs(g.Offset), shift = g.Offset < 0 ? -g.Shift : g.Shift;
                 double dx = Math.Cos(g.Angle), dy = Math.Sin(g.Angle); // along the lines
                 double nx = -dy, ny = dx;                               // across them
 
@@ -37,7 +39,7 @@ namespace RVTuk.Core.MaterialBrowser
                     vMin = Math.Min(vMin, v);
                     vMax = Math.Max(vMax, v);
                 }
-                long kFrom = (long)Math.Floor(vMin / g.Offset), kTo = (long)Math.Ceiling(vMax / g.Offset);
+                long kFrom = (long)Math.Floor(vMin / offset), kTo = (long)Math.Ceiling(vMax / offset);
                 if (kTo - kFrom > MaxLinesPerGrid) kTo = kFrom + MaxLinesPerGrid;
 
                 double period = 0;
@@ -45,8 +47,8 @@ namespace RVTuk.Core.MaterialBrowser
 
                 for (long k = kFrom; k <= kTo; k++)
                 {
-                    double bx = g.OriginU + k * (g.Shift * dx + g.Offset * nx);
-                    double by = g.OriginV + k * (g.Shift * dy + g.Offset * ny);
+                    double bx = g.OriginU + k * (shift * dx + offset * nx);
+                    double by = g.OriginV + k * (shift * dy + offset * ny);
 
                     double uMin = double.MaxValue, uMax = double.MinValue;
                     foreach (var (cx, cy) in corners)
