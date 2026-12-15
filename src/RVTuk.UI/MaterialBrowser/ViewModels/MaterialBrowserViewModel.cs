@@ -116,7 +116,33 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
 
         public bool CanDuplicate => _selected != null && _selected.Kind == RowKind.Model;
 
-        public IEnumerable<MaterialRowViewModel> Changed => _rows.Where(r => r.IsNew || r.IsChanged);
+        public IEnumerable<MaterialRowViewModel> Changed => _rows.Where(r => !r.IsDeleted && (r.IsNew || r.IsChanged));
+
+        /// <summary>The project's materials marked Delete, deleted on OK.</summary>
+        public IEnumerable<long> Deleted => _rows.Where(r => r.IsDeleted).Select(r => r.Original.Id);
+
+        /// <summary>Right-click, Delete: a material not yet made just goes; the project's own is marked, deleted on OK.</summary>
+        public void Delete(MaterialRowViewModel row)
+        {
+            if (row.IsNew) { _rows.Remove(row); if (_selected == row) Selected = null; }
+            else row.IsDeleted = true;
+            Refilter();
+        }
+
+        /// <summary>The maintainer's ✓ on a library material: saved to the library now, under its new name if renamed.</summary>
+        public string? SaveLibraryEdit(MaterialRowViewModel row, string oldName) => Try(() =>
+        {
+            Library!.Save(row.Current);
+            if (!string.Equals(oldName, row.Current.Name, StringComparison.OrdinalIgnoreCase)) Library.Delete(oldName);
+            RefreshLibraryRows();
+        });
+
+        /// <summary>The maintainer's Delete on a library material: it leaves the library now.</summary>
+        public string? DeleteFromLibrary(MaterialRowViewModel row) => Try(() =>
+        {
+            Library!.Delete(row.Current.Name);
+            RefreshLibraryRows();
+        });
 
         public IEnumerable<MaterialFieldSetting> FieldSettingsToSave =>
             FieldSettings.Select(s => new MaterialFieldSetting { Name = s.Name, Show = s.Show });
@@ -178,7 +204,8 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         }
 
         public bool NameTaken(string name, MaterialRowViewModel? except = null) =>
-            _rows.Any(r => r != except && string.Equals(r.Current.Name, name, StringComparison.OrdinalIgnoreCase));
+            (except?.Kind == RowKind.Library ? _libraryRows : _rows)
+                .Any(r => r != except && string.Equals(r.Current.Name, name, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>Adds a copy of the selected material under <paramref name="name"/>, right after it; Revit makes it on OK.</summary>
         public void Duplicate(string name)
@@ -417,7 +444,7 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
     public sealed class MaterialRowViewModel : ViewModelBase
     {
         private readonly MaterialBrowserViewModel _owner;
-        private bool _selected, _editing;
+        private bool _selected, _editing, _deleted;
         private MaterialRecord? _snapshot;
         private string _nameError = "";
 
@@ -494,9 +521,22 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
             }
         }
 
+        /// <summary>Who may right-click, Edit: the project's materials, and the library's for its maintainer (Daniel, 2026-12-15).</summary>
+        public bool CanEdit => !_editing && !_deleted && (Kind == RowKind.Model || (Kind == RowKind.Library && _owner.IsAdmin));
+
+        /// <summary>Marked Delete: deleted from the project on OK; right-click, Restore takes it back.</summary>
+        public bool IsDeleted
+        {
+            get => _deleted;
+            set { SetProperty(ref _deleted, value); RefreshActions(); }
+        }
+
+        /// <summary>The name when Edit began: a library material renamed is saved under the new one and the old one goes.</summary>
+        public string EditedFromName => _snapshot?.Name ?? Current.Name;
+
         public void BeginEdit()
         {
-            if (Kind != RowKind.Model || _editing) return;
+            if (!CanEdit) return;
             _snapshot = Current.Copy();
             IsEditing = true;
         }
@@ -552,9 +592,10 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         {
             get
             {
+                if (_editing) return Act.Editing;
                 if (Kind == RowKind.Library) return Act.Download;
                 if (Kind == RowKind.Request) return Act.Request;
-                if (_editing) return Act.Editing;
+                if (_deleted) return Act.None;
                 var library = _owner.Library;
                 if (IsNew || library == null) return Act.None;
                 var entry = library.Find(Current.Name);
@@ -576,6 +617,7 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         public string ActionHint => Kind == RowKind.Request
                 ? $"suggested by {Suggestion?.Material.By}, {ShortDate(Suggestion?.Material.SavedUtc)}"
             : Kind == RowKind.Library ? "office library"
+            : _deleted ? "deleted on OK"
             : FromLibrary ? "from the library, loaded on OK"
             : Suggested ? "suggested, waiting for the library's maintainer"
             : "";

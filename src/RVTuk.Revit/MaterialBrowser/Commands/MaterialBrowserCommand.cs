@@ -105,7 +105,8 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                 if (!ok) return Result.Cancelled;
 
                 var changed = vm.Changed.ToList();
-                if (changed.Count == 0) return Result.Succeeded;
+                var deleted = vm.Deleted.ToList();
+                if (changed.Count == 0 && deleted.Count == 0) return Result.Succeeded;
 
                 // A library pattern the project lacks (a made-up id below -1) is made from its grids when first used.
                 var made = new Dictionary<long, ElementId>();
@@ -177,7 +178,17 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                             });
                         }
                     }
+                    // After the loop, so a duplicate of a deleted material is made first. Elements that used one fall back to By Category.
+                    var kept = new List<string>();
+                    foreach (var id in deleted)
+                    {
+                        var m = doc.GetElement(new ElementId(id));
+                        if (m == null) continue;
+                        try { doc.Delete(m.Id); }
+                        catch (Exception ex) { kept.Add(m.Name + ": " + ex.Message); }
+                    }
                     tx.Commit();
+                    if (kept.Count > 0) TaskDialog.Show(Title, "These materials could not be deleted:\n\n" + string.Join("\n", kept));
                 }
 
                 if (chosen.Count > 0 && dbPath != null && canWriteDb)

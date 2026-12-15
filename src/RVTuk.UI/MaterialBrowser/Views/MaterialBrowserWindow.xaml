@@ -86,9 +86,20 @@
                         Background="Transparent" PreviewMouseLeftButtonDown="Row_Click"
                         PreviewMouseRightButtonDown="Row_Click" ContextMenuOpening="Row_ContextMenuOpening">
                     <Border.ContextMenu>
+                        <!-- Which items show is chosen per row as the menu opens (Row_ContextMenuOpening). -->
                         <ContextMenu>
-                            <MenuItem Header="Edit" Click="Edit_Click"/>
-                            <MenuItem Header="Duplicate…" Click="Duplicate_Click"/>
+                            <MenuItem Tag="edit" Header="Edit" Click="Edit_Click">
+                                <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70F;" HorizontalAlignment="Center" VerticalAlignment="Center"/></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Tag="duplicate" Header="Duplicate…" Click="Duplicate_Click">
+                                <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8C8;" HorizontalAlignment="Center" VerticalAlignment="Center"/></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Tag="delete" Header="Delete" Click="Delete_Click">
+                                <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" HorizontalAlignment="Center" VerticalAlignment="Center"/></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Tag="restore" Header="Restore" Click="Restore_Click">
+                                <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7A7;" HorizontalAlignment="Center" VerticalAlignment="Center"/></MenuItem.Icon>
+                            </MenuItem>
                         </ContextMenu>
                     </Border.ContextMenu>
                     <Grid>
@@ -214,6 +225,9 @@
                     <DataTrigger Binding="{Binding IsFromOffice}" Value="True">
                         <Setter TargetName="Bd" Property="Background" Value="#2B3532"/>
                         <Setter TargetName="Edge" Property="Background" Value="#3FA58A"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsDeleted}" Value="True">
+                        <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
                     </DataTrigger>
                     <DataTrigger Binding="{Binding IsEditing}" Value="True">
                         <Setter TargetName="Bd" Property="Background" Value="#33302A"/>

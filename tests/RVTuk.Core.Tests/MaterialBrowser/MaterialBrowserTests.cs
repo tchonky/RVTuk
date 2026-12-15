@@ -183,6 +183,18 @@ public class MaterialLibraryTests : IDisposable
     }
 
     [Fact]
+    public void Deleted_material_leaves_the_library()
+    {
+        var admin = new MaterialLibrary(Db, _root, true, Fills(), "daniel");
+        admin.Save(Record("Plaster", "15 mm"));
+        admin.Save(Record("Brick", ""));
+        admin.Delete("Plaster");
+        Assert.Null(admin.Find("Plaster"));
+        Assert.Equal("Brick", Assert.Single(new MaterialLibrary(Db, _root, false, Fills(), "dana").Entries).Name);
+        Assert.Throws<InvalidOperationException>(() => new MaterialLibrary(Db, _root, false, Fills(), "dana").Delete("Brick"));
+    }
+
+    [Fact]
     public void A_pattern_the_project_lacks_gets_a_made_up_id_and_its_grids()
     {
         new MaterialLibrary(Db, _root, true, Fills(), "daniel").Save(Record("Plaster", "15 mm"));
