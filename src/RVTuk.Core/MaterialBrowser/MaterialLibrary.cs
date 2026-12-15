@@ -135,6 +135,21 @@ namespace RVTuk.Core.MaterialBrowser
             Entries.Add(copy);
         }
 
+        /// <summary>The maintainer's Delete: the material leaves the library, now.</summary>
+        public void Delete(string name)
+        {
+            if (!IsAdmin || _db == null) throw new InvalidOperationException("Only the library's maintainer can change it.");
+            using (var c = MaterialLineStyleStore.Open(_db, SqliteOpenMode.ReadWrite))
+            {
+                Exec(c, "PRAGMA busy_timeout=5000;");
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "DELETE FROM MaterialLibrary WHERE Name = $n";
+                cmd.Parameters.AddWithValue("$n", name);
+                cmd.ExecuteNonQuery();
+            }
+            Entries.RemoveAll(e => e.Name == name);
+        }
+
         /// <summary>Everybody else's Suggest: a new file the maintainer finds on the Requests tab. Throws when it cannot be written.</summary>
         public void Suggest(MaterialRecord record)
         {

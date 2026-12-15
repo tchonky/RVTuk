@@ -27,6 +27,50 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- A swatch: outlined when it differs from the library while ⟲ Sync is offered; the tooltip says how. -->
+            <Style x:Key="Swatch" TargetType="Border" BasedOn="{StaticResource Clickable}">
+                <Setter Property="BorderBrush" Value="#3FA58A"/>
+                <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                <Style.Triggers>
+                    <Trigger Property="ToolTip" Value="{x:Null}">
+                        <Setter Property="BorderBrush" Value="Transparent"/>
+                    </Trigger>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <!-- An on/off switch: a pill whose knob slides right, green when on. -->
+            <Style x:Key="Switch" TargetType="CheckBox">
+                <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="CheckBox">
+                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                                <Border x:Name="Pill" Width="32" Height="18" CornerRadius="9" Background="#555555"
+                                        BorderThickness="1" BorderBrush="Transparent">
+                                    <Ellipse x:Name="Knob" Width="14" Height="14" Fill="#DDDDDD" HorizontalAlignment="Left" Margin="1,0"/>
+                                </Border>
+                                <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Pill" Property="Background" Value="#3FA58A"/>
+                                    <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                                    <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- The symbol buttons right of a row's parameters; the words are in the tooltip. -->
             <Style x:Key="Act" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Width" Value="40"/>
@@ -55,6 +99,11 @@
                                     <DataTrigger Binding="{Binding IsChanged}" Value="True">
                                         <Setter Property="BorderBrush" Value="{StaticResource Brush.UpdateOrange}"/>
                                     </DataTrigger>
+                                    <!-- ⟲ Sync offered: the boxes that differ from the library, its value on hover. -->
+                                    <DataTrigger Binding="{Binding DiffersFromLibrary}" Value="True">
+                                        <Setter Property="BorderBrush" Value="#3FA58A"/>
+                                        <Setter Property="ToolTip" Value="{Binding LibraryTip}"/>
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </TextBox.Style>
@@ -67,9 +116,20 @@
                         Background="Transparent" PreviewMouseLeftButtonDown="Row_Click"
                         PreviewMouseRightButtonDown="Row_Click" ContextMenuOpening="Row_ContextMenuOpening">
                     <Border.ContextMenu>
+                        <!-- Which items show is chosen per row as the menu opens (Row_ContextMenuOpening). -->
                         <ContextMenu>
-                            <MenuItem Header="Edit" Click="Edit_Click"/>
-                            <MenuItem Header="Duplicate…" Click="Duplicate_Click"/>
+                            <MenuItem Tag="edit" Header="Edit" Click="Edit_Click">
+                                <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70F;" HorizontalAlignment="Center" VerticalAlignment="Center"/></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Tag="duplicate" Header="Duplicate…" Click="Duplicate_Click">
+                                <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8C8;" HorizontalAlignment="Center" VerticalAlignment="Center"/></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Tag="delete" Header="Delete" Click="Delete_Click">
+                                <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" HorizontalAlignment="Center" VerticalAlignment="Center"/></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Tag="restore" Header="Restore" Click="Restore_Click">
+                                <MenuItem.Icon><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE7A7;" HorizontalAlignment="Center" VerticalAlignment="Center"/></MenuItem.Icon>
+                            </MenuItem>
                         </ContextMenu>
                     </Border.ContextMenu>
                     <Grid>
@@ -84,13 +144,15 @@
                         <!-- Cut and Face: click to choose the patterns and colours -->
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <StackPanel Margin="0,0,8,0">
-                                <Border Style="{StaticResource Clickable}" Tag="cut" MouseLeftButtonUp="Swatch_Click">
+                                <Border Style="{StaticResource Swatch}" Tag="cut" MouseLeftButtonUp="Swatch_Click"
+                                        ToolTip="{Binding CutLibraryTip}">
                                     <v:PatternSwatch Width="64" Height="64" Look="{Binding CutLook}"/>
                                 </Border>
                                 <TextBlock Text="Cut" HorizontalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}"/>
                             </StackPanel>
                             <StackPanel Margin="0,0,12,0">
-                                <Border Style="{StaticResource Clickable}" Tag="face" MouseLeftButtonUp="Swatch_Click">
+                                <Border Style="{StaticResource Swatch}" Tag="face" MouseLeftButtonUp="Swatch_Click"
+                                        ToolTip="{Binding SurfaceLibraryTip}">
                                     <v:PatternSwatch Width="64" Height="64" Look="{Binding SurfaceLook}"/>
                                 </Border>
                                 <TextBlock Text="Face" HorizontalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}"/>
@@ -194,6 +256,9 @@
                         <Setter TargetName="Bd" Property="Background" Value="#2B3532"/>
                         <Setter TargetName="Edge" Property="Background" Value="#3FA58A"/>
                     </DataTrigger>
+                    <DataTrigger Binding="{Binding IsDeleted}" Value="True">
+                        <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding IsEditing}" Value="True">
                         <Setter TargetName="Bd" Property="Background" Value="#33302A"/>
                         <Setter TargetName="Edge" Property="Background" Value="{StaticResource Brush.UpdateOrange}"/>
@@ -278,6 +343,38 @@
         </DockPanel>
 
         <TabControl ItemsSource="{Binding AllTabs}">
+            <!-- The tabs dock left, Configuration alone at the right end, as on the mock. -->
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Background="{StaticResource Brush.Bg}"
+                                BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1">
+                            <Grid>
+                                <DockPanel IsItemsHost="True" LastChildFill="False"/>
+                                <!-- Left of Configuration (whose width is fixed below), a switch for the library's materials (Daniel, 2026-12-15). -->
+                                <CheckBox Style="{StaticResource Switch}" Content="Office library" HorizontalAlignment="Right"
+                                          IsChecked="{Binding ShowLibrary}" Margin="0,0,124,0"
+                                          Visibility="{Binding HasLibrary, Converter={StaticResource Visible}}"
+                                          ToolTip="Show the office library's materials this project lacks on their tabs, ready to load (⬇)"/>
+                            </Grid>
+                        </Border>
+                        <Border Background="{StaticResource Brush.Panel}" Padding="4">
+                            <ContentPresenter ContentSource="SelectedContent"/>
+                        </Border>
+                    </DockPanel>
+                </ControlTemplate>
+            </TabControl.Template>
+            <TabControl.ItemContainerStyle>
+                <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                    <Setter Property="DockPanel.Dock" Value="Left"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Header}" Value="Configuration">
+                            <Setter Property="DockPanel.Dock" Value="Right"/>
+                            <Setter Property="Width" Value="110"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TabControl.ItemContainerStyle>
             <TabControl.ItemTemplate>
                 <DataTemplate><TextBlock Text="{Binding Header}"/></DataTemplate>
             </TabControl.ItemTemplate>

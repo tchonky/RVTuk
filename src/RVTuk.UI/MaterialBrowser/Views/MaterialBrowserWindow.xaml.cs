@@ -18,6 +18,34 @@ namespace RVTuk.UI.MaterialBrowser.Views
             InitializeComponent();
             _vm = vm;
             DataContext = vm;
+            PreviewKeyDown += EditKeys;
+        }
+
+        // While a material is being edited, Enter accepts it (✓) and Esc cancels it (✕), rather than OK or Cancel closing the window (Daniel, 2026-12-15).
+        private void EditKeys(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter && e.Key != Key.Escape) return;
+            var focused = (Keyboard.FocusedElement as FrameworkElement)?.DataContext;
+            var row = (focused as FieldCellViewModel)?.Row ?? focused as MaterialRowViewModel;
+            if (row?.IsEditing != true) row = _vm.EditingRow;
+            if (row == null) return;
+            e.Handled = true;
+            if (e.Key == Key.Escape) row.CancelEdit();
+            else ShowError(AcceptEdit(row));
+        }
+
+        private string? AcceptEdit(MaterialRowViewModel row)
+        {
+            if (row.HasNameError) return row.NameError;
+            var oldName = row.EditedFromName;
+            row.AcceptEdit();
+            // The library's own material (its maintainer's Edit) is saved to the library at once, as ⇧ Update is.
+            return row.Kind == RowKind.Library ? _vm.SaveLibraryEdit(row, oldName) : null;
+        }
+
+        private void ShowError(string? error)
+        {
+            if (error != null) MessageBox.Show(this, error, "Material Browser", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         private void Ok_Click(object sender, RoutedEventArgs e) => DialogResult = true;
@@ -29,9 +57,43 @@ namespace RVTuk.UI.MaterialBrowser.Views
 
         private void Row_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            // Only the project's own materials are edited; the library's and suggestions are not.
-            if (!(sender is FrameworkElement el) || !(el.DataContext is MaterialRowViewModel row) || !row.IsModel || row.IsEditing)
+            // The project's materials: Edit, Duplicate, Delete (Restore once deleted). The library's: Edit and Delete, its maintainer only.
+            if (!(sender is FrameworkElement el) || !(el.DataContext is MaterialRowViewModel row) || el.ContextMenu == null
+                || row.IsEditing || !(row.CanEdit || row.IsDeleted))
+            {
                 e.Handled = true;
+                return;
+            }
+            foreach (var item in el.ContextMenu.Items.OfType<MenuItem>())
+            {
+                bool show;
+                switch (item.Tag as string)
+                {
+                    case "edit": show = row.CanEdit; break;
+                    case "duplicate": show = row.IsModel && row.CanEdit; break;
+                    case "delete":
+                        show = row.CanEdit;
+                        item.Header = row.IsModel ? "Delete" : "Delete from the library…";
+                        break;
+                    default: show = row.IsDeleted; break;
+                }
+                item.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        private void Delete_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.DataContext is MaterialRowViewModel row)) return;
+            if (row.IsModel) { _vm.Delete(row); return; }
+            if (MessageBox.Show(this, $"Delete {row.Name} from the office library? Everybody stops seeing it, now.",
+                    "Material Browser", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            var error = _vm.DeleteFromLibrary(row);
+            if (error != null) MessageBox.Show(this, error, "Material Browser", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        private void Restore_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is MaterialRowViewModel row) row.IsDeleted = false;
         }
 
         private void Edit_Click(object sender, RoutedEventArgs e)
@@ -54,13 +116,9 @@ namespace RVTuk.UI.MaterialBrowser.Views
                 case "reqok": error = _vm.Resolve(row, accept: true); break;
                 case "reqno": error = _vm.Resolve(row, accept: false); break;
                 case "editno": row.CancelEdit(); break;
-                case "editok":
-                    if (row.HasNameError) error = row.NameError;
-                    else row.AcceptEdit();
-                    break;
+                case "editok": error = AcceptEdit(row); break;
             }
-            if (error != null)
-                MessageBox.Show(this, error, "Material Browser", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowError(error);
         }
 
         private void Swatch_Click(object sender, MouseButtonEventArgs e)
