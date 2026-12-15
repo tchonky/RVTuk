@@ -149,7 +149,7 @@ The `.addin` manifest registers the add-in with:
 - **Client ID**: `D71D7480-4A21-474E-A47E-3E8DF8C1BDA5`
 - **Vendor ID**: `KnafoKlimor`
 
-Each add-in's host project folder holds an `addin.props` (`src\RVTuk.Revit\addin.props`, `src\KKarea.Revit\addin.props`): its key, name, manifest file name, frozen ClientId, entry class, version, Revit years, assemblies (host first) and whether it ships the third-party DLLs. It is read by the scripts, not imported by the project; the scripts' add-in table comes from these files. `build\Staging.ps1` (dot-sourced, Windows PowerShell 5.1 and PowerShell 7) reads them (`Get-AddIns`), copies a build output with the copy/strip rules (`Copy-AddInOutput`) and stages a setup payload (`New-Staging`).
+Each add-in's host project folder holds an `addin.props` (`src\RVTuk.Revit\addin.props`, `src\KKarea.Revit\addin.props`): its key, name, manifest file name, frozen ClientId, entry class, version, Revit years, assemblies (host first) and whether it ships the third-party DLLs. It is read by the scripts; RVTuk.Revit also imports its own, so `AddInVersion` is the assembly's version, shown with the commit's short hash on the RVTuk panel's title (`Application.VersionText`) — raise it for each installer sent to the office; the scripts' add-in table comes from these files. `build\Staging.ps1` (dot-sourced, Windows PowerShell 5.1 and PowerShell 7) reads them (`Get-AddIns`), copies a build output with the copy/strip rules (`Copy-AddInOutput`) and stages a setup payload (`New-Staging`).
 
 ### Installer for other computers
 
