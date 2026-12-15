@@ -14,15 +14,21 @@ using RVTuk.UI.AssemblyCodeEditor.Views;
 namespace RVTuk.Revit.AssemblyCodeEditor.Commands
 {
     /// <summary>
-    /// The Assembly Code Editor: the office assembly code file in the library's .Template folder on ACC, as a
-    /// tree, and the keys this project's elements carry that the file lacks. Who may edit is who may
-    /// write to that folder (set on ACC). OK writes the file, points the project at it and reloads
-    /// it, and re-points or clears the elements, as one undo step.
+    /// The Assembly Code Editor: the office assembly code file in the library's .Template folder on
+    /// ACC, as a tree, and the codes this project's types carry that the file lacks. Who may edit is
+    /// who may write to that folder (set on ACC). OK writes the file, points the project at it and
+    /// reloads it, and re-points or clears the types, as one undo step.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class AssemblyCodeEditorCommand : IExternalCommand
     {
         private const string Title = "RVTuk – Assembly Code Editor";
+
+#if REVIT2026 || REVIT2027
+        private const BuiltInParameter CodeParameter = BuiltInParameter.ASSEMBLY_CODE;
+#else
+        private const BuiltInParameter CodeParameter = BuiltInParameter.UNIFORMAT_CODE;
+#endif
 
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
@@ -36,11 +42,10 @@ namespace RVTuk.Revit.AssemblyCodeEditor.Commands
                 return Result.Cancelled;
             }
 
-            var folder = AssemblyCodeFile.FolderFor(ConfigManager.LoadConfig().LibraryFolderPath)
-                         ?? AssemblyCodeFile.FolderFor(AppConfig.DefaultLibraryFolderPath)!;
+            var folder = AssemblyCodeFile.Folder;
             if (!Directory.Exists(folder))
             {
-                TaskDialog.Show(Title, "The office code folder isn't on this PC:\n\n" + folder +
+                TaskDialog.Show(Title, "The office assembly code folder isn't on this PC:\n\n" + folder +
                     "\n\nInstall Autodesk Desktop Connector, sign in with your office account, wait for the KKarc " +
                     "project to appear, then open the Assembly Code Editor again.");
                 return Result.Cancelled;
@@ -68,12 +73,10 @@ namespace RVTuk.Revit.AssemblyCodeEditor.Commands
                 var projectFile = ProjectCodePath(table);
                 bool sameFile = projectFile != null && SamePath(projectFile, path);
                 var notes = new List<string>();
-                if (!canWrite) notes.Add("Read only: you can't write to the .Template folder, so the assembly code file can't be changed here. You can still fix this project's elements on Not in the file.");
+                if (!canWrite) notes.Add("Read only: you can't write to the .Template folder, so the assembly code file can't be changed here. You can still fix this project's types on Not in the file.");
                 if (note != null) notes.Add(note);
-                if (!sameFile) notes.Add(projectFile == null
-                    ? "This project has no assembly code file set (Manage → Additional Settings → Keynoting). OK sets it to the office file."
-                    : "This project's assembly code file (Manage → Additional Settings → Keynoting) is\n" + projectFile +
-                      (FileExists(projectFile) ? "" : "\nwhich doesn't exist") + ".\nOK sets it to the office file.");
+                if (!sameFile) notes.Add("This project doesn't use the office assembly codes yet." +
+                    (projectFile == null ? "" : " It uses:\n" + projectFile) + "\nPress OK to switch it to the office file.");
 
                 var carriers = Carriers(doc);
                 var usage = carriers.GroupBy(c => c.Value).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
@@ -91,28 +94,39 @@ namespace RVTuk.Revit.AssemblyCodeEditor.Commands
                     file.Codes.AddRange(toWrite);
                     file.Write(path);
                 }
-                if (toWrite == null && repoint.Count == 0 && sameFile) return Result.Succeeded;
 
                 int skipped = 0;
+                var results = new KeyBasedTreeEntriesLoadResults();
                 using (var tx = new Transaction(doc, "RVTuk — Assembly Code Editor"))
                 {
                     tx.Start();
-                    // Point the project at the office file; loading it reloads it too.
+                    // Always loaded, also when nothing changed here: that is how a project gets the
+                    // codes somebody else wrote to the office file.
                     var reference = ExternalResourceReference.CreateLocalResource(doc,
                         ExternalResourceTypes.BuiltInExternalResourceTypes.AssemblyCodeTable,
                         ModelPathUtils.ConvertUserVisiblePathToModelPath(path), PathType.Absolute);
-                    table.LoadFrom(reference, new KeyBasedTreeEntriesLoadResults());
+                    var status = table.LoadFrom(reference, results);
+                    if (status != ExternalResourceLoadStatus.Success && status != ExternalResourceLoadStatus.ResourceAlreadyCurrent)
+                    {
+                        tx.RollBack();
+                        TaskDialog.Show(Title, (toWrite != null && canWrite ? "The office file was saved, but " : "") +
+                            "Revit could not load it, so this project was not changed:\n\n" + path + "\n\n" + status + Refused(results));
+                        return Result.Failed;
+                    }
 
                     foreach (var c in carriers)
                     {
                         if (!repoint.TryGetValue(c.Value, out var to)) continue;
-                        var p = doc.GetElement(c.Id)?.get_Parameter(BuiltInParameter.UNIFORMAT_CODE);
+                        var p = doc.GetElement(c.Id)?.get_Parameter(CodeParameter);
                         if (p == null || p.IsReadOnly || !p.Set(to)) skipped++;
                     }
                     tx.Commit();
                 }
+                var refused = Refused(results);
+                if (refused.Length > 0)
+                    TaskDialog.Show(Title, "Revit loaded the office file, but not all of it:" + refused);
                 if (skipped > 0)
-                    TaskDialog.Show(Title, $"{skipped} elements could not be changed (read-only, in a group, or owned by somebody else) and keep their old code.");
+                    TaskDialog.Show(Title, $"{skipped} types could not be changed (read-only, or owned by somebody else) and keep their old code.");
                 return Result.Succeeded;
             }
             catch (Exception ex)
@@ -122,12 +136,12 @@ namespace RVTuk.Revit.AssemblyCodeEditor.Commands
             }
         }
 
-        /// <summary>The file the project's code table reads, or null when it has none.</summary>
+        /// <summary>The file the project's assembly code table reads, or null when it has none.</summary>
         private static string? ProjectCodePath(AssemblyCodeTable table)
         {
             try
             {
-                // A code table is an external resource, not a file link: GetExternalFileReference is null for it.
+                // An assembly code table is an external resource, not a file link: GetExternalFileReference is null for it.
                 var reference = table.GetExternalResourceReference(ExternalResourceTypes.BuiltInExternalResourceTypes.AssemblyCodeTable);
                 var shown = reference?.InSessionPath;
                 return string.IsNullOrWhiteSpace(shown) ? null : shown;
@@ -138,25 +152,27 @@ namespace RVTuk.Revit.AssemblyCodeEditor.Commands
         /// <summary>Compares two paths without throwing on a cloud path or one in a format .NET refuses.</summary>
         private static bool SamePath(string a, string b)
         {
+            // Revit may show a Desktop Connector file by its cloud path (Autodesk Docs://…).
+            if (a.Contains("://"))
+                return a.Replace('\\', '/').EndsWith("/" + AssemblyCodeFile.FolderName + "/" + AssemblyCodeFile.FileName, StringComparison.OrdinalIgnoreCase);
             try { a = Path.GetFullPath(a); b = Path.GetFullPath(b); } catch (Exception) { }
             return string.Equals(a.TrimEnd('\\'), b.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool FileExists(string path)
+        /// <summary>What Revit could not take from the file, one a line, or "".</summary>
+        private static string Refused(KeyBasedTreeEntriesLoadResults results)
         {
-            try { return File.Exists(path); } catch (Exception) { return false; }
+            var lines = results.GetFileReadErrors().Concat(results.GetFileSyntaxErrors())
+                .Concat(results.GetKeyBasedTreeEntryErrors().Select(e => e.GetEntry().Key + ": " + e.ErrorType)).ToList();
+            return string.Concat(lines.Take(15).Select(l => "\n• " + l)) + (lines.Count > 15 ? $"\n… and {lines.Count - 15} more" : "");
         }
 
-        /// <summary>Every element, type and material carrying a code, with its key.</summary>
-        private static List<(ElementId Id, string Value)> Carriers(Document doc)
-        {
-            var rule = ParameterFilterRuleFactory.CreateHasValueParameterRule(new ElementId(BuiltInParameter.UNIFORMAT_CODE));
-            return new FilteredElementCollector(doc)
-                .WherePasses(new LogicalOrFilter(new ElementIsElementTypeFilter(false), new ElementIsElementTypeFilter(true)))
-                .WherePasses(new ElementParameterFilter(rule))
-                .Select(e => (e.Id, Value: e.get_Parameter(BuiltInParameter.UNIFORMAT_CODE)?.AsString() ?? ""))
+        /// <summary>Every type carrying an assembly code, with its code.</summary>
+        private static List<(ElementId Id, string Value)> Carriers(Document doc) =>
+            new FilteredElementCollector(doc)
+                .WhereElementIsElementType()
+                .Select(e => (e.Id, Value: e.get_Parameter(CodeParameter)?.AsString() ?? ""))
                 .Where(c => c.Value.Length > 0)
                 .ToList();
-        }
     }
 }

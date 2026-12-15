@@ -645,7 +645,7 @@ namespace RVTuk.Revit
                     assemblyPath,
                     typeof(AssemblyCodeEditorCommand).FullName!)
                 {
-                    ToolTip = "Edit the office assembly code file, and fix this project's codes that are not in it."
+                    ToolTip = "Edit the office assembly codes, and fix this project's types whose code is not in the office file."
                 };
                 codeBtn.LargeImage = CreateAssemblyCodeEditorIcon(32);
                 codeBtn.Image      = CreateAssemblyCodeEditorIcon(16);

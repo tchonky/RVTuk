@@ -9,7 +9,7 @@ using RVTuk.UI.Shared.ViewModels;
 namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
 {
     /// <summary>
-    /// The assembly code file as a tree, edited in memory until OK, and the keys this project's elements
+    /// The assembly code file as a tree, edited in memory until OK, and the codes this project's types
     /// use that the file lacks, each to be changed to a code of the file or cleared.
     /// </summary>
     public sealed class AssemblyCodeEditorViewModel : ViewModelBase
@@ -22,7 +22,7 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
         private string _search = "";
         private string? _error;
 
-        /// <param name="usage">Elements in the project by the code key they carry.</param>
+        /// <param name="usage">Types in the project by the code they carry.</param>
         /// <param name="canEdit">False when the file's folder cannot be written: the tree is read-only.</param>
         /// <param name="note">Shown above the tree when set: read-only, a new file, another file in the project.</param>
         public AssemblyCodeEditorViewModel(IEnumerable<AssemblyCode> codes, IReadOnlyDictionary<string, int> usage, bool canEdit, string? note)
@@ -30,7 +30,7 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
             _usage = usage;
             CanEdit = canEdit;
             Note = note;
-            _all = codes.Select(k => new CodeNode(this, k.Key, k.Text, k.Parent, isNew: false)).ToList();
+            _all = codes.Select(k => new CodeNode(this, k.Key, k.Text, k.Parent, k.Category, isNew: false)).ToList();
             AddInsideCommand = new RelayCommand(() => Add(Selected?.Key ?? ""), () => CanEdit);
             AddBesideCommand = new RelayCommand(() => Add(Selected?.Parent ?? ""), () => CanEdit);
             DeleteCommand = new RelayCommand(Delete, () => CanEdit && Selected != null && !Children(Selected.Key).Any());
@@ -85,7 +85,7 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
                 if (Selected == null) return "";
                 int used = UsedBy(Selected), kids = Children(Selected.Key).Count();
                 var s = used > 0
-                    ? $"Used by {used} elements in this project. Renaming the key re-points them; deleting leaves them on Not in the file."
+                    ? $"Used by {used} types in this project. Renaming the code re-points them; deleting leaves them on Not in the file."
                     : "Not used in this project.";
                 return kids > 0 ? s + $" Holds {kids} code{(kids > 1 ? "s" : "")}." : s;
             }
@@ -101,13 +101,13 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
                 foreach (var n in _all)
                 {
                     if (n.IsNew) { c.Add($"Add {n.Key} — {n.Text}"); continue; }
-                    if (n.Key != n.OriginalKey) c.Add($"Rename {n.OriginalKey} → {n.Key}" + (UsedBy(n) > 0 ? $" ({UsedBy(n)} elements re-pointed)" : ""));
-                    if (n.Text != n.OriginalText) c.Add($"Text of {n.Key}: “{n.OriginalText}” → “{n.Text}”");
+                    if (n.Key != n.OriginalKey) c.Add($"Rename {n.OriginalKey} → {n.Key}" + (UsedBy(n) > 0 ? $" ({UsedBy(n)} types re-pointed)" : ""));
+                    if (n.Text != n.OriginalText) c.Add($"Description of {n.Key}: “{n.OriginalText}” → “{n.Text}”");
                     if (n.Parent != n.OriginalParent) c.Add($"Move {n.Key} under {(n.Parent.Length > 0 ? n.Parent : "the top level")}");
                 }
                 foreach (var d in _deleted) c.Add($"Delete {d.OriginalKey} — {d.OriginalText}");
                 foreach (var m in Missing.Where(m => m.Choice != null))
-                    c.Add(m.Choice!.Length > 0 ? $"Re-point {m.Used} elements from {m.Key} to {m.Choice}" : $"Clear the code of {m.Used} elements ({m.Key})");
+                    c.Add(m.Choice!.Length > 0 ? $"Re-point {m.Used} types from {m.Key} to {m.Choice}" : $"Clear the code of {m.Used} types ({m.Key})");
                 return c;
             }
         }
@@ -118,9 +118,9 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
         public IReadOnlyList<AssemblyCode>? FileToWrite =>
             _deleted.Count == 0 && _all.All(n => !n.IsNew && n.Key == n.OriginalKey && n.Text == n.OriginalText && n.Parent == n.OriginalParent)
                 ? null
-                : _all.Select(n => new AssemblyCode { Key = n.Key, Text = n.Text, Parent = n.Parent }).ToList();
+                : _all.Select(n => new AssemblyCode { Key = n.Key, Text = n.Text, Parent = n.Parent, Category = n.Category }).ToList();
 
-        /// <summary>Old key → new key ("" clears) for the project's elements: renamed keys, and the fixes.</summary>
+        /// <summary>Old key → new key ("" clears) for the project's types: renamed keys, and the fixes.</summary>
         public IReadOnlyDictionary<string, string> Repoint
         {
             get
@@ -139,9 +139,9 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
         {
             key = (key ?? "").Trim();
             if (key == node.Key) return true;
-            if (key.Length == 0) { Error = "A key cannot be empty."; return false; }
-            if (key.Contains("\t")) { Error = "A key cannot hold a tab."; return false; }
-            if (_all.Any(n => n != node && n.Key == key)) { Error = $"Key {key} is already used."; return false; }
+            if (key.Length == 0) { Error = "A code cannot be empty."; return false; }
+            if (key.Contains("\t")) { Error = "A code cannot hold a tab."; return false; }
+            if (_all.Any(n => n != node && n.Key == key)) { Error = $"Code {key} is already used."; return false; }
             foreach (var c in Children(node.Key).ToList()) c.SetParent(key);
             Error = null;
             node.SetKey(key);
@@ -161,7 +161,7 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
             Refresh();
         }
 
-        /// <summary>Codes, not headings, are what elements are re-pointed to.</summary>
+        /// <summary>Codes, not headings, are what types are re-pointed to.</summary>
         public IReadOnlyList<ParentChoice> FixChoices =>
             Sorted(_all.Where(n => !Children(n.Key).Any())).Select(n => new ParentChoice(n.Key, n.Key + " — " + n.Text)).ToList();
 
@@ -169,7 +169,7 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
         {
             string key = parent.Length > 0 ? parent + " new" : "new";
             for (int i = 2; _all.Any(n => n.Key == key); i++) key = (parent.Length > 0 ? parent + " " : "") + "new " + i;
-            var node = new CodeNode(this, key, "", parent, isNew: true);
+            var node = new CodeNode(this, key, "", parent, "", isNew: true);
             _all.Add(node);
             Search = "";
             Rebuild();
@@ -279,16 +279,17 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
         private string _key, _text, _parent;
         private bool _expanded, _selected;
 
-        internal CodeNode(AssemblyCodeEditorViewModel owner, string key, string text, string parent, bool isNew)
+        internal CodeNode(AssemblyCodeEditorViewModel owner, string key, string text, string parent, string category, bool isNew)
         {
             _owner = owner;
-            _key = key; _text = text; _parent = parent;
+            _key = key; _text = text; _parent = parent; Category = category;
             if (!isNew) { OriginalKey = key; OriginalText = text; OriginalParent = parent; }
         }
 
         public string? OriginalKey { get; }
         public string? OriginalText { get; }
         public string? OriginalParent { get; }
+        public string Category { get; }
         public bool IsNew => OriginalKey == null;
         public ObservableCollection<CodeNode> Children { get; } = new ObservableCollection<CodeNode>();
 
@@ -320,7 +321,7 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
         internal void SetParent(string key) { _parent = key; OnPropertyChanged(nameof(Parent)); OnPropertyChanged(nameof(IsChanged)); }
     }
 
-    /// <summary>A key elements carry that the file lacks. Choice: null untouched, "" cleared, else the new key.</summary>
+    /// <summary>A code types carry that the file lacks. Choice: null untouched, "" cleared, else the new key.</summary>
     public sealed class MissingCode : ViewModelBase
     {
         private readonly AssemblyCodeEditorViewModel _owner;
