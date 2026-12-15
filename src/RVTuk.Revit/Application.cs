@@ -680,7 +680,7 @@ namespace RVTuk.Revit
             return bmp;
         }
 
-        private static BitmapSource CreateRoofHeightsIcon(int size)
+        internal static BitmapSource CreateRoofHeightsIcon(int size)
         {
             var dv = new DrawingVisual();
             using (var ctx = dv.RenderOpen())

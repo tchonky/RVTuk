@@ -8,6 +8,10 @@ or the survey point, never from the roof's own bottom, and a helper level adds m
   view gets one at every corner and shape-edit point of its top: its height above its bottom in metres
   with a sign, `+0.05` (Daniel, 2026-12-14). Delete the ones not needed; they never come back. A roof
   that already has texts in the view gets none added: delete them all to start it over.
+- Each new text hangs over the roof from its point (below-right, else above-right, below-left,
+  above-left: the first whose 5 cm probe lands on the roof), so edge texts start inside (2026-12-15).
+- **Modify tab:** while only roofs are selected, a Roof Heights button is also on the Modify tab
+  (`ModifyTabHost`, Autodesk.Windows, under the Topo Tools fail-safe; Daniel, 2026-12-15).
 - **Update:** every press rewrites every Roof Heights text in the project, so pressing it with nothing
   selected refreshes them after the roof changes. One undo step.
 - Each text stores its roof's UniqueId and the point it measures (Extensible Storage,

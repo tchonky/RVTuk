@@ -75,9 +75,10 @@ namespace RVTuk.Revit.RoofHeights
                 typeId = new FilteredElementCollector(doc).OfClass(typeof(TextNoteType)).FirstElementId();
 
             int added = 0;
-            foreach (var p in new RoofGeometry(roof).TopPoints)
+            var g = new RoofGeometry(roof);
+            foreach (var p in g.TopPoints)
             {
-                var text = TextNote.Create(doc, view.Id, p, "?", typeId);
+                var text = TextNote.Create(doc, view.Id, p, "?", Inside(g, view, p, typeId));
                 var entity = new Entity(GetSchema());
                 entity.Set("RoofUniqueId", roof.UniqueId);
                 entity.Set("Point", p, UnitTypeId.Feet);
@@ -85,6 +86,27 @@ namespace RVTuk.Revit.RoofHeights
                 added++;
             }
             return added;
+        }
+
+        /// <summary>Aligns the text so it hangs over the roof from its corner: the first of below-right,
+        /// above-right, below-left, above-left whose 5 cm probe lands on the roof (Daniel, 2026-12-15).</summary>
+        private static TextNoteOptions Inside(RoofGeometry g, View view, XYZ p, ElementId typeId)
+        {
+            const double d = 0.05 / 0.3048;
+            XYZ r = view.RightDirection * d, u = view.UpDirection * d;
+            var options = new TextNoteOptions(typeId)
+            {
+                HorizontalAlignment = HorizontalTextAlignment.Left,
+                VerticalAlignment = VerticalTextAlignment.Top,
+            };
+            foreach (var (dx, dy) in new[] { (1, -1), (1, 1), (-1, -1), (-1, 1) })
+            {
+                if (g.TopZAt(p + r * dx + u * dy) == null) continue;
+                options.HorizontalAlignment = dx > 0 ? HorizontalTextAlignment.Left : HorizontalTextAlignment.Right;
+                options.VerticalAlignment = dy < 0 ? VerticalTextAlignment.Top : VerticalTextAlignment.Bottom;
+                break;
+            }
+            return options;
         }
 
         /// <summary>Rewrites every Roof Heights text in the project; returns how many.</summary>

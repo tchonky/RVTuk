@@ -98,6 +98,15 @@ namespace RVTuk.Revit.TopoTools
         /// is selected.</summary>
         private static bool _oneToposolidSelected;
 
+        /// <summary>Roof Heights rides along (Daniel, 2026-12-15): its own one-button panel while
+        /// only roofs are selected. Its command is looked up once; when the button is not on the
+        /// ribbon (hidden in the installer) the panel never shows, and nothing fails.</summary>
+        private const string RoofPanelId = "RVTuk_ContextualRoofHeights";
+        private static bool _roofsSelected;
+        private static RevitCommandId? _roofHeightsCommand;
+        private static bool _roofHeightsLookedUp;
+        private static AwRibbonPanel? _roofShortcut;
+
         private static bool _applyPending;
         private static bool _applying;
         private static bool _disabled;
@@ -216,6 +225,15 @@ namespace RVTuk.Revit.TopoTools
                 }
             }
             _oneToposolidSelected = oneToposolid;
+
+            var ids = e.GetSelectedElements();
+            var doc = e.GetDocument();
+            _roofsSelected = ids != null && ids.Count > 0 && doc != null && ids.All(id => doc.GetElement(id) is RoofBase);
+            if (_roofsSelected && !_roofHeightsLookedUp)
+            {
+                _roofHeightsLookedUp = true;
+                _roofHeightsCommand = RevitCommandId.LookupCommandId(ModifyTabAccess.AddInsButtonId(Application.RibbonPanelName, "RoofHeights"));
+            }
         }
 
         /// <summary>Exactly one element is selected, and it is a floor, or a toposolid that is not a
@@ -353,6 +371,18 @@ namespace RVTuk.Revit.TopoTools
                     step = "removing the shortcut";
                     TakeOff(tab, _shortcut);
                 }
+
+                if (_roofsSelected && _roofHeightsCommand != null && IsContextual(tab) && !inEditMode)
+                {
+                    step = "adding the Roof Heights shortcut";
+                    _roofShortcut ??= MakeRoofShortcutPanel(_roofHeightsCommand);
+                    PutAtEnd(tab, _roofShortcut);
+                }
+                else if (_roofShortcut != null)
+                {
+                    step = "removing the Roof Heights shortcut";
+                    TakeOff(tab, _roofShortcut);
+                }
             }
             catch (Exception ex)
             {
@@ -409,6 +439,27 @@ namespace RVTuk.Revit.TopoTools
                 CommandHandler = new PostCommandHandler(command),
             };
             var source = new AwRibbonPanelSource { Id = ShortcutPanelId, Title = Application.RibbonPanelName };
+            source.Items.Add(button);
+            return ModifyTabAccess.NewRevitPanel(source);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static AwRibbonPanel MakeRoofShortcutPanel(RevitCommandId command)
+        {
+            var button = new AwRibbonButton
+            {
+                Id = RoofPanelId + "_RoofHeights",
+                Text = "Roof\nHeights",
+                ShowText = true,
+                ShowImage = true,
+                Size = AwRibbonItemSize.Large,
+                Orientation = System.Windows.Controls.Orientation.Vertical,
+                LargeImage = Application.CreateRoofHeightsIcon(32),
+                Image = Application.CreateRoofHeightsIcon(16),
+                ToolTip = "Write each selected roof's height above its bottom at its corners and shape points, and update every roof height",
+                CommandHandler = new PostCommandHandler(command),
+            };
+            var source = new AwRibbonPanelSource { Id = RoofPanelId, Title = Application.RibbonPanelName };
             source.Items.Add(button);
             return ModifyTabAccess.NewRevitPanel(source);
         }
