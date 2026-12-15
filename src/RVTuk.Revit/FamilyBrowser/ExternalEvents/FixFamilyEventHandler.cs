@@ -83,6 +83,43 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
             return wrong;
         }
 
+        /// <summary>Locks the version parameter with a formula holding its value: the one value its
+        /// types share, "1.0" when none has one; left alone when the types differ.</summary>
+        private static bool AddVersionFormula(Document doc, RuleResult c, FixResult result)
+        {
+            var fm = doc.FamilyManager;
+            var fp = Guid.TryParse(c.Rule.Guid, out var g) ? fm.get_Parameter(g) : null;
+            if (fp == null || !string.IsNullOrWhiteSpace(SafeFormula(fp))) return false;
+            var values = new HashSet<string>();
+            foreach (FamilyType t in fm.Types)
+            {
+                var v = fp.StorageType == StorageType.String ? t.AsString(fp) : t.AsValueString(fp);
+                if (!string.IsNullOrWhiteSpace(v)) values.Add(v.Trim());
+            }
+            if (values.Count > 1)
+            {
+                result.Lines.Add($"{c.Rule.Name} differs between types ({string.Join(", ", values)}), left without a formula");
+                return false;
+            }
+            var value = values.Count == 1 ? values.First() : "1.0";
+            var formula = fp.StorageType == StorageType.String ? "\"" + value.Replace("\"", "") + "\"" : value;
+            using var sub = new SubTransaction(doc);
+            sub.Start();
+            try
+            {
+                fm.SetFormula(fp, formula);
+                sub.Commit();
+                result.Lines.Add($"locked {c.Rule.Name} with the formula {formula}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                sub.RollBack();
+                result.Lines.Add($"could not give {c.Rule.Name} a formula: {ex.Message}");
+                return false;
+            }
+        }
+
         private static string? SafeFormula(FamilyParameter fp) { try { return fp.Formula; } catch { return null; } }
 
         /// <summary>Makes an instance parameter with a formula a type one (its formula keeps the
@@ -92,7 +129,8 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
             var fm = doc.FamilyManager;
             var fp = Guid.TryParse(c.Rule.Guid, out var g) ? fm.get_Parameter(g) : null;
             if (fp == null) return false;
-            if (!c.CanMakeType && !force)
+            // A formula the fix meant to add may have been refused: then only Force switches it.
+            if (!force && !(c.CanMakeType && !string.IsNullOrWhiteSpace(SafeFormula(fp))))
             {
                 result.Lines.Add($"{name} left as {(fp.IsInstance ? "instance" : "type")}");
                 return false;
@@ -187,6 +225,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
 
                 bool changed = false;
                 var expected = new Dictionary<Guid, (string Name, string Group)>();
+                var typeFixes = new List<RuleResult>();
                 using (var t = new Transaction(doc, "RVTuk office parameter standard"))
                 {
                     t.Start();
@@ -213,10 +252,10 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                                     changed = true;
                                 }
                                 else result.Lines.Add($"could not move {name} to {GroupLabel(target)}, left in {c.Existing!.ParamGroup}");
-                                if (c.TypeDiffers) changed |= FixType(doc, c, name, result, request.Force);
+                                if (c.TypeDiffers) typeFixes.Add(c);
                                 break;
                             case RuleState.TypeDiffers:
-                                changed |= FixType(doc, c, name, result, request.Force);
+                                typeFixes.Add(c);
                                 break;
                             case RuleState.NameClash:
                                 var clash = parameters[models.IndexOf(c.Existing!)];
@@ -248,6 +287,9 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                                 break;
                         }
                     }
+                    // After the adds and moves: a formula first, so making Version type loses nothing.
+                    foreach (var c in checks.Where(c => c.NeedsFormula)) changed |= AddVersionFormula(doc, c, result);
+                    foreach (var c in typeFixes) changed |= FixType(doc, c, c.Rule.Name, result, request.Force);
                     if (!changed) t.RollBack();
                     else if (t.Commit() != TransactionStatus.Committed)
                     {

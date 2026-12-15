@@ -68,7 +68,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
         public int StandardProblemCount => _standardResults.Count(r => r.IsProblem);
         public bool HasStandardProblems => StandardProblemCount > 0;
         public string StandardToolTip => "Off the office parameter standard:\n" +
-            string.Join("\n", _standardResults.Where(r => r.IsProblem).Select(r => $"{r.Rule.Name}: {Label(r.State)}"));
+            string.Join("\n", _standardResults.Where(r => r.IsProblem).Select(r => $"{r.Rule.Name}: {(r.State == RuleState.Ok && r.NeedsFormula ? "no formula" : Label(r.State))}"));
 
         public static string Label(RuleState s) => s switch
         {

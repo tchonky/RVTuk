@@ -17,7 +17,7 @@ public class ParameterStandardTests : IDisposable
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 
     private const string VersionGuid = "7622332f-db4d-4d5e-9b93-db8831cf9532";
-    private static readonly ParameterRule Version = new() { Guid = VersionGuid, Name = "_Version", GroupTypeId = "", IsInstance = false };
+    private static readonly ParameterRule Version = new() { Guid = VersionGuid, Name = "_Code", GroupTypeId = "", IsInstance = false };
     private static readonly ParameterRule Width = new() { Guid = "56ae50b6-0d0c-4017-9bcc-ed4ec4276971", Name = "_Width", GroupTypeId = "dim", Categories = { "Doors" } };
     private static string Label(string typeId) => typeId == "dim" ? "Dimensions" : "Other";
 
@@ -28,14 +28,14 @@ public class ParameterStandardTests : IDisposable
         Assert.Single(ParameterStandard.Check(new[] { rule }, "Doors", ps, Label));
 
     [Fact] public void Missing() => Assert.Equal(RuleState.Missing, One(Version).State);
-    [Fact] public void SameGuidOtherGroup_IsWrongGroup() => Assert.Equal(RuleState.WrongGroup, One(Version, Shared("_Version", VersionGuid, "Graphics")).State);
-    [Fact] public void NullGroup_IsOther() => Assert.Equal(RuleState.Ok, One(Version, Shared("_Version", VersionGuid.ToUpperInvariant(), null)).State);
-    [Fact] public void TypeDiffers_InRightGroup() => Assert.Equal(RuleState.TypeDiffers, One(Version, Shared("_Version", VersionGuid, "Other", inst: true)).State);
+    [Fact] public void SameGuidOtherGroup_IsWrongGroup() => Assert.Equal(RuleState.WrongGroup, One(Version, Shared("_Code", VersionGuid, "Graphics")).State);
+    [Fact] public void NullGroup_IsOther() => Assert.Equal(RuleState.Ok, One(Version, Shared("_Code", VersionGuid.ToUpperInvariant(), null)).State);
+    [Fact] public void TypeDiffers_InRightGroup() => Assert.Equal(RuleState.TypeDiffers, One(Version, Shared("_Code", VersionGuid, "Other", inst: true)).State);
 
     [Fact]
     public void WrongGroupAndTypeDiffers_IsFixableAndFlagged()
     {
-        var r = One(Version, Shared("_Version", VersionGuid, "Data", inst: true));
+        var r = One(Version, Shared("_Code", VersionGuid, "Data", inst: true));
         Assert.Equal(RuleState.WrongGroup, r.State);
         Assert.True(r.TypeDiffers);
         Assert.True(r.IsFixable);
@@ -47,18 +47,33 @@ public class ParameterStandardTests : IDisposable
     [InlineData(null, false)] // no formula: instances may differ, only reported
     public void InstanceWhereTypeIsWanted_FixableOnlyWithAFormula(string? formula, bool fixable)
     {
-        var rule = new ParameterRule { Guid = Guid.NewGuid().ToString(), Name = "Version", GroupTypeId = "", IsInstance = false };
+        var rule = new ParameterRule { Guid = Guid.NewGuid().ToString(), Name = "_Code", GroupTypeId = "", IsInstance = false };
         var r = ParameterStandard.Check(new[] { rule }, null,
-            new[] { new ParameterModel { ParameterName = "Version", Guid = rule.Guid, Kind = "Shared", ParamGroup = "Other", IsInstance = true, Formula = formula } },
+            new[] { new ParameterModel { ParameterName = "_Code", Guid = rule.Guid, Kind = "Shared", ParamGroup = "Other", IsInstance = true, Formula = formula } },
             _ => "Other").Single();
         Assert.Equal(RuleState.TypeDiffers, r.State);
         Assert.Equal(fixable, r.IsFixable);
     }
 
+    [Theory]
+    [InlineData("Version", null, true)]      // no formula: Fix locks it
+    [InlineData("_Version", "", true)]       // the old name too
+    [InlineData("Version", "\"2.0\"", false)] // already locked
+    [InlineData("_Code", null, false)]       // only the version parameter
+    public void VersionWithoutFormula_IsFixable(string name, string? formula, bool needs)
+    {
+        var rule = new ParameterRule { Guid = Guid.NewGuid().ToString(), Name = name, GroupTypeId = "", IsInstance = false };
+        var r = ParameterStandard.Check(new[] { rule }, null,
+            new[] { new ParameterModel { ParameterName = name, Guid = rule.Guid, Kind = "Shared", ParamGroup = "Other", Formula = formula } },
+            _ => "Other").Single();
+        Assert.Equal(needs, r.NeedsFormula);
+        Assert.Equal(needs, r.IsProblem && r.IsFixable);
+    }
+
     [Fact]
     public void FamilyParameterWithTheName_IsAClash_FixedByReplacing()
     {
-        var r = One(Version, new ParameterModel { ParameterName = "_version", Kind = "Family", ParamGroup = "Other" });
+        var r = One(Version, new ParameterModel { ParameterName = "_code", Kind = "Family", ParamGroup = "Other" });
         Assert.Equal(RuleState.NameClash, r.State);
         Assert.True(r.IsFixable);
     }
@@ -66,7 +81,7 @@ public class ParameterStandardTests : IDisposable
     [Fact]
     public void OtherSharedParameterWithTheName_IsAClash_LeftAlone()
     {
-        var r = One(Version, new ParameterModel { ParameterName = "_version", Kind = "Shared", Guid = Guid.NewGuid().ToString(), ParamGroup = "Other" });
+        var r = One(Version, new ParameterModel { ParameterName = "_code", Kind = "Shared", Guid = Guid.NewGuid().ToString(), ParamGroup = "Other" });
         Assert.Equal(RuleState.NameClash, r.State);
         Assert.False(r.IsFixable);
         Assert.True(r.IsFixableWith(force: true));
@@ -146,13 +161,13 @@ public class ParameterStandardTests : IDisposable
 
         ParameterStandardStore.Save(db, new[] { Width, Version });
         var read = ParameterStandardStore.ReadAll(db);
-        Assert.Equal(new[] { "_Width", "_Version" }, read.Select(r => r.Name));
+        Assert.Equal(new[] { "_Width", "_Code" }, read.Select(r => r.Name));
         Assert.Equal(new[] { "Doors" }, read[0].Categories);
         Assert.Empty(read[1].Categories);
         Assert.Equal("dim", read[0].GroupTypeId);
 
         ParameterStandardStore.Save(db, new[] { Version });
-        Assert.Equal("_Version", Assert.Single(ParameterStandardStore.ReadAll(db)).Name);
+        Assert.Equal("_Code", Assert.Single(ParameterStandardStore.ReadAll(db)).Name);
     }
 
     [Fact]

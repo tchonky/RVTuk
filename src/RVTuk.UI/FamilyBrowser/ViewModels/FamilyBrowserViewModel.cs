@@ -788,7 +788,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                 foreach (var r in item.StandardResults)
                     SelectedStandardRows.Add(new StandardRow
                     {
-                        Icon = StateIcon(r.State), Name = r.Rule.Name,
+                        Icon = r.State == RuleState.Ok && r.NeedsFormula ? "ƒ" : StateIcon(r.State), Name = r.Rule.Name,
                         Text = r.Describe(GroupLabel(r.Rule.GroupTypeId)), IsProblem = r.IsProblem,
                     });
             var problems = item?.StandardProblemCount ?? 0;
@@ -866,6 +866,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             text.AppendLine($"Parameters to add: {results.Count(r => r.State == RuleState.Missing)}");
             text.AppendLine($"Parameters to move to their group: {results.Count(r => r.State == RuleState.WrongGroup)}");
             text.AppendLine($"Family parameters to replace with the shared one: {results.Count(r => r.State == RuleState.NameClash && r.IsFixable)}");
+            text.AppendLine($"Version parameters to lock with a formula: {results.Count(r => r.NeedsFormula)}");
             text.AppendLine($"Instance parameters with a formula to make type: {results.Count(r => r.CanMakeType)}");
             var forced = results.Count(r => r.NeedsForce);
             if (force) text.AppendLine($"Forced changes (type / instance, other shared parameters replaced): {forced}");

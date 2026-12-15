@@ -51,12 +51,16 @@ namespace RVTuk.Core.FamilyBrowser.Standards
         public RuleResult(ParameterRule rule, RuleState state, ParameterModel? existing, bool typeDiffers)
         { Rule = rule; State = state; Existing = existing; TypeDiffers = typeDiffers; }
 
-        public bool IsProblem => State != RuleState.Ok;
+        public bool IsProblem => State != RuleState.Ok || NeedsFormula;
+
+        /// <summary>The version parameter without a formula: Fix locks it with one holding its value,
+        /// "1.0" when it has none (Daniel, 2026-12-15).</summary>
+        public bool NeedsFormula => Util.FamilyVersionCheck.IsVersionName(Rule.Name) && string.IsNullOrWhiteSpace(Existing?.Formula);
         /// <summary>The fix adds, moves, replaces a family parameter of its name, or makes an
         /// instance parameter with a formula a type one; the rest is only reported.</summary>
         public bool IsFixable => State == RuleState.Missing || State == RuleState.WrongGroup
             || (State == RuleState.NameClash && Existing!.Kind != "Shared")
-            || CanMakeType;
+            || CanMakeType || NeedsFormula;
 
         /// <summary>Fixable, counting type/instance switches when the maintainer forces them.</summary>
         public bool IsFixableWith(bool force) => IsFixable || (force && NeedsForce);
@@ -68,7 +72,7 @@ namespace RVTuk.Core.FamilyBrowser.Standards
         /// <summary>Instance where the standard says type, but a formula drives it, so every
         /// instance holds the same value and making it a type parameter loses nothing (Daniel, 2026-12-14).</summary>
         public bool CanMakeType => TypeDiffers && Existing!.IsInstance && !Rule.IsInstance
-            && !string.IsNullOrWhiteSpace(Existing.Formula);
+            && (!string.IsNullOrWhiteSpace(Existing.Formula) || NeedsFormula);
 
         /// <summary>One plain line, as the browser and the report show it.</summary>
         public string Describe(string groupLabel)
@@ -79,7 +83,8 @@ namespace RVTuk.Core.FamilyBrowser.Standards
                 : TypeDiffers
                 ? $" It is {(Existing!.IsInstance ? "an instance" : "a type")} parameter; the standard says {kind(Rule.IsInstance)}. Reported; Force fix switches it."
                 : "";
-            return State switch
+            var formulaNote = NeedsFormula ? " No formula: Fix locks it with one holding its value (\"1.0\" when empty)." : "";
+            return (State switch
             {
                 RuleState.Missing    => $"Missing. Fix adds it to {groupLabel} as a {kind(Rule.IsInstance)} parameter.",
                 RuleState.WrongGroup => $"In {ParameterStandard.GroupOf(Existing!)}. Fix moves it to {groupLabel}.{typeNote}",
@@ -87,8 +92,8 @@ namespace RVTuk.Core.FamilyBrowser.Standards
                 RuleState.NameClash  => Existing!.Kind == "Shared"
                     ? "Another shared parameter (another GUID) has this name. Left alone; Force fix replaces it with the office's."
                     : $"A family parameter has this name. Fix replaces it with the office's shared one in {groupLabel}, keeping its values and formulas.",
-                _ => $"In {groupLabel}, as a {kind(Existing!.IsInstance)} parameter.",
-            };
+                _ => NeedsFormula ? "" : $"In {groupLabel}, as a {kind(Existing!.IsInstance)} parameter.",
+            } + formulaNote).Trim();
         }
     }
 
