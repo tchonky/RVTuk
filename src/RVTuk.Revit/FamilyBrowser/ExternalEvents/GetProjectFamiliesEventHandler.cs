@@ -11,6 +11,9 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
 {
     public class GetProjectFamiliesEventHandler : IExternalEventHandler
     {
+        private static Parameter? LookupVersion(Element? e) =>
+            e == null ? null : FamilyVersionCheck.ParameterNames.Select(e.LookupParameter).FirstOrDefault(p => p != null);
+
         private readonly RequestGate _gate = new();
 
         public ProjectSnapshot Result { get; private set; } = new();
@@ -78,7 +81,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
             {
                 foreach (var id in family.GetFamilySymbolIds())
                 {
-                    var p = doc.GetElement(id)?.LookupParameter(FamilyVersionCheck.ParameterName);
+                    var p = LookupVersion(doc.GetElement(id));
                     if (p == null || !p.HasValue) continue;
 
                     var version = FamilyVersionCheck.Normalize(ReadRaw(p));
@@ -106,7 +109,7 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                     var familyId = inst.Symbol?.Family?.Id;
                     if (familyId == null || !unresolved.TryGetValue(familyId, out var info)) continue;
 
-                    var p = inst.LookupParameter(FamilyVersionCheck.ParameterName);
+                    var p = LookupVersion(inst);
                     if (p != null)
                     {
                         info.VersionIsInstance = true;

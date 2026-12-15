@@ -11,8 +11,13 @@ namespace RVTuk.Core.FamilyBrowser.Util
     /// </summary>
     public static class FamilyVersionCheck
     {
-        /// <summary>Name of the shared parameter that carries a family's version.</summary>
-        public const string ParameterName = "_Version";
+        /// <summary>Names of the shared parameter that carries a family's version, newest first:
+        /// "_Version" became "Version" on 2026-12-13 (Daniel), and families keep the old name
+        /// until they are fixed, so both count.</summary>
+        public static readonly string[] ParameterNames = { "Version", "_Version" };
+
+        public static bool IsVersionName(string? name) =>
+            Array.Exists(ParameterNames, n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase));
 
         public static bool IsUpdateAvailable(string? libraryVersion, string? projectVersion)
         {

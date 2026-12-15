@@ -1,6 +1,7 @@
 # Family Browser: standard parameters — design
 
-Date: 2026-11-29. Status: draft, waiting for Daniel's approval.
+Date: 2026-11-29. Status: superseded on 2026-12-13 by the office parameter standard (design.md §5a,
+PR #32): a check for everyone, per-category rules, a Standards page instead of a window.
 
 ## Why
 

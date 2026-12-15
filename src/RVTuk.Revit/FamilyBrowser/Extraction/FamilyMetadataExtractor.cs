@@ -48,8 +48,7 @@ namespace RVTuk.Revit.FamilyBrowser.Extraction
                     try
                     {
                         parameters.Add(ReadParameter(fp));
-                        if (versionParam == null && string.Equals(fp.Definition.Name,
-                                FamilyVersionCheck.ParameterName, StringComparison.OrdinalIgnoreCase))
+                        if (versionParam == null && FamilyVersionCheck.IsVersionName(fp.Definition.Name))
                             versionParam = fp;
                     }
                     catch { /* skip a single unreadable parameter */ }

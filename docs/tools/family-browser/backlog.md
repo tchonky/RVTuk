@@ -78,11 +78,16 @@ Bugs, improvements, and ideas for the Family Browser tool. Toolkit-wide items li
 
 ## ⏳ Deferred (decided "later" during the Family Explorer build)
 
-- [ ] Parameter **write-back** — let the tool actually fix/reorganize parameters in the
-  families (currently view/audit only).
+- [ ] Parameter **write-back** beyond the office standard (design §5a covers adding shared
+  parameters and moving their group): changing type/instance, replacing a same-name family
+  parameter, setting values per family type (Daniel: a later version).
 - [x] UI styling/layout polish for the parameter regions.
 
 ## ✅ Done
+
+- [x] **Office parameter standard** (2026-12-13, PR #32): rules in the library DB, ⚠ and the Not
+  standard tag from the index, Standards page and Fix for the maintainer (design §5a). Not yet
+  checked in Revit.
 
 - [x] **Compare by the loaded file, not only `_Version`** (2026-11-25). Every family load —
   the browser's and Revit's own (`FamilyLoadedIntoDocument`, noted at the next idle moment in an

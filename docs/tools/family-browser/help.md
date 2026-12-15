@@ -19,9 +19,9 @@ Search the office family library and load families into the open project.
 ⟳ compares the library with the open project. It runs only when you press it, and after a Scan.
 
 - ✓ means the family is loaded and up to date.
-- RVTuk notes which library file a family was loaded from, its size and date, whenever it is loaded, also with Revit's own Load Family. ⟳ then shows **↑ Update** when that library file changed since, even if its _Version wasn't raised.
-- **?** means the family is loaded, but RVTuk can't tell whether it matches the library: it was loaded before RVTuk noted this, or from outside the library, and there is no _Version to compare. Load it once from the browser and it is checked from then on.
-- **↑ Update** means the library copy has a newer _Version. Select the family and press **Update**, or press **↑ Update All** above the list.
+- RVTuk notes which library file a family was loaded from, its size and date, whenever it is loaded, also with Revit's own Load Family. ⟳ then shows **↑ Update** when that library file changed since, even if its Version wasn't raised.
+- **?** means the family is loaded, but RVTuk can't tell whether it matches the library: it was loaded before RVTuk noted this, or from outside the library, and there is no Version to compare. Load it once from the browser and it is checked from then on.
+- **↑ Update** means the library copy has a newer Version. Select the family and press **Update**, or press **↑ Update All** above the list.
 - ⚠️ means the family is loaded in the project but is not in the library. Press **Save to Library** to add it. It appears in the list after the next Scan.
 - ⚠️ on a family that is in the library means the library has more than one copy of it. Point at ⚠️ to see where. Update All skips it until the extra copies are removed.
 - A red version number means the version parameter is an instance parameter. Change it to a type parameter.
@@ -48,6 +48,16 @@ Switch to the project window first. The check does not work while a family is op
 - The inbox button at the bottom lists every open request, with their number on it. Check it before asking for the same thing twice. You can **Withdraw** your own requests.
 - A family with an open fix request shows 🔧 in the list, the **Fix requested** tag, and the request above its instructions.
 - Your Windows user name and the date are added. The maintainer sees a request once Desktop Connector has uploaded it, usually within a minute, and marks it **Done** when it is handled.
+
+## The office parameter standard
+
+The office keeps a list of shared parameters every family should have, each in its group (for example `Version` in Other, `_Width` and `_Height` in Dimensions for doors and windows).
+- A family off the standard shows ⚠ and a number in the list (hover for what is wrong) and carries the **Not standard** tag, so you can filter on it.
+- Its **Parameters** tab starts with an **Office standard** block: each parameter the standard asks of its category, with ✓, **+** missing, **⇄** wrong group, **!** type / instance differs, or **✕** another parameter has the name.
+- Only families read by a deep scan are checked.
+- View-only users: use **Request a fix** to tell the maintainer.
+
+**Maintainer:** the ruler button at the bottom opens **Standards**: the parameters (added from the office's `.Template\Shared Parameters-2025.txt`), the group each belongs in, type or instance when added, and the categories each covers. The list re-checks as you change it; **Save** keeps it for everyone. **Fix the families shown…** (or **Fix this family** on one) adds the missing parameters and moves the ones in the wrong group, then saves each family and re-reads it. It never changes type / instance, never replaces or removes a parameter, and sets no values. Run it from the library's Revit year (2024): families saved in an older Revit are upgraded, newer ones are skipped. Autodesk Docs keeps each file's previous version.
 
 ## View-only access
 

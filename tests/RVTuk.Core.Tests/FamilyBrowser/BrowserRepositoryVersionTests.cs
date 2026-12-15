@@ -49,6 +49,7 @@ public class BrowserRepositoryVersionTests : IDisposable
     // already stores; the extractor matches the name case-insensitively, so the flag must too.
     [Theory]
     [InlineData("_Version", true, true)]
+    [InlineData("Version", true, true)] // the name since 2026-12-13
     [InlineData("_version", true, true)] // name match is case-insensitive, like the extractor's
     [InlineData("_Version", false, false)] // type parameter — the standard, nothing to flag
     [InlineData("Width", true, false)] // some other instance parameter is irrelevant
