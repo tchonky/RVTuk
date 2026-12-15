@@ -118,6 +118,9 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
 
         public IEnumerable<MaterialRowViewModel> Changed => _rows.Where(r => !r.IsDeleted && (r.IsNew || r.IsChanged));
 
+        /// <summary>A material being edited, of the project or the library; null when none is.</summary>
+        public MaterialRowViewModel? EditingRow => _rows.Concat(_libraryRows).FirstOrDefault(r => r.IsEditing);
+
         /// <summary>The project's materials marked Delete, deleted on OK.</summary>
         public IEnumerable<long> Deleted => _rows.Where(r => r.IsDeleted).Select(r => r.Original.Id);
 

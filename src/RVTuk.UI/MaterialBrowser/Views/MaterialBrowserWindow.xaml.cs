@@ -18,6 +18,34 @@ namespace RVTuk.UI.MaterialBrowser.Views
             InitializeComponent();
             _vm = vm;
             DataContext = vm;
+            PreviewKeyDown += EditKeys;
+        }
+
+        // While a material is being edited, Enter accepts it (✓) and Esc cancels it (✕), rather than OK or Cancel closing the window (Daniel, 2026-12-15).
+        private void EditKeys(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter && e.Key != Key.Escape) return;
+            var focused = (Keyboard.FocusedElement as FrameworkElement)?.DataContext;
+            var row = (focused as FieldCellViewModel)?.Row ?? focused as MaterialRowViewModel;
+            if (row?.IsEditing != true) row = _vm.EditingRow;
+            if (row == null) return;
+            e.Handled = true;
+            if (e.Key == Key.Escape) row.CancelEdit();
+            else ShowError(AcceptEdit(row));
+        }
+
+        private string? AcceptEdit(MaterialRowViewModel row)
+        {
+            if (row.HasNameError) return row.NameError;
+            var oldName = row.EditedFromName;
+            row.AcceptEdit();
+            // The library's own material (its maintainer's Edit) is saved to the library at once, as ⇧ Update is.
+            return row.Kind == RowKind.Library ? _vm.SaveLibraryEdit(row, oldName) : null;
+        }
+
+        private void ShowError(string? error)
+        {
+            if (error != null) MessageBox.Show(this, error, "Material Browser", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         private void Ok_Click(object sender, RoutedEventArgs e) => DialogResult = true;
@@ -88,19 +116,9 @@ namespace RVTuk.UI.MaterialBrowser.Views
                 case "reqok": error = _vm.Resolve(row, accept: true); break;
                 case "reqno": error = _vm.Resolve(row, accept: false); break;
                 case "editno": row.CancelEdit(); break;
-                case "editok":
-                    if (row.HasNameError) error = row.NameError;
-                    else
-                    {
-                        var oldName = row.EditedFromName;
-                        row.AcceptEdit();
-                        // The library's own material (its maintainer's Edit) is saved to the library at once, as ⇧ Update is.
-                        if (row.Kind == RowKind.Library) error = _vm.SaveLibraryEdit(row, oldName);
-                    }
-                    break;
+                case "editok": error = AcceptEdit(row); break;
             }
-            if (error != null)
-                MessageBox.Show(this, error, "Material Browser", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ShowError(error);
         }
 
         private void Swatch_Click(object sender, MouseButtonEventArgs e)
