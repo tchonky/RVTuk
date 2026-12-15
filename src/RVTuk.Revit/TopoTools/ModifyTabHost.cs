@@ -21,10 +21,10 @@ namespace RVTuk.Revit.TopoTools
     /// <summary>
     /// Puts our panels on Revit's Modify tab (what the user sees as "Modify | Toposolid" and the
     /// like) and takes them off again. Outside a Topo Edit session that is the Topo Tools
-    /// shortcut, a panel with that one button, while exactly one toposolid that is not a
-    /// subdivision is selected. Floor ⇄ Topo is not on the tab, and a floor starts its session from
-    /// the RVTuk panel. The shortcut posts the RVTuk panel's Topo Tools command, so it does exactly
-    /// what that button does.
+    /// shortcut, a panel with that one button, while exactly one floor, or one toposolid that is
+    /// not a subdivision, is selected. Since 2026-12-15 (Daniel) it is the only way to start a
+    /// session: Topo Tools sits on the Topo Edit panel, which shows only during one. The shortcut
+    /// posts that panel's Topo Tools command, so it does exactly what that button does.
     ///
     /// During a session the copy of the Topo Edit panel is there instead, whatever is selected: a
     /// second panel object showing the source of the Topo Edit panel on the Add-Ins tab, so it
@@ -77,7 +77,7 @@ namespace RVTuk.Revit.TopoTools
         private static ExternalEvent? _postEvent;
         private static PostCommandEventHandler? _postHandler;
 
-        /// <summary>The RVTuk panel's Topo Tools command, looked up at the first selection of one
+        /// <summary>The Topo Edit panel's Topo Tools command, looked up at the first selection of one
         /// toposolid: Apply, which makes the shortcut, must not call the Revit API.</summary>
         private static RevitCommandId? _topoToolsCommand;
 
@@ -207,7 +207,7 @@ namespace RVTuk.Revit.TopoTools
             bool oneToposolid = IsOneToposolid(e);
             if (oneToposolid && _topoToolsCommand == null)
             {
-                string commandName = ModifyTabAccess.AddInsButtonId(Application.RibbonPanelName, Application.TopoToolsButtonName);
+                string commandName = ModifyTabAccess.AddInsButtonId(TopoEditPanel.PanelName, Application.TopoToolsButtonName);
                 _topoToolsCommand = RevitCommandId.LookupCommandId(commandName);
                 if (_topoToolsCommand == null)
                 {
@@ -218,14 +218,15 @@ namespace RVTuk.Revit.TopoTools
             _oneToposolidSelected = oneToposolid;
         }
 
-        /// <summary>Exactly one element is selected, and it is a toposolid that is not a
+        /// <summary>Exactly one element is selected, and it is a floor, or a toposolid that is not a
         /// subdivision.</summary>
         private static bool IsOneToposolid(SelectionChangedEventArgs e)
         {
             var ids = e.GetSelectedElements();
             if (ids == null || ids.Count != 1) return false;
             var doc = e.GetDocument();
-            return doc?.GetElement(ids.First()) is Toposolid topo && topo.HostTopoId == ElementId.InvalidElementId;
+            var element = doc?.GetElement(ids.First());
+            return element is Floor || element is Toposolid topo && topo.HostTopoId == ElementId.InvalidElementId;
         }
 
         private static void UnhookSelectionChanged()
@@ -404,7 +405,7 @@ namespace RVTuk.Revit.TopoTools
                 Orientation = System.Windows.Controls.Orientation.Vertical,
                 LargeImage = TopoIcons.TopoTools(32),
                 Image = TopoIcons.TopoTools(16),
-                ToolTip = "Open Topo Tools — the same as the Topo Tools button on the RVTuk panel",
+                ToolTip = "Select a toposolid or floor, then press: draw topo lines and set their heights on the lines",
                 CommandHandler = new PostCommandHandler(command),
             };
             var source = new AwRibbonPanelSource { Id = ShortcutPanelId, Title = Application.RibbonPanelName };
@@ -418,7 +419,7 @@ namespace RVTuk.Revit.TopoTools
         /// Makes the copy at a session start, once per Revit session: a panel of Revit's own class
         /// showing the source of the Topo Edit panel on the Add-Ins tab. Then, in a try of its own,
         /// gives it the Topo Tools icon for when it is folded; if that fails, the copy is kept and
-        /// folds to its first icon, the ✗. Runs before Apply, outside its fail-safe: a failure is
+        /// folds to its first icon, Topo Tools. Runs before Apply, outside its fail-safe: a failure is
         /// the copy's (<see cref="CopyFailed"/>).
         /// </summary>
         private static void MakeCopyOnce()

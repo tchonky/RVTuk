@@ -79,13 +79,13 @@ namespace RVTuk.Revit
         private static readonly bool RegisterAutoDimensions = true;
 
         /// <summary>
-        /// Topo Tools ships on the RVTuk panel alongside the other tools. It was intended for
-        /// Revit's Massing &amp; Site tab, which the API cannot reach — see CreateRibbon. Its
-        /// button opens a Topo Edit session; Floor ⇄ Topo sits next to it.
+        /// Topo Tools: its button and Floor ⇄ Topo sit on the Topo Edit panel, which shows only
+        /// during a session (Daniel, 2026-12-15), so a session starts from the Topo Tools button
+        /// ModifyTabHost puts on the Modify tab when one toposolid or floor is selected.
         /// </summary>
         private static readonly bool RegisterTopoTools = true;
 
-        /// <summary>Floor ⇄ Topo, the converter button next to Topo Tools.</summary>
+        /// <summary>Floor ⇄ Topo, the converter button on the Topo Edit panel.</summary>
         private static readonly bool RegisterFloorTopoConvert = true;
 
         /// <summary>
@@ -414,8 +414,8 @@ namespace RVTuk.Revit
         /// <summary>Name of the panel holding the Family and Material Browsers (on the Add-Ins tab).</summary>
         internal const string SetupPanelName = "Setup";
 
-        /// <summary>Internal name of the Topo Tools push button. It is part of the button's
-        /// command id, which the contextual Topo Tools button posts (see
+        /// <summary>Internal name of the Topo Tools push button, on the Topo Edit panel. It is part
+        /// of the button's command id, which the contextual Topo Tools button posts (see
         /// <see cref="ModifyTabHost"/>).</summary>
         internal const string TopoToolsButtonName = "TopoTools";
 
@@ -482,45 +482,6 @@ namespace RVTuk.Revit
                 panel.AddItem(autoDimBtn);
             }
 
-            if (RegisterTopoTools)
-            {
-                // Topo Tools was meant for Revit's Massing & Site tab. It cannot go there: the API
-                // places custom panels on Add-Ins, on Analyze, or on a tab the add-in creates
-                // itself — nothing else. Autodesk.Revit.UI.Tab naming only AddIns and Analyze is
-                // that same limit seen from the enum. Reaching the real tab needs the unsupported
-                // Autodesk.Windows ribbon, which Autodesk warns may break at any time; not worth a
-                // silently vanishing button in a firm-wide toolkit, so it sits with its siblings.
-                var topoBtn = new PushButtonData(
-                    TopoToolsButtonName,
-                    "Topo\nTools",
-                    assemblyPath,
-                    typeof(TopoStartCommand).FullName!)
-                {
-                    ToolTip = "Select a toposolid or floor, then press: draw topo lines and set their heights on the lines"
-                };
-                topoBtn.LargeImage = TopoIcons.TopoTools(32);
-                topoBtn.Image      = TopoIcons.TopoTools(16);
-
-                panel.AddItem(topoBtn);
-
-                // The converter that used to be the pane's ⇄ button; acts on the selection.
-                if (RegisterFloorTopoConvert)
-                {
-                    var convertBtn = new PushButtonData(
-                        FloorTopoConvertButtonName,
-                        "Floor ⇄\nTopo",
-                        assemblyPath,
-                        typeof(FloorTopoConvertCommand).FullName!)
-                    {
-                        ToolTip = "Convert the selected floors to toposolids and the selected toposolids to floors, keeping their shape"
-                    };
-                    convertBtn.LargeImage = TopoIcons.FloorTopo(32);
-                    convertBtn.Image      = TopoIcons.FloorTopo(16);
-
-                    panel.AddItem(convertBtn);
-                }
-            }
-
             if (RegisterWallFinishes)
             {
                 var wallFinishesBtn = new PushButtonData(
@@ -576,7 +537,7 @@ namespace RVTuk.Revit
 
             // The Topo Edit session's panel: created hidden right after the RVTuk panel (the
             // ribbon API only appends), shown while a session is open.
-            if (RegisterTopoTools) TopoEditPanel.Create(app, assemblyPath);
+            if (RegisterTopoTools) TopoEditPanel.Create(app, assemblyPath, RegisterFloorTopoConvert);
 
             // Setup: the office library's browsers, after Topo Edit so that hidden panel stays
             // beside RVTuk, with the Keynote Editor.

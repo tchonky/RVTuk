@@ -9,17 +9,17 @@ pane.
 
 ## The workflow
 
-1. **Select** one toposolid or one floor in a plan view. The Topo Tools button is on the RVTuk panel
-   (Add-Ins tab). It is also on the Modify tab, alone, while exactly one toposolid (not a
-   subdivision) is selected. A floor starts its session from the RVTuk panel. Floor ⇄ Topo is on
-   the RVTuk panel only.
-2. **Press Topo Tools.** A temporary **Topo Edit** panel appears on the Add-Ins tab, and the ribbon
-   switches to that tab once. At the panel's left end **Cancel** (✗) sits above **Accept** (✓),
-   icons only (the tooltips name them). Then a stack of three small rows: **Draw Lines**, **Pick
-   Lines** (a split button: its own click is Pick Lines, its menu also holds **Pick in Steps**) and
-   the **Height** box (labelled "H=", 105 px wide); then **Update**, a split button whose own
-   click updates the heights and whose menu holds **Heights** and **Labels** (Labels is the former
-   Height Labels button). During the session the same panel also shows on the Modify tab, whatever is
+1. **Select** one toposolid or one floor in a plan view. The Topo Tools button then shows, alone,
+   on the Modify tab: since 2026-12-15 (Daniel) that is the only way to start a session, because
+   Topo Tools itself sits on the Topo Edit panel, which shows only during one. If AdWindows fails
+   and the Modify tab is switched off, no session can start until Revit is restarted.
+2. **Press Topo Tools.** The **Topo Edit** panel appears on the Add-Ins tab, and the ribbon
+   switches to that tab once. Left to right (Daniel's layout from the ribbon mock, 2026-12-15):
+   **Topo Tools**, **Draw Lines**, **Pick Lines** (a menu holding Pick Lines and **Pick in
+   Steps**), a stack of the **Height** box (labelled "H=", 105 px wide), **Update** and **Rewrite
+   Labels** (the former Height Labels), then **Floor ⇄ Topo**, and at the right end **Accept** (✓)
+   above **Cancel** (✗), icons only (the tooltips name them).
+   During the session the same panel also shows on the Modify tab, whatever is
    selected (see "Why the Modify tab needs AdWindows"). Pressing Topo Tools again during a session
    asks: "Topo Edit is open on Toposolid 123 in Site Plan." **Go to it** opens that view and
    selects that element. **Accept it** does what ✓ does, **Cancel it** what ✗ does; then, if one
@@ -409,7 +409,7 @@ To check the fail-safe, an empty file in `%LOCALAPPDATA%\RVTuk\`, looked for whe
 switches a part off for that Revit session: `topo-modify-tab-off` the whole part (row 69),
 `topo-modify-copy-off` only the copy (row 70). Delete the file afterwards.
 
-**Status:** registered on the RVTuk panel on the Add-Ins tab, gated by `RegisterTopoTools` in
+**Status:** registered on the Topo Edit panel on the Add-Ins tab (the RVTuk panel until 2026-12-15), gated by `RegisterTopoTools` in
 `src/RVTuk.Revit/Application.cs` (on). The Massing & Site tab is impossible and verified so in
 Revit 2024: the API places custom panels only on Add-Ins, on Analyze, or on a tab the add-in creates
 itself. Revit 2024–2027 — `Toposolid` does not exist in 2023, so KKarea never ships it. **The
@@ -419,14 +419,12 @@ Revit: its probe ran on a throwaway build (Revit 2024, 2026-11-18). The outline 
 2026-11-19 is built, with Core tests on all three frameworks, but not yet checked in Revit (rows
 86–108).
 
-**Names:** code `TopoTools`; ribbon buttons "Topo Tools" and "Floor ⇄ Topo" (RVTuk panel, internal
-names `TopoTools` and `FloorTopoConvert`); panel `Topo Edit` (`TopoCancel`, `TopoAccept`,
-`TopoDrawLines`, the split button `TopoPickMenu` holding `TopoPick` and `TopoPickSteps`,
-`TopoHeight`, the split button `TopoUpdateMenu` holding `TopoUpdate`
-and `TopoHeightLabels`; Autodesk.Windows source Id
+**Names:** code `TopoTools`; panel `Topo Edit` (`TopoTools`, `TopoDrawLines`, the pulldown
+`TopoPickMenu` holding `TopoPick` and `TopoPickSteps`, `TopoHeight`, `TopoUpdate`,
+`TopoHeightLabels` ("Rewrite Labels"), `FloorTopoConvert`, `TopoAccept`, `TopoCancel`; Autodesk.Windows source Id
 `CustomCtrl_%Add-Ins%Topo Edit`, command ids `CustomCtrl_%CustomCtrl_%Add-Ins%Topo Edit%` + the
 button's name); Modify-tab shortcut panel `RVTuk_ContextualTopoTools` (AdWindows, posting only the
-RVTuk panel's Topo Tools command); the Modify-tab copy of Topo Edit shares Topo Edit's source, so
+Topo Edit panel's Topo Tools command); the Modify-tab copy of Topo Edit shares Topo Edit's source, so
 it has the same source Id and the same buttons; line style `_DP-Topo Line`; text type
 `_DP-Topo Height`; schemas `RVTukTopoHeightTextLink`, `RVTukTopoToolsPointLedger`,
 `RVTukTopoToolsOutlineHeights` (GUID `cca5f35d-98c8-466c-9175-4d51afe00df1`, field `CornersByXy`); updater

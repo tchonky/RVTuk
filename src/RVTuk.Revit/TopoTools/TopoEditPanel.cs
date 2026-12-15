@@ -27,9 +27,9 @@ namespace RVTuk.Revit.TopoTools
     /// itself on <see cref="TopoSession.Ended"/>, so every way a session ends — Accept, Cancel,
     /// the document closing, switching document — takes the panel with it.
     ///
-    /// Cancel (✗) above Accept (✓) at its left end, as Revit's own Mode panel has them, then a
-    /// stack of Draw Lines, Pick Lines and the Height box, then the Update split button (Heights,
-    /// the default, and Labels). The API makes ✗ and ✓ as small buttons that show their text; the
+    /// Topo Tools, Draw Lines, the Pick Lines menu (Pick Lines, Pick in Steps), a stack of the
+    /// Height box, Update and Rewrite Labels, Floor ⇄ Topo, then Accept (✓) above Cancel (✗) at its
+    /// right end (Daniel's layout, 2026-12-15). The API makes ✗ and ✓ as small buttons that show their text; the
     /// first <see cref="Show"/> makes them icons only through the unsupported Autodesk.Windows
     /// ribbon, gives the folded panel the Topo Tools icon, and gives the Height box its "H="
     /// label and keeps text typed in it when the box loses focus. If that fails, the API's look
@@ -75,40 +75,29 @@ namespace RVTuk.Revit.TopoTools
         /// <summary>Internal name of the Height box: part of its Autodesk.Windows Id.</summary>
         private const string HeightName = "TopoHeight";
 
-        public static void Create(UIControlledApplication app, string assemblyPath)
+        public static void Create(UIControlledApplication app, string assemblyPath, bool withFloorTopo)
         {
             var panel = app.CreateRibbonPanel(PanelName);
 
-            // Added first, so the stack sits at the panel's left end; its first item is the top row.
-            bool dark = IsDarkTheme();
-            var stack = panel.AddStackedItems(
-                Button<TopoCancelCommand>(CancelName, "Cancel", assemblyPath,
-                    "Close the session: delete the lines and texts it made and put changed heights back",
-                    size => TopoIcons.Cancel(size, dark)),
-                Button<TopoAcceptCommand>(AcceptName, "Accept", assemblyPath,
-                    "Apply the topo lines and close the session; lines and heights stay in the view",
-                    size => TopoIcons.Accept(size, dark)));
-            _cancelButton = (PushButton)stack[0];
-            _acceptButton = (PushButton)stack[1];
+            // Daniel's layout from the ribbon mock (2026-12-15): Topo Tools, Draw Lines, the Pick
+            // Lines menu, a stack of the Height box, Update and Rewrite Labels, Floor ⇄ Topo, and
+            // a stack of Accept above Cancel at the right end. The panel shows only during a
+            // session, so a session starts from ModifyTabHost's Topo Tools button on the Modify tab.
+            panel.AddItem(Button<TopoStartCommand>(Application.TopoToolsButtonName, "Topo\nTools", assemblyPath,
+                "Select a toposolid or floor, then press: draw topo lines and set their heights on the lines",
+                TopoIcons.TopoTools));
 
-            // A stack of three small rows: Draw Lines, Pick Lines, the Height box.
-            var height = new TextBoxData(HeightName)
+            panel.AddItem(Button<DrawTopoLinesCommand>("TopoDrawLines", "Draw\nLines", assemblyPath,
+                "Start Revit's Detail Line tool in the session's view, opening it first if needed: every line drawn there becomes a topo line with a height text",
+                TopoIcons.DrawLines));
+
+            // Pick Lines: a menu, so a click opens it; Pick in Steps goes one step from the line before.
+            var pick = (PulldownButton)panel.AddItem(new PulldownButtonData("TopoPickMenu", "Pick\nLines")
             {
-                ToolTip = "Height for the selected topo lines and for Pick, in metres. Type a height and press Enter " +
-                          "to give it to the selected lines, or +0.5 / -0.5 to raise or lower each from its own " +
-                          "height (=-3.20 sets a height below zero). What you type stays, for Pick or the next Enter; " +
-                          "clear the box to see the selected line's height. Update moves the points.",
-            };
-            var rows = panel.AddStackedItems(
-                Button<DrawTopoLinesCommand>("TopoDrawLines", "Draw Lines", assemblyPath,
-                    "Start Revit's Detail Line tool in the session's view, opening it first if needed: every line drawn there becomes a topo line with a height text",
-                    TopoIcons.DrawLines),
-                new SplitButtonData("TopoPickMenu", "Pick Lines"),
-                height);
-
-            // Pick Lines: its own click moves each clicked line from its own height; its menu also
-            // holds Pick in Steps, where each clicked line goes one step from the line before.
-            var pick = (SplitButton)rows[1];
+                ToolTip = "Pick Lines or Pick in Steps: click topo lines to give them what the Height box holds",
+                LargeImage = TopoIcons.Pick(32),
+                Image = TopoIcons.Pick(16),
+            });
             pick.AddPushButton(Button<PickHeightCommand>("TopoPick", "Pick Lines", assemblyPath,
                 "Click topo lines one by one to do what the Height box holds: 43 gives each the height 43.00, " +
                 "+0.1 raises it 10 cm on every click, -0.1 lowers it. Lines selected first get it straight away. " +
@@ -119,9 +108,24 @@ namespace RVTuk.Revit.TopoTools
                 "then each next line you click takes the height of the line before plus the step. " +
                 "One line selected first is the start. Esc to finish.",
                 TopoIcons.PickSteps));
-            pick.IsSynchronizedWithCurrentItem = false;
 
-            var heightBox = (TextBox)rows[2];
+            var height = new TextBoxData(HeightName)
+            {
+                ToolTip = "Height for the selected topo lines and for Pick, in metres. Type a height and press Enter " +
+                          "to give it to the selected lines, or +0.5 / -0.5 to raise or lower each from its own " +
+                          "height (=-3.20 sets a height below zero). What you type stays, for Pick or the next Enter; " +
+                          "clear the box to see the selected line's height. Update moves the points.",
+            };
+            var rows = panel.AddStackedItems(
+                height,
+                Button<TopoUpdateCommand>("TopoUpdate", "Update", assemblyPath,
+                    "Apply the topo lines and their heights to the toposolid or floor being edited, and stay in the session",
+                    TopoIcons.Update),
+                Button<HeightLabelsCommand>("TopoHeightLabels", "Rewrite Labels", assemblyPath,
+                    "Give every topo line in the session's view a height text at its middle, and re-centre the existing ones",
+                    TopoIcons.HeightLabels));
+
+            var heightBox = (TextBox)rows[0];
             heightBox.PromptText = "Height (m)";
             heightBox.ShowImageAsButton = false;
             heightBox.SelectTextOnFocus = true;
@@ -129,16 +133,22 @@ namespace RVTuk.Revit.TopoTools
             heightBox.Value = "";
             heightBox.EnterPressed += OnHeightEntered;
 
-            // Update: Heights is the button's own click (it never switches to the last used one);
-            // Labels is in its menu.
-            var update = (SplitButton)panel.AddItem(new SplitButtonData("TopoUpdateMenu", "Update"));
-            update.AddPushButton(Button<TopoUpdateCommand>("TopoUpdate", "Heights", assemblyPath,
-                "Apply the topo lines and their heights to the toposolid or floor being edited, and stay in the session",
-                TopoIcons.Update));
-            update.AddPushButton(Button<HeightLabelsCommand>("TopoHeightLabels", "Labels", assemblyPath,
-                "Give every topo line in the session's view a height text at its middle, and re-centre the existing ones",
-                TopoIcons.HeightLabels));
-            update.IsSynchronizedWithCurrentItem = false;
+            // The converter acts on the selection; it never needs a session of its own.
+            if (withFloorTopo)
+                panel.AddItem(Button<FloorTopoConvertCommand>(Application.FloorTopoConvertButtonName, "Floor ⇄\nTopo", assemblyPath,
+                    "Convert the selected floors to toposolids and the selected toposolids to floors, keeping their shape",
+                    TopoIcons.FloorTopo));
+
+            bool dark = IsDarkTheme();
+            var stack = panel.AddStackedItems(
+                Button<TopoAcceptCommand>(AcceptName, "Accept", assemblyPath,
+                    "Apply the topo lines and close the session; lines and heights stay in the view",
+                    size => TopoIcons.Accept(size, dark)),
+                Button<TopoCancelCommand>(CancelName, "Cancel", assemblyPath,
+                    "Close the session: delete the lines and texts it made and put changed heights back",
+                    size => TopoIcons.Cancel(size, dark)));
+            _acceptButton = (PushButton)stack[0];
+            _cancelButton = (PushButton)stack[1];
 
             panel.Visible = false;
 
@@ -240,7 +250,7 @@ namespace RVTuk.Revit.TopoTools
         /// Makes ✗ and ✓ icons only, as Revit's own Mode panel has them: Large with the text hidden,
         /// still horizontal (never vertical), so the two rows show the 32 px icons in the height of
         /// one large button. Then, in a try of its own, gives the folded panel the Topo Tools icon
-        /// instead of its first one, the ✗. Both go through the unsupported Autodesk.Windows
+        /// instead of its first one (Topo Tools too, since 2026-12-15). Both go through the unsupported Autodesk.Windows
         /// ribbon, so this never throws: nothing is changed unless the panel is laid out as the API
         /// builds it, and a failure puts the text back and logs one line. A failure of the folded
         /// icon logs its own line and leaves the stack's look alone. It reaches no Autodesk.Windows
@@ -291,9 +301,9 @@ namespace RVTuk.Revit.TopoTools
         }
 
         /// <summary>
-        /// Finds ✗ and ✓ on the Add-Ins tab by Id and checks that their panel is laid out as the API
-        /// builds it: its source Id is ours, and its first item is the stack [Cancel, row break,
-        /// Accept], both with a large image. Null when all of that holds; otherwise what does not,
+        /// Finds ✓ and ✗ on the Add-Ins tab by Id and checks that their panel is laid out as the API
+        /// builds it: its source Id is ours, and it holds the stack [Accept, row break, Cancel],
+        /// both with a large image. Null when all of that holds; otherwise what does not,
         /// with both buttons null.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -311,13 +321,15 @@ namespace RVTuk.Revit.TopoTools
             if (!ReferenceEquals(cancelPanel, acceptPanel) || cancelPanel.Source?.Id != PanelSourceId)
                 return $"the buttons are not both on the panel \"{PanelSourceId}\"";
 
-            var items = cancelPanel.Source.Items;
-            var rows = items.Count > 0 && items[0] is AwRibbonRowPanel stack ? stack.Items : null;
-            if (rows == null || rows.Count != 3
-                || !ReferenceEquals(rows[0], foundCancel)
+            // The stack is the panel's last item since 2026-12-15 (Accept above Cancel); look for
+            // it among the panel's items rather than by position.
+            var rows = cancelPanel.Source.Items.OfType<AwRibbonRowPanel>()
+                .Select(stack => stack.Items)
+                .FirstOrDefault(r => r.Count == 3 && ReferenceEquals(r[0], foundAccept));
+            if (rows == null
                 || rows[1] is not AwRibbonRowBreak
-                || !ReferenceEquals(rows[2], foundAccept))
-                return "the panel does not start with the stack [Cancel, row break, Accept]";
+                || !ReferenceEquals(rows[2], foundCancel))
+                return "the panel has no stack [Accept, row break, Cancel]";
 
             if (foundCancel.LargeImage == null || foundAccept.LargeImage == null)
                 return "a button has no large image";
