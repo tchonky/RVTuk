@@ -444,10 +444,20 @@ namespace RVTuk.Revit
             return File.Exists(candidate) ? Assembly.LoadFrom(candidate) : null;
         }
 
+        /// <summary>"1.0.0 a1b2c3d": AddInVersion from addin.props and the commit it was built from.</summary>
+        internal static string VersionText()
+        {
+            string v = typeof(Application).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
+            int plus = v.IndexOf('+');
+            return plus < 0 ? v : v.Substring(0, plus) + " " + v.Substring(plus + 1, Math.Min(7, v.Length - plus - 1));
+        }
+
         private static void CreateRibbon(UIControlledApplication app)
         {
             string assemblyPath = Assembly.GetExecutingAssembly().Location;
             RibbonPanel panel = app.CreateRibbonPanel(RibbonPanelName);
+            // The title only: button ids keep the panel's name, so the Modify-tab lookups still match.
+            panel.Title = RibbonPanelName + " " + VersionText();
 
             var areaBtn = new PushButtonData(
                 "AreaCalc",
