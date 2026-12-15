@@ -93,13 +93,14 @@ namespace RVTuk.Revit.MaterialBrowser.Commands
                     r.NewLineLook = new PatternSlot { PatternId = (pattern?.Id ?? LinePatternElement.GetSolidPatternId()).Value, Colour = style?.Colour };
                 }
                 var vm = new MaterialBrowserViewModel(materials, fills, linePatterns, lineStyles,
-                    config.MaterialBrowserFields, canWriteDb, note, library);
+                    config.MaterialBrowserFields, canWriteDb, note, library) { ShowLibrary = config.MaterialBrowserShowLibrary };
                 var window = new MaterialBrowserWindow(vm);
                 new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
                 bool ok = window.ShowDialog() == true;
                 // The Configuration tab is a preference of this PC, kept whether or not the edits are.
                 config = ConfigManager.LoadConfig();
                 config.MaterialBrowserFields = vm.FieldSettingsToSave.ToList();
+                config.MaterialBrowserShowLibrary = vm.ShowLibrary;
                 ConfigManager.SaveConfig(config);
                 if (!ok) return Result.Cancelled;
 
