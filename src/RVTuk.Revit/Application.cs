@@ -29,7 +29,7 @@ using RVTuk.Revit.TopoTools.Commands;
 using RVTuk.Revit.RoomFloors.Commands;
 using RVTuk.Revit.RoofHeights;
 using RVTuk.Revit.WallFinishes.Commands;
-using RVTuk.Revit.KeynoteEditor.Commands;
+using RVTuk.Revit.AssemblyCodeEditor.Commands;
 using RVTuk.Revit.MaterialBrowser.Commands;
 
 namespace RVTuk.Revit
@@ -114,10 +114,10 @@ namespace RVTuk.Revit
         private static readonly bool RegisterMaterialBrowser = true;
 
         /// <summary>
-        /// Keynote Editor: the office keynote file in the library's .Template folder, and the keys
-        /// the project uses that it lacks. In the Setup panel's slide-out until checked in Revit.
+        /// Assembly Code Editor: the office assembly code file in the library's .Template folder, and the codes
+        /// the project's types use that it lacks. In the Setup panel's slide-out until checked in Revit.
         /// </summary>
-        private static readonly bool RegisterKeynoteEditor = true;
+        private static readonly bool RegisterAssemblyCodeEditor = true;
 
         /// <summary>
         /// Material Legend: the "4-TE_1WP – Walls"… legend views, a block per KK_ material the model
@@ -565,7 +565,7 @@ namespace RVTuk.Revit
             if (RegisterTopoTools) TopoEditPanel.Create(app, assemblyPath, RegisterFloorTopoConvert);
 
             // Setup: the office library's browsers, after Topo Edit so that hidden panel stays
-            // beside RVTuk, with the Keynote Editor.
+            // beside RVTuk, with the Assembly Code Editor.
             RibbonPanel setupPanel = app.CreateRibbonPanel(SetupPanelName);
 
             var browseBtn = new PushButtonData(
@@ -613,23 +613,23 @@ namespace RVTuk.Revit
                 setupPanel.AddItem(legendBtn);
             }
 
-            // The slide-out, as on the RVTuk panel: the Keynote Editor until it is checked in Revit.
+            // The slide-out, as on the RVTuk panel: the Assembly Code Editor until it is checked in Revit.
             setupPanel.AddSlideOut();
 
-            if (RegisterKeynoteEditor)
+            if (RegisterAssemblyCodeEditor)
             {
-                var keynoteBtn = new PushButtonData(
-                    "KeynoteEditor",
-                    "Keynote\nEditor",
+                var codeBtn = new PushButtonData(
+                    "AssemblyCodeEditor",
+                    "Assembly\nCode Editor",
                     assemblyPath,
-                    typeof(KeynoteEditorCommand).FullName!)
+                    typeof(AssemblyCodeEditorCommand).FullName!)
                 {
-                    ToolTip = "Edit the office keynote file, and fix this project's keynotes that are not in it."
+                    ToolTip = "Edit the office assembly codes, and fix this project's types whose code is not in the office file."
                 };
-                keynoteBtn.LargeImage = CreateKeynoteEditorIcon(32);
-                keynoteBtn.Image      = CreateKeynoteEditorIcon(16);
+                codeBtn.LargeImage = CreateAssemblyCodeEditorIcon(32);
+                codeBtn.Image      = CreateAssemblyCodeEditorIcon(16);
 
-                setupPanel.AddItem(keynoteBtn);
+                setupPanel.AddItem(codeBtn);
             }
 
             if (!RegisterNeoProperties) return;
@@ -744,7 +744,7 @@ namespace RVTuk.Revit
             return bmp;
         }
 
-        private static BitmapSource CreateKeynoteEditorIcon(int size)
+        private static BitmapSource CreateAssemblyCodeEditorIcon(int size)
         {
             var dv = new DrawingVisual();
             using (var ctx = dv.RenderOpen())
@@ -753,7 +753,7 @@ namespace RVTuk.Revit
                 ctx.DrawRectangle(new SolidColorBrush(WpfColor.FromRgb(0x25, 0x25, 0x26)), null,
                     new Rect(0, 0, s, s));
 
-                // A keynote tag (a square with a key in it) on a leader, over a three-line list.
+                // A code tag (a square with a key in it) on a leader, over a three-line list.
                 var white = new Pen(new SolidColorBrush(WpfColor.FromRgb(0xF0, 0xF0, 0xF0)), Math.Max(1, s * 0.06));
                 white.Freeze();
                 var blue = new Pen(new SolidColorBrush(WpfColor.FromRgb(0x3C, 0x9C, 0xFF)), Math.Max(1, s * 0.07));

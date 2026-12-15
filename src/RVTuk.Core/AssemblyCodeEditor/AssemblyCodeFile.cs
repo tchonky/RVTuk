@@ -3,78 +3,100 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using RVTuk.Core.Shared.Config;
 
-namespace RVTuk.Core.KeynoteEditor
+namespace RVTuk.Core.AssemblyCodeEditor
 {
-    /// <summary>One line of a Revit keynote file: key, text and the key of the heading it sits under.</summary>
-    public sealed class Keynote
+    /// <summary>One code of the file, with the code of the heading it sits under.</summary>
+    public sealed class AssemblyCode
     {
         public string Key { get; set; } = "";
         public string Text { get; set; } = "";
         /// <summary>The parent's key; empty at the top level.</summary>
         public string Parent { get; set; } = "";
+        /// <summary>The Revit category id Autodesk's file gives some codes; kept, never edited.</summary>
+        public string Category { get; set; } = "";
     }
 
     /// <summary>
-    /// The office keynote file, as Revit's KeynoteTable reads it: one keynote a line, key TAB text
-    /// TAB parent. Lines that are not keynotes (blank, comments) are kept and written back first.
-    /// The file is written back in the encoding it was read in, so Revit keeps reading it as before.
+    /// The office assembly code file, as Revit's AssemblyCodeTable reads it: one code a line, code TAB
+    /// description TAB level (1 to 5) TAB category id. The file names no parents: a code sits under the
+    /// nearest line above it with a lower level, so it is always written heading first, then what it
+    /// holds. Lines that are not codes (comments) are kept and written back first. The file is written
+    /// back in the encoding it was read in.
     /// </summary>
-    public sealed class KeynoteFile
+    public sealed class AssemblyCodeFile
     {
         public const string FolderName = ".Template";
-        public const string FileName = "KK_Keynotes.txt";
+        public const int MaxLevel = 5;
+        public const string FileName = "KK_AssemblyCodes.txt";
 
-        public List<Keynote> Keynotes { get; } = new List<Keynote>();
-        /// <summary>Lines that are not keynotes, kept verbatim.</summary>
+        public List<AssemblyCode> Codes { get; } = new List<AssemblyCode>();
+        /// <summary>Lines that are not codes, kept verbatim.</summary>
         public List<string> Other { get; } = new List<string>();
         public Encoding Encoding { get; private set; } = Encoding.Unicode;
 
-        /// <summary>The library's .Template folder, or null when no library is known.</summary>
-        public static string? FolderFor(string? libraryFolder) =>
-            string.IsNullOrWhiteSpace(libraryFolder) ? null : Path.Combine(libraryFolder, FolderName);
+        /// <summary>
+        /// The one place the file lives: the office library's .Template folder on ACC. Fixed on
+        /// purpose (Daniel, 2026-12-15), so not even the Family Browser's library setting moves it.
+        /// </summary>
+        public static string Folder => Path.Combine(AppConfig.DefaultLibraryFolderPath, FolderName);
 
         /// <summary>
         /// A new file is UTF-16 with a byte order mark, which Revit reads with Hebrew intact.
         /// </summary>
         public static void CreateEmpty(string path) => File.WriteAllText(path, "", Encoding.Unicode);
 
-        public static KeynoteFile Read(string path) => Parse(File.ReadAllBytes(path));
+        public static AssemblyCodeFile Read(string path) => Parse(File.ReadAllBytes(path));
 
-        public static KeynoteFile Parse(byte[] bytes)
+        public static AssemblyCodeFile Parse(byte[] bytes)
         {
-            var file = new KeynoteFile { Encoding = Detect(bytes) };
+            var file = new AssemblyCodeFile { Encoding = Detect(bytes) };
             var text = file.Encoding.GetString(bytes);
             if (text.Length > 0 && text[0] == '﻿') text = text.Substring(1);
+            var above = new Stack<(int Level, string Key)>();
             foreach (var raw in text.Split('\n'))
             {
                 var line = raw.TrimEnd('\r');
                 var parts = line.Split('\t');
                 if (parts.Length < 2 || parts[0].Trim().Length == 0 || line.TrimStart().StartsWith("#"))
                 {
-                    if (line.Length > 0) file.Other.Add(line);
+                    if (line.Trim().Length > 0) file.Other.Add(line);
                     continue;
                 }
-                file.Keynotes.Add(new Keynote
+                var key = parts[0].Trim();
+                // A line without a level still shows, at the top, where it can be moved.
+                if (parts.Length < 3 || !int.TryParse(parts[2].Trim(), out int level)) level = 1;
+                while (above.Count > 0 && above.Peek().Level >= level) above.Pop();
+                file.Codes.Add(new AssemblyCode
                 {
-                    Key = parts[0].Trim(),
+                    Key = key,
                     Text = parts[1],
-                    Parent = parts.Length > 2 ? parts[2].Trim() : "",
+                    Parent = above.Count > 0 ? above.Peek().Key : "",
+                    Category = parts.Length > 3 ? parts[3].Trim() : "",
                 });
+                above.Push((level, key));
             }
             return file;
         }
 
+        /// <summary>Refuses a list with a <see cref="Problem"/>: its codes would be lost from the tree.</summary>
         public byte[] ToBytes()
         {
+            if (Problem(Codes) is { } problem) throw new InvalidOperationException(problem);
             var sb = new StringBuilder();
             foreach (var o in Other) sb.Append(o).Append("\r\n");
-            foreach (var k in Keynotes)
+            var inside = Codes.ToLookup(c => c.Parent, StringComparer.Ordinal);
+            void Append(string parent, int level)
             {
-                sb.Append(k.Key).Append('\t').Append(Clean(k.Text));
-                if (k.Parent.Length > 0) sb.Append('\t').Append(k.Parent);
-                sb.Append("\r\n");
+                foreach (var c in inside[parent].OrderBy(c => c.Key, Comparer<string>.Create(CompareKeys)))
+                {
+                    sb.Append(c.Key).Append('\t').Append(Clean(c.Text)).Append('\t').Append(level)
+                        .Append('\t').Append(c.Category).Append("\r\n");
+                    Append(c.Key, level + 1);
+                }
             }
+            Append("", 1);
             var body = Encoding.GetBytes(sb.ToString());
             return Encoding.GetPreamble().Concat(body).ToArray();
         }
@@ -107,26 +129,27 @@ namespace RVTuk.Core.KeynoteEditor
 
         /// <summary>
         /// Why the list cannot be written, or null: every key present and unique, every parent a key
-        /// in the list, and no keynote inside itself.
+        /// in the list, no code inside itself, and no more levels than Revit reads.
         /// </summary>
-        public static string? Problem(IReadOnlyList<Keynote> keynotes)
+        public static string? Problem(IReadOnlyList<AssemblyCode> codes)
         {
             var keys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var k in keynotes)
+            foreach (var k in codes)
             {
-                if (k.Key.Trim().Length == 0) return "A keynote has no key.";
-                if (k.Key.Contains('\t')) return $"Key {k.Key} holds a tab.";
-                if (!keys.Add(k.Key)) return $"Key {k.Key} is used twice.";
+                if (k.Key.Trim().Length == 0) return "A line has no code.";
+                if (k.Key.Contains('\t')) return $"Code {k.Key} holds a tab.";
+                if (!keys.Add(k.Key)) return $"Code {k.Key} is used twice.";
             }
-            var parent = keynotes.ToDictionary(k => k.Key, k => k.Parent, StringComparer.Ordinal);
-            foreach (var k in keynotes)
+            var parent = codes.ToDictionary(k => k.Key, k => k.Parent, StringComparer.Ordinal);
+            foreach (var k in codes)
                 if (k.Parent.Length > 0 && !keys.Contains(k.Parent)) return $"{k.Key} is under {k.Parent}, which is not in the file.";
             // Every parent is a key now, so the walk up never leaves the list.
-            foreach (var k in keynotes)
+            foreach (var k in codes)
             {
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 for (var p = k.Parent; p.Length > 0; p = parent[p])
                     if (!seen.Add(p) || p == k.Key) return $"{k.Key} is inside itself.";
+                if (seen.Count >= MaxLevel) return $"{k.Key} is on level {seen.Count + 1}; Revit reads {MaxLevel} levels at most.";
             }
             return null;
         }

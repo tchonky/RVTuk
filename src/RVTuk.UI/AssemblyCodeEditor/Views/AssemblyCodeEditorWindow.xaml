@@ -1,9 +1,9 @@
-<Window x:Class="RVTuk.UI.KeynoteEditor.Views.KeynoteEditorWindow"
+<Window x:Class="RVTuk.UI.AssemblyCodeEditor.Views.AssemblyCodeEditorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:theme="clr-namespace:RVTuk.UI.Shared.Themes"
-        xmlns:vm="clr-namespace:RVTuk.UI.KeynoteEditor.ViewModels"
-        Title="RVTuk — Keynote Editor"
+        xmlns:vm="clr-namespace:RVTuk.UI.AssemblyCodeEditor.ViewModels"
+        Title="RVTuk — Assembly Code Editor"
         Width="1100" Height="720" MinWidth="760" MinHeight="420"
         WindowStartupLocation="CenterScreen" ShowInTaskbar="False">
 
@@ -23,10 +23,10 @@
         <!-- Search, the changes, OK and Cancel -->
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <TextBox DockPanel.Dock="Left" Width="240" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
-                     ToolTip="Search keys and texts, word by word"/>
+                     ToolTip="Search codes and descriptions, word by word"/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="OK" IsDefault="True" MinWidth="80" Margin="0,0,6,0" Click="Ok_Click"
-                        ToolTip="Write the keynote file, then fix this project's elements as one undo step"/>
+                        ToolTip="Write the assembly code file, then fix this project's types as one undo step"/>
                 <Button Content="Cancel" IsCancel="True" MinWidth="80"/>
             </StackPanel>
             <TextBlock Margin="12,0" VerticalAlignment="Center" Cursor="Hand" TextDecorations="Underline"
@@ -40,7 +40,7 @@
         </Border>
 
         <TabControl>
-            <TabItem Header="Keynotes">
+            <TabItem Header="Assembly codes">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -58,7 +58,7 @@
                             </Style>
                         </TreeView.ItemContainerStyle>
                         <TreeView.ItemTemplate>
-                            <HierarchicalDataTemplate DataType="{x:Type vm:KeynoteNode}" ItemsSource="{Binding Children}">
+                            <HierarchicalDataTemplate DataType="{x:Type vm:CodeNode}" ItemsSource="{Binding Children}">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding Key}" Width="110" FontWeight="SemiBold">
                                         <TextBlock.Style>
@@ -74,20 +74,20 @@
                                     </TextBlock>
                                     <TextBlock Text="{Binding Text}" MinWidth="320" Margin="8,0"/>
                                     <TextBlock Text="{Binding UsedLabel}" Foreground="{StaticResource Brush.TextMuted}"
-                                               ToolTip="Elements in this project using it"/>
+                                               ToolTip="Types in this project using it"/>
                                 </StackPanel>
                             </HierarchicalDataTemplate>
                         </TreeView.ItemTemplate>
                     </TreeView>
 
-                    <!-- The selected keynote -->
+                    <!-- The selected code -->
                     <StackPanel Grid.Column="1" Margin="12,0,0,0">
-                        <TextBlock Text="Choose a keynote." Foreground="{StaticResource Brush.TextMuted}"
+                        <TextBlock Text="Choose a code." Foreground="{StaticResource Brush.TextMuted}"
                                    Visibility="{Binding NoSelection, Converter={StaticResource Visible}}"/>
                         <StackPanel Visibility="{Binding HasSelection, Converter={StaticResource Visible}}" IsEnabled="{Binding CanEdit}">
-                            <TextBlock Text="Key" Foreground="{StaticResource Brush.TextMuted}"/>
+                            <TextBlock Text="Code" Foreground="{StaticResource Brush.TextMuted}"/>
                             <TextBox Text="{Binding Selected.Key, UpdateSourceTrigger=LostFocus}" Margin="0,2,0,8"/>
-                            <TextBlock Text="Text" Foreground="{StaticResource Brush.TextMuted}"/>
+                            <TextBlock Text="Description" Foreground="{StaticResource Brush.TextMuted}"/>
                             <TextBox Text="{Binding Selected.Text, UpdateSourceTrigger=PropertyChanged}" Height="80"
                                      TextWrapping="Wrap" AcceptsReturn="False" VerticalScrollBarVisibility="Auto" Margin="0,2,0,8"/>
                             <TextBlock Text="Under" Foreground="{StaticResource Brush.TextMuted}"/>
@@ -98,11 +98,11 @@
                         <TextBlock Text="{Binding SelectedInfo}" TextWrapping="Wrap" Foreground="{StaticResource Brush.TextMuted}" Margin="0,0,0,10"/>
                         <WrapPanel>
                             <Button Content="New inside" Command="{Binding AddInsideCommand}" Margin="0,0,6,6"
-                                    ToolTip="A new keynote under the selected one (at the top level when none is selected)"/>
+                                    ToolTip="A new code under the selected one (at the top level when none is selected)"/>
                             <Button Content="New beside" Command="{Binding AddBesideCommand}" Margin="0,0,6,6"
-                                    ToolTip="A new keynote next to the selected one"/>
+                                    ToolTip="A new code next to the selected one"/>
                             <Button Content="Delete" Command="{Binding DeleteCommand}" Margin="0,0,6,6"
-                                    ToolTip="Delete the selected keynote. A heading must be emptied first."/>
+                                    ToolTip="Delete the selected code. A heading must be emptied first."/>
                         </WrapPanel>
                     </StackPanel>
                 </Grid>
@@ -111,7 +111,7 @@
             <TabItem Header="{Binding MissingHeader}">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="{StaticResource Brush.TextMuted}"
-                               Text="Keynotes that elements in this project use but the keynote file doesn't hold. Change each to a keynote of the file, or clear it. Written on OK."/>
+                               Text="Codes that types in this project use but the assembly code file doesn't hold. Change each to a code of the file, or clear it. Written on OK."/>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Missing}">
                             <ItemsControl.ItemTemplate>
@@ -128,15 +128,15 @@
                                                 <TextBlock Text="{Binding Key}" FontWeight="SemiBold"/>
                                                 <TextBlock Text="{Binding State}" FontSize="11" Foreground="{StaticResource Brush.Success}"/>
                                             </StackPanel>
-                                            <TextBlock Grid.Column="1" Text="{Binding Used, StringFormat={}{0} el.}" VerticalAlignment="Center"
-                                                       Foreground="{StaticResource Brush.TextMuted}" ToolTip="Elements carrying this key"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Used, StringFormat={}{0} types}" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource Brush.TextMuted}" ToolTip="Types carrying this code"/>
                                             <ComboBox Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0"
                                                       ItemsSource="{Binding DataContext.FixChoices, RelativeSource={RelativeSource AncestorType=Window}}"
                                                       DisplayMemberPath="Label" SelectedValuePath="Key" SelectedValue="{Binding ChoiceKey}"
-                                                      ToolTip="Change to this keynote"/>
+                                                      ToolTip="Change to this code"/>
                                             <StackPanel Grid.Column="3" Orientation="Horizontal">
                                                 <Button Content="Clear" Command="{Binding ClearCommand}" Margin="0,0,6,0"
-                                                        ToolTip="Leave these elements without a keynote"/>
+                                                        ToolTip="Leave these types without a code"/>
                                                 <Button Content="Undo" Command="{Binding UndoCommand}"/>
                                             </StackPanel>
                                         </Grid>
