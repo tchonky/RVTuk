@@ -53,6 +53,8 @@ saved (`MaterialLibrary` in Core, `Pattern` in the command).
   (`MaterialBrowserShowLibrary`, on by default; Daniel, 2026-12-14). Until then they showed only while searching.
 - A project material that **differs** from the library's of the same name (class, patterns,
   colours, or a parameter both have) shows **⟲ Sync**: it takes the library's version, on OK.
+  What differs is outlined green, parameter boxes and swatches, with the library's value in the
+  tooltip (Daniel, 2026-12-15).
   The maintainer also gets **⇧ Update**, which puts the project's version in the library at once.
 - A project material the library **lacks** shows **⇪ Suggest this material** (orange): a new file
   in the library's `.Requests\Materials` folder, the same folder rules as the Family Browser's

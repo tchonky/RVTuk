@@ -27,6 +27,20 @@
                 </Style.Triggers>
             </Style>
 
+            <!-- A swatch: outlined when it differs from the library while ⟲ Sync is offered; the tooltip says how. -->
+            <Style x:Key="Swatch" TargetType="Border" BasedOn="{StaticResource Clickable}">
+                <Setter Property="BorderBrush" Value="#3FA58A"/>
+                <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                <Style.Triggers>
+                    <Trigger Property="ToolTip" Value="{x:Null}">
+                        <Setter Property="BorderBrush" Value="Transparent"/>
+                    </Trigger>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
             <!-- The symbol buttons right of a row's parameters; the words are in the tooltip. -->
             <Style x:Key="Act" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Setter Property="Width" Value="40"/>
@@ -54,6 +68,11 @@
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding IsChanged}" Value="True">
                                         <Setter Property="BorderBrush" Value="{StaticResource Brush.UpdateOrange}"/>
+                                    </DataTrigger>
+                                    <!-- ⟲ Sync offered: the boxes that differ from the library, its value on hover. -->
+                                    <DataTrigger Binding="{Binding DiffersFromLibrary}" Value="True">
+                                        <Setter Property="BorderBrush" Value="#3FA58A"/>
+                                        <Setter Property="ToolTip" Value="{Binding LibraryTip}"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
@@ -84,13 +103,15 @@
                         <!-- Cut and Face: click to choose the patterns and colours -->
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <StackPanel Margin="0,0,8,0">
-                                <Border Style="{StaticResource Clickable}" Tag="cut" MouseLeftButtonUp="Swatch_Click">
+                                <Border Style="{StaticResource Swatch}" Tag="cut" MouseLeftButtonUp="Swatch_Click"
+                                        ToolTip="{Binding CutLibraryTip}">
                                     <v:PatternSwatch Width="64" Height="64" Look="{Binding CutLook}"/>
                                 </Border>
                                 <TextBlock Text="Cut" HorizontalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}"/>
                             </StackPanel>
                             <StackPanel Margin="0,0,12,0">
-                                <Border Style="{StaticResource Clickable}" Tag="face" MouseLeftButtonUp="Swatch_Click">
+                                <Border Style="{StaticResource Swatch}" Tag="face" MouseLeftButtonUp="Swatch_Click"
+                                        ToolTip="{Binding SurfaceLibraryTip}">
                                     <v:PatternSwatch Width="64" Height="64" Look="{Binding SurfaceLook}"/>
                                 </Border>
                                 <TextBlock Text="Face" HorizontalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}"/>

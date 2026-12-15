@@ -376,6 +376,25 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         public bool IsReadOnly => !_row.IsEditing;
         public bool IsChanged => _row.Kind == RowKind.Model && (_row.IsNew || _field.Value != _original);
 
+        /// <summary>While ⟲ Sync is offered and this value differs from the library's: "Office library: …", shown as the box's tooltip and outline (Daniel, 2026-12-15).</summary>
+        public string? LibraryTip
+        {
+            get
+            {
+                var lib = _row.OffLibrary?.Fields.FirstOrDefault(f => string.Equals(f.Name, Name, StringComparison.OrdinalIgnoreCase));
+                if (lib == null || (lib.Value ?? "") == (_field.Value ?? "")) return null;
+                return "Office library: " + (string.IsNullOrEmpty(lib.Value) ? "(empty)" : lib.Value);
+            }
+        }
+
+        public bool DiffersFromLibrary => LibraryTip != null;
+
+        internal void RefreshLibrary()
+        {
+            OnPropertyChanged(nameof(LibraryTip));
+            OnPropertyChanged(nameof(DiffersFromLibrary));
+        }
+
         public string Value
         {
             get => _field.Value;
@@ -568,8 +587,25 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
         internal void RefreshActions()
         {
             foreach (var p in new[] { nameof(ShowsEditButtons), nameof(ShowsDownload), nameof(ShowsRequestButtons), nameof(ShowsSync),
-                         nameof(ShowsUpdate), nameof(ShowsSuggest), nameof(ShowsAdd), nameof(ActionHint) })
+                         nameof(ShowsUpdate), nameof(ShowsSuggest), nameof(ShowsAdd), nameof(ActionHint),
+                         nameof(CutLibraryTip), nameof(SurfaceLibraryTip) })
                 OnPropertyChanged(p);
+            foreach (var c in Cells) c.RefreshLibrary();
+            DescriptionCell?.RefreshLibrary();
+        }
+
+        /// <summary>The library's version while ⟲ Sync is offered, else null: what differs from it is outlined.</summary>
+        internal MaterialRecord? OffLibrary => ShowsSync ? _owner.Library?.Find(Current.Name) : null;
+        public string? CutLibraryTip => PatternTip(Current.Cut, OffLibrary?.Cut);
+        public string? SurfaceLibraryTip => PatternTip(Current.Surface, OffLibrary?.Surface);
+
+        private string? PatternTip(PatternPair mine, PatternPair? lib)
+        {
+            if (lib == null || lib.SameAs(mine)) return null;
+            string Slot(PatternSlot p) => (_owner.Fill(p.PatternId)?.Name ?? "<none>")
+                + (p.Colour == null ? "" : $" RGB {p.Colour.R}-{p.Colour.G}-{p.Colour.B}");
+            return "Office library: " + Slot(lib.Foreground)
+                + (_owner.Fill(lib.Background.PatternId) != null ? " over " + Slot(lib.Background) : "");
         }
 
         // ── Patterns ────────────────────────────────────────────────────────
