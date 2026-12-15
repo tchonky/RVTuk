@@ -32,7 +32,7 @@ and re-points or clears the elements. Elements that cannot be changed (in a grou
 else) are counted and keep their keynote.
 
 **Status:** built, Revit 2024–2027, compiled and its Core tests pass, but **not yet checked in Revit**. Behind
-`RegisterKeynoteEditor` in `src/RVTuk.Revit/Application.cs`, hidden in the installer.
+`RegisterKeynoteEditor` in `src/RVTuk.Revit/Application.cs`, in the Setup panel's slide-out.
 
 **Entry point:** `src/RVTuk.Revit/KeynoteEditor/Commands/KeynoteEditorCommand.cs`; the file format
 is `src/RVTuk.Core/KeynoteEditor/KeynoteFile.cs`, the window `src/RVTuk.UI/KeynoteEditor/`.
