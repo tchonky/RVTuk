@@ -58,6 +58,13 @@ namespace RVTuk.Core.FamilyBrowser.Standards
             || (State == RuleState.NameClash && Existing!.Kind != "Shared")
             || CanMakeType;
 
+        /// <summary>Fixable, counting type/instance switches when the maintainer forces them.</summary>
+        public bool IsFixableWith(bool force) => IsFixable || (force && NeedsForce);
+
+        /// <summary>Only Force fixes it: a type/instance switch that may lose values, or another
+        /// shared parameter of the same name, whose GUID projects may schedule or tag by.</summary>
+        public bool NeedsForce => (TypeDiffers && !CanMakeType) || (State == RuleState.NameClash && !IsFixable);
+
         /// <summary>Instance where the standard says type, but a formula drives it, so every
         /// instance holds the same value and making it a type parameter loses nothing (Daniel, 2026-12-14).</summary>
         public bool CanMakeType => TypeDiffers && Existing!.IsInstance && !Rule.IsInstance
@@ -70,7 +77,7 @@ namespace RVTuk.Core.FamilyBrowser.Standards
             var typeNote = CanMakeType
                 ? " It is an instance parameter with a formula; Fix makes it a type parameter, keeping the formula."
                 : TypeDiffers
-                ? $" It is {(Existing!.IsInstance ? "an instance" : "a type")} parameter; the standard says {kind(Rule.IsInstance)}. Reported, never changed."
+                ? $" It is {(Existing!.IsInstance ? "an instance" : "a type")} parameter; the standard says {kind(Rule.IsInstance)}. Reported; Force fix switches it."
                 : "";
             return State switch
             {
@@ -78,7 +85,7 @@ namespace RVTuk.Core.FamilyBrowser.Standards
                 RuleState.WrongGroup => $"In {ParameterStandard.GroupOf(Existing!)}. Fix moves it to {groupLabel}.{typeNote}",
                 RuleState.TypeDiffers => typeNote.TrimStart(),
                 RuleState.NameClash  => Existing!.Kind == "Shared"
-                    ? "Another shared parameter has this name. Left alone."
+                    ? "Another shared parameter (another GUID) has this name. Left alone; Force fix replaces it with the office's."
                     : $"A family parameter has this name. Fix replaces it with the office's shared one in {groupLabel}, keeping its values and formulas.",
                 _ => $"In {groupLabel}, as a {kind(Existing!.IsInstance)} parameter.",
             };
@@ -162,6 +169,9 @@ namespace RVTuk.Core.FamilyBrowser.Standards
         /// <summary>Reopen the saved file to confirm the changes: a batch asks it of its first saved
         /// family only (Daniel, 2026-12-14), as a guard against Revit not keeping a change.</summary>
         public bool Verify { get; set; }
+        /// <summary>Switch type/instance to the standard's even without a formula (Daniel, 2026-12-15);
+        /// the maintainer has been warned it may lose values.</summary>
+        public bool Force { get; set; }
     }
 
     public enum FixOutcome { Saved, Unchanged, Skipped, Failed }

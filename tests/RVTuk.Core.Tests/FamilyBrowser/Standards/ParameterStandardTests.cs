@@ -39,7 +39,7 @@ public class ParameterStandardTests : IDisposable
         Assert.Equal(RuleState.WrongGroup, r.State);
         Assert.True(r.TypeDiffers);
         Assert.True(r.IsFixable);
-        Assert.Contains("never changed", r.Describe("Other"));
+        Assert.Contains("Force fix", r.Describe("Other"));
     }
 
     [Theory]
@@ -69,6 +69,7 @@ public class ParameterStandardTests : IDisposable
         var r = One(Version, new ParameterModel { ParameterName = "_version", Kind = "Shared", Guid = Guid.NewGuid().ToString(), ParamGroup = "Other" });
         Assert.Equal(RuleState.NameClash, r.State);
         Assert.False(r.IsFixable);
+        Assert.True(r.IsFixableWith(force: true));
     }
 
     [Fact]

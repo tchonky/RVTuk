@@ -278,7 +278,8 @@ Mock: artifact `WSoncJAB1xPoiHwKXh7cE3`; built from the 29 Nov draft (`specs/202
   office's shared one (`ReplaceParameter`, Daniel 2026-12-14); makes an instance parameter a type one where the standard
   says type and a formula drives it, so no value is lost (`FamilyManager.MakeType`; Daniel 2026-12-14, for
   `Version`: type with a formula, locked); other type/instance differences and a clash with another
-  shared parameter only reported; saves, deletes the backups the save made, reopens the first saved family
+  shared parameter reported, and changed only with **Force** (a tick beside both Fix buttons, off each time the
+  window opens, and a second warning that data may be lost; Daniel, 2026-12-15); saves, deletes the backups the save made, reopens the first saved family
   of a batch to confirm its changes, stopping the batch if they were not kept (Daniel, 2026-12-14), re-indexes through the rescan. The
   version parameter is `Version` (was `_Version`, Daniel 2026-12-13); both names are read. It is not
   bumped: the load stamp already flags a changed file.

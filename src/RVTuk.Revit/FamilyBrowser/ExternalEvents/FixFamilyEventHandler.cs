@@ -87,12 +87,12 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
 
         /// <summary>Makes an instance parameter with a formula a type one (its formula keeps the
         /// value); otherwise reports the type/instance difference. Found by GUID: a move replaced it.</summary>
-        private static bool FixType(Document doc, RuleResult c, string name, FixResult result)
+        private static bool FixType(Document doc, RuleResult c, string name, FixResult result, bool force)
         {
             var fm = doc.FamilyManager;
             var fp = Guid.TryParse(c.Rule.Guid, out var g) ? fm.get_Parameter(g) : null;
             if (fp == null) return false;
-            if (!c.CanMakeType)
+            if (!c.CanMakeType && !force)
             {
                 result.Lines.Add($"{name} left as {(fp.IsInstance ? "instance" : "type")}");
                 return false;
@@ -101,15 +101,16 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
             sub.Start();
             try
             {
-                fm.MakeType(fp);
+                var toType = fp.IsInstance;
+                if (toType) fm.MakeType(fp); else fm.MakeInstance(fp);
                 sub.Commit();
-                result.Lines.Add($"made {name} a type parameter");
+                result.Lines.Add($"made {name} {(toType ? "a type" : "an instance")} parameter{(c.CanMakeType ? "" : " (forced)")}");
                 return true;
             }
             catch (Exception ex)
             {
                 sub.RollBack();
-                result.Lines.Add($"could not make {name} a type parameter: {ex.Message}");
+                result.Lines.Add($"could not switch {name} between type and instance: {ex.Message}");
                 return false;
             }
         }
@@ -212,25 +213,30 @@ namespace RVTuk.Revit.FamilyBrowser.ExternalEvents
                                     changed = true;
                                 }
                                 else result.Lines.Add($"could not move {name} to {GroupLabel(target)}, left in {c.Existing!.ParamGroup}");
-                                if (c.TypeDiffers) changed |= FixType(doc, c, name, result);
+                                if (c.TypeDiffers) changed |= FixType(doc, c, name, result, request.Force);
                                 break;
                             case RuleState.TypeDiffers:
-                                changed |= FixType(doc, c, name, result);
+                                changed |= FixType(doc, c, name, result, request.Force);
                                 break;
                             case RuleState.NameClash:
                                 var clash = parameters[models.IndexOf(c.Existing!)];
-                                if (clash.IsShared || !Guid.TryParse(c.Rule.Guid, out var clashGuid) || !definitions.TryGetValue(clashGuid, out var office))
+                                if (clash.IsShared && !request.Force)
                                 { result.Lines.Add($"{name}: another shared parameter has this name, left alone"); break; }
+                                if (!Guid.TryParse(c.Rule.Guid, out var clashGuid) || !definitions.TryGetValue(clashGuid, out var office))
+                                { result.Lines.Add($"{name} not in the shared parameter file, left alone"); break; }
+                                var wasShared = clash.IsShared;
                                 using (var sub = new SubTransaction(doc))
                                 {
                                     sub.Start();
                                     try
                                     {
                                         // Keeps values, formulas and labels; type/instance stays as it was.
+                                        // Another shared one (forced) goes through a family parameter first.
+                                        if (wasShared) clash = fm.ReplaceParameter(clash, "RVTuk swap " + Guid.NewGuid().ToString("N").Substring(0, 8), target, clash.IsInstance);
                                         fm.ReplaceParameter(clash, office, target, clash.IsInstance);
                                         sub.Commit();
                                         expected[clashGuid] = (name, GroupLabel(target));
-                                        result.Lines.Add($"replaced the family parameter {name} with the office's shared one");
+                                        result.Lines.Add($"replaced the {(wasShared ? "other shared" : "family")} parameter {name} with the office's shared one{(wasShared ? " (forced)" : "")}");
                                         changed = true;
                                     }
                                     catch (Exception ex)

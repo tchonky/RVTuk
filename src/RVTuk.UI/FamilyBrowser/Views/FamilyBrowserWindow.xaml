@@ -1114,6 +1114,10 @@
                                                 Command="{Binding FixSelectedCommand}"
                                                 Visibility="{Binding CanEdit, Converter={StaticResource BoolVis}}"
                                                 ToolTip="Add the missing parameters and move the ones in the wrong group, then save the family"/>
+                                        <CheckBox DockPanel.Dock="Right" Content="Force" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                  IsChecked="{Binding ForceFix}"
+                                                  Visibility="{Binding CanEdit, Converter={StaticResource BoolVis}}"
+                                                  ToolTip="Also switch type / instance to the standard's, even where that may lose values (asks first)"/>
                                         <TextBlock Text="{Binding SelectedStandardBanner}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                                     </DockPanel>
                                 </Border>
@@ -1430,9 +1434,14 @@
                                 ToolTip="Write the standard to the library database"/>
                         <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,14,0,8"/>
                     </StackPanel>
-                    <Button Content="Fix the families shown…" HorizontalAlignment="Left" Padding="14,4"
-                            Command="{Binding FixShownCommand}"
-                            ToolTip="Adds what is missing and moves what is in the wrong group. Type / instance differences and name clashes are only reported."/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Fix the families shown…" Padding="14,4"
+                                Command="{Binding FixShownCommand}"
+                                ToolTip="Adds what is missing, moves what is in the wrong group, replaces a same-named family parameter, and makes an instance parameter with a formula type. Other type / instance differences only with Force."/>
+                        <CheckBox Content="Force type / instance changes" Margin="10,0,0,0" VerticalAlignment="Center"
+                                  IsChecked="{Binding ForceFix}"
+                                  ToolTip="Also switch type / instance to the standard's where that may lose values (asks first)"/>
+                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 

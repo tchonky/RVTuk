@@ -409,6 +409,14 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
         public bool IsShowingSettings => _rightView == FamilyBrowserRightView.Settings;
         public bool IsShowingHelp => _rightView == FamilyBrowserRightView.Help;
         public bool IsShowingRequests => _rightView == FamilyBrowserRightView.Requests;
+        /// <summary>Fix also switches type/instance without a formula, after a warning. Not kept: off each time the window opens.</summary>
+        private bool _forceFix;
+        public bool ForceFix
+        {
+            get => _forceFix;
+            set { if (_forceFix == value) return; _forceFix = value; OnPropertyChanged(); CommandManager.InvalidateRequerySuggested(); }
+        }
+
         public bool IsShowingStandards => _rightView == FamilyBrowserRightView.Standards;
 
         public string? HelpMarkdownRaw
@@ -556,9 +564,9 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             ClearSearchCommand     = new RelayCommand(ClearSearchAndChips);
             ToggleStandardsCommand = new RelayCommand(ToggleStandards, () => CanEdit && _standardsHost != null);
             FixShownCommand        = new RelayCommand(() => Fix(FilteredItems.ToList()),
-                () => CanEdit && _standardsHost != null && !IsLoading && FilteredItems.Any(i => i.StandardResults.Any(r => r.IsFixable)));
+                () => CanEdit && _standardsHost != null && !IsLoading && FilteredItems.Any(i => i.StandardResults.Any(r => r.IsFixableWith(ForceFix))));
             FixSelectedCommand     = new RelayCommand(() => { if (SelectedItem != null) Fix(new[] { SelectedItem }); },
-                () => CanEdit && _standardsHost != null && !IsLoading && SelectedItem?.StandardResults.Any(r => r.IsFixable) == true);
+                () => CanEdit && _standardsHost != null && !IsLoading && SelectedItem?.StandardResults.Any(r => r.IsFixableWith(ForceFix)) == true);
 
             _allItems = _repo.GetAllFamilies().Select(f => new FamilyBrowserItemViewModel(f)).ToList();
             ApplyFavorites(_allItems);
@@ -843,7 +851,8 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             var sharedFile = Path.Combine(_config.LibraryFolderPath, SharedParameterFile.OfficeRelativePath);
             if (!File.Exists(sharedFile)) { Warn($"Shared parameter file not found:\n{sharedFile}"); return; }
 
-            var items = candidates.Where(i => !i.IsModelOnly && i.StandardResults.Any(r => r.IsFixable))
+            var force = ForceFix;
+            var items = candidates.Where(i => !i.IsModelOnly && i.StandardResults.Any(r => r.IsFixableWith(force)))
                 .OrderBy(i => i.DisplayName).ToList();
             if (items.Count == 0) return;
             var skipped = items.Where(i => ParameterStandard.SkipReason(i.Model.RevitYear, libraryYear) != null).ToList();
@@ -858,11 +867,21 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             text.AppendLine($"Parameters to move to their group: {results.Count(r => r.State == RuleState.WrongGroup)}");
             text.AppendLine($"Family parameters to replace with the shared one: {results.Count(r => r.State == RuleState.NameClash && r.IsFixable)}");
             text.AppendLine($"Instance parameters with a formula to make type: {results.Count(r => r.CanMakeType)}");
-            text.AppendLine($"Reported and left alone: {results.Count(r => (r.TypeDiffers && !r.CanMakeType) || (r.State == RuleState.NameClash && !r.IsFixable))}");
+            var forced = results.Count(r => r.NeedsForce);
+            if (force) text.AppendLine($"Forced changes (type / instance, other shared parameters replaced): {forced}");
+            else text.AppendLine($"Reported and left alone (Force fixes them): {forced}");
             if (upgraded > 0) text.AppendLine($"\n{upgraded} saved in an older Revit will be upgraded to {libraryYear}.");
             if (skipped.Count > 0) text.AppendLine($"\n{skipped.Count} skipped (newer or unknown Revit year): {string.Join(", ", skipped.Select(i => i.DisplayName).Take(10))}");
             text.AppendLine("\nAutodesk Docs keeps each file's previous version.");
             if (toRun.Count == 0 || Warn(text.ToString(), MessageBoxButton.OKCancel, MessageBoxImage.Question, "Fix families") != MessageBoxResult.OK)
+                return;
+            if (force && forced > 0 && Warn(
+                    $"Force makes {forced} change{(forced == 1 ? "" : "s")} that may erase data from the families:\n\n" +
+                    "• An instance parameter made type keeps one value per type; the instances' own values are lost.\n" +
+                    "• A type parameter made instance stops showing in type schedules and tags.\n" +
+                    "• Another shared parameter with the standard's name is replaced by the office's: projects that " +
+                    "schedule or tag the old one lose it when the family is reloaded.\n\nContinue?",
+                    MessageBoxButton.OKCancel, MessageBoxImage.Warning, "Force fix") != MessageBoxResult.OK)
                 return;
 
             var rulesFor = _standardRules.Select(r => r.Clone()).ToList(); // edits during the run can't reach it
@@ -886,7 +905,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                         lock (_loadLock)
                             result = host.FixFamily(new FixRequest
                             {
-                                FullPath = fullPath, SharedParameterFile = sharedFile, LibraryYear = libraryYear, Verify = !verified,
+                                FullPath = fullPath, SharedParameterFile = sharedFile, LibraryYear = libraryYear, Verify = !verified, Force = force,
                                 Rules = rulesFor.Where(r => r.AppliesTo(item.Category)).Select(r => r.Clone(withCategories: false)).ToList(),
                             });
                     }
