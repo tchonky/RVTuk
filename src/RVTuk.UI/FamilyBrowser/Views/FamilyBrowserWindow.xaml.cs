@@ -313,7 +313,10 @@ namespace RVTuk.UI.FamilyBrowser.Views
             switch (e.Key)
             {
                 case Key.Enter:
-                    if (ViewModel.AddFirstSuggestion()) e.Handled = true;
+                    // Take the first suggestion, if any, and close the dropdown; typing opens it again.
+                    ViewModel.AddFirstSuggestion();
+                    ViewModel.IsSearchPopupOpen = false;
+                    e.Handled = true;
                     break;
                 case Key.Escape:
                     if (ViewModel.IsSearchPopupOpen) { ViewModel.IsSearchPopupOpen = false; e.Handled = true; }
