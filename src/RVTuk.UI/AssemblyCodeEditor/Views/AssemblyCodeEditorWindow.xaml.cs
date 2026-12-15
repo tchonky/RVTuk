@@ -1,15 +1,15 @@
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
-using RVTuk.UI.KeynoteEditor.ViewModels;
+using RVTuk.UI.AssemblyCodeEditor.ViewModels;
 
-namespace RVTuk.UI.KeynoteEditor.Views
+namespace RVTuk.UI.AssemblyCodeEditor.Views
 {
-    public partial class KeynoteEditorWindow : Window
+    public partial class AssemblyCodeEditorWindow : Window
     {
-        private readonly KeynoteEditorViewModel _vm;
+        private readonly AssemblyCodeEditorViewModel _vm;
 
-        public KeynoteEditorWindow(KeynoteEditorViewModel vm)
+        public AssemblyCodeEditorWindow(AssemblyCodeEditorViewModel vm)
         {
             InitializeComponent();
             _vm = vm;
@@ -18,8 +18,8 @@ namespace RVTuk.UI.KeynoteEditor.Views
 
         private void Tree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
-            // A rebuild clears the tree for a moment; keep the keynote being edited.
-            if (e.NewValue is KeynoteNode n) _vm.Selected = n;
+            // A rebuild clears the tree for a moment; keep the code being edited.
+            if (e.NewValue is CodeNode n) _vm.Selected = n;
         }
 
         private void Changes_Click(object sender, MouseButtonEventArgs e)
@@ -36,7 +36,7 @@ namespace RVTuk.UI.KeynoteEditor.Views
             (Keyboard.FocusedElement as UIElement)?.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
             if (_vm.Problem() is { } p)
             {
-                MessageBox.Show(this, p, "Keynote Editor", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, p, "Assembly Code Editor", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             DialogResult = true;

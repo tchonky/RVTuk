@@ -4,10 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace RVTuk.Core.KeynoteEditor
+namespace RVTuk.Core.AssemblyCodeEditor
 {
-    /// <summary>One line of a Revit keynote file: key, text and the key of the heading it sits under.</summary>
-    public sealed class Keynote
+    /// <summary>One line of a Revit assembly code file: key, text and the key of the heading it sits under.</summary>
+    public sealed class AssemblyCode
     {
         public string Key { get; set; } = "";
         public string Text { get; set; } = "";
@@ -16,17 +16,17 @@ namespace RVTuk.Core.KeynoteEditor
     }
 
     /// <summary>
-    /// The office keynote file, as Revit's KeynoteTable reads it: one keynote a line, key TAB text
-    /// TAB parent. Lines that are not keynotes (blank, comments) are kept and written back first.
+    /// The office assembly code file, as Revit's AssemblyCodeTable reads it: one code a line, key TAB text
+    /// TAB parent. Lines that are not codes (blank, comments) are kept and written back first.
     /// The file is written back in the encoding it was read in, so Revit keeps reading it as before.
     /// </summary>
-    public sealed class KeynoteFile
+    public sealed class AssemblyCodeFile
     {
         public const string FolderName = ".Template";
-        public const string FileName = "KK_Keynotes.txt";
+        public const string FileName = "KK_AssemblyCodes.txt";
 
-        public List<Keynote> Keynotes { get; } = new List<Keynote>();
-        /// <summary>Lines that are not keynotes, kept verbatim.</summary>
+        public List<AssemblyCode> Codes { get; } = new List<AssemblyCode>();
+        /// <summary>Lines that are not codes, kept verbatim.</summary>
         public List<string> Other { get; } = new List<string>();
         public Encoding Encoding { get; private set; } = Encoding.Unicode;
 
@@ -39,11 +39,11 @@ namespace RVTuk.Core.KeynoteEditor
         /// </summary>
         public static void CreateEmpty(string path) => File.WriteAllText(path, "", Encoding.Unicode);
 
-        public static KeynoteFile Read(string path) => Parse(File.ReadAllBytes(path));
+        public static AssemblyCodeFile Read(string path) => Parse(File.ReadAllBytes(path));
 
-        public static KeynoteFile Parse(byte[] bytes)
+        public static AssemblyCodeFile Parse(byte[] bytes)
         {
-            var file = new KeynoteFile { Encoding = Detect(bytes) };
+            var file = new AssemblyCodeFile { Encoding = Detect(bytes) };
             var text = file.Encoding.GetString(bytes);
             if (text.Length > 0 && text[0] == '﻿') text = text.Substring(1);
             foreach (var raw in text.Split('\n'))
@@ -55,7 +55,7 @@ namespace RVTuk.Core.KeynoteEditor
                     if (line.Length > 0) file.Other.Add(line);
                     continue;
                 }
-                file.Keynotes.Add(new Keynote
+                file.Codes.Add(new AssemblyCode
                 {
                     Key = parts[0].Trim(),
                     Text = parts[1],
@@ -69,7 +69,7 @@ namespace RVTuk.Core.KeynoteEditor
         {
             var sb = new StringBuilder();
             foreach (var o in Other) sb.Append(o).Append("\r\n");
-            foreach (var k in Keynotes)
+            foreach (var k in Codes)
             {
                 sb.Append(k.Key).Append('\t').Append(Clean(k.Text));
                 if (k.Parent.Length > 0) sb.Append('\t').Append(k.Parent);
@@ -107,22 +107,22 @@ namespace RVTuk.Core.KeynoteEditor
 
         /// <summary>
         /// Why the list cannot be written, or null: every key present and unique, every parent a key
-        /// in the list, and no keynote inside itself.
+        /// in the list, and no code inside itself.
         /// </summary>
-        public static string? Problem(IReadOnlyList<Keynote> keynotes)
+        public static string? Problem(IReadOnlyList<AssemblyCode> codes)
         {
             var keys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var k in keynotes)
+            foreach (var k in codes)
             {
-                if (k.Key.Trim().Length == 0) return "A keynote has no key.";
+                if (k.Key.Trim().Length == 0) return "A code has no key.";
                 if (k.Key.Contains('\t')) return $"Key {k.Key} holds a tab.";
                 if (!keys.Add(k.Key)) return $"Key {k.Key} is used twice.";
             }
-            var parent = keynotes.ToDictionary(k => k.Key, k => k.Parent, StringComparer.Ordinal);
-            foreach (var k in keynotes)
+            var parent = codes.ToDictionary(k => k.Key, k => k.Parent, StringComparer.Ordinal);
+            foreach (var k in codes)
                 if (k.Parent.Length > 0 && !keys.Contains(k.Parent)) return $"{k.Key} is under {k.Parent}, which is not in the file.";
             // Every parent is a key now, so the walk up never leaves the list.
-            foreach (var k in keynotes)
+            foreach (var k in codes)
             {
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 for (var p = k.Parent; p.Length > 0; p = parent[p])
