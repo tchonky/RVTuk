@@ -1,6 +1,6 @@
 # Roof Heights
 
-Ribbon "Roof Heights", on the RVTuk panel, gated by `RegisterRoofHeights` (hidden in the installer).
+Ribbon "Roof Heights", on the RVTuk panel, gated by `RegisterRoofHeights`, before the slide-out.
 Asked for by Daniel on 2026-12-13: spot elevations measure only from a level, the project base point
 or the survey point, never from the roof's own bottom, and a helper level adds model complexity.
 
