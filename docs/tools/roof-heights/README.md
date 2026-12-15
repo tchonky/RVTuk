@@ -14,11 +14,6 @@ or the survey point, never from the roof's own bottom, and a helper level adds m
   `RVTukRoofHeightText`), so it can be dragged anywhere and still reads that point.
 - A point no longer on the roof shows **?**. When every text of a roof in a view shows "?",
   selecting it again replaces them with texts at the new corners.
-- **Slopes** (Daniel, 2026-12-14): the same press puts a `2.0% →` text in the middle of every sloped
-  face of the top, the arrow pointing downhill (`← 2.0%` when downhill is to the left, so it never
-  reads upside down). Update rewrites the number and turns the text. They are texts, not Revit Spot
-  Slopes: the API can create spot elevations and coordinates, but no spot slope. Their own schema,
-  `RVTukRoofSlopeText`; deleted ones stay deleted, as for heights.
 - The bottom is taken as flat (Daniel: it always is): its lowest corner.
 
 Code: `src/RVTuk.Revit/RoofHeights/RoofHeightsCommand.cs`, one plain external command.
