@@ -349,14 +349,14 @@
                     <DockPanel>
                         <Border DockPanel.Dock="Top" Background="{StaticResource Brush.Bg}"
                                 BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1">
-                            <DockPanel>
-                                <!-- Beside Configuration, a switch for the library's materials (Daniel, 2026-12-15). -->
-                                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" Content="Office library"
-                                          IsChecked="{Binding ShowLibrary}" Margin="14,0,6,0"
+                            <Grid>
+                                <DockPanel IsItemsHost="True" LastChildFill="False"/>
+                                <!-- Left of Configuration (whose width is fixed below), a switch for the library's materials (Daniel, 2026-12-15). -->
+                                <CheckBox Style="{StaticResource Switch}" Content="Office library" HorizontalAlignment="Right"
+                                          IsChecked="{Binding ShowLibrary}" Margin="0,0,124,0"
                                           Visibility="{Binding HasLibrary, Converter={StaticResource Visible}}"
                                           ToolTip="Show the office library's materials this project lacks on their tabs, ready to load (⬇)"/>
-                                <DockPanel IsItemsHost="True" LastChildFill="False"/>
-                            </DockPanel>
+                            </Grid>
                         </Border>
                         <Border Background="{StaticResource Brush.Panel}" Padding="4">
                             <ContentPresenter ContentSource="SelectedContent"/>
@@ -370,6 +370,7 @@
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Header}" Value="Configuration">
                             <Setter Property="DockPanel.Dock" Value="Right"/>
+                            <Setter Property="Width" Value="110"/>
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>

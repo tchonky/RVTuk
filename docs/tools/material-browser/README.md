@@ -49,7 +49,7 @@ saved (`MaterialLibrary` in Core, `Pattern` in the command).
 
 - The library's materials that the project lacks are listed on their tabs too (searched like the
   rest), highlighted green, read-only, with **⬇**: the material is made in the project on OK. The
-  **Office library** switch at the right end of the tab row, beside Configuration, hides them; kept per PC
+  **Office library** switch in the tab row, left of Configuration, hides them; kept per PC
   (`MaterialBrowserShowLibrary`, on by default; Daniel, 2026-12-14). Until then they showed only while searching.
 - A project material that **differs** from the library's of the same name (class, patterns,
   colours, or a parameter both have) shows **⟲ Sync**: it takes the library's version, on OK.
