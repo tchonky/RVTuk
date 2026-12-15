@@ -99,7 +99,7 @@ function New-Staging {
         [Parameter(Mandatory)][string]$StagingDir,
         [string[]]$AddIn, [string[]]$Years,
         [switch]$Build, [switch]$Strict, [switch]$CatalogOnly,
-        # Extra MSBuild properties for -Build, e.g. 'RVTukHideUnreadyTools=true' (Build-Installer.ps1).
+        # Extra MSBuild properties for -Build, e.g. 'Name=value'.
         [string[]]$BuildProperties,
         [string]$Root = (Split-Path $PSScriptRoot -Parent)
     )

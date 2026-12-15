@@ -27,6 +27,7 @@ using RVTuk.Revit.NeoProperties;
 using RVTuk.Revit.TopoTools;
 using RVTuk.Revit.TopoTools.Commands;
 using RVTuk.Revit.RoomFloors.Commands;
+using RVTuk.Revit.RoofHeights;
 using RVTuk.Revit.WallFinishes.Commands;
 using RVTuk.Revit.KeynoteEditor.Commands;
 using RVTuk.Revit.MaterialBrowser.Commands;
@@ -74,18 +75,6 @@ namespace RVTuk.Revit
         public static RVTuk.UI.AutoDimensions.ViewModels.AutoDimensionsPaneViewModel AutoDimensionsPaneViewModel { get; private set; } = null!;
 
         /// <summary>
-        /// True only in the installer for other computers: Build-Installer.ps1 builds with
-        /// -p:RVTukHideUnreadyTools=true (see RVTuk.Revit.csproj), which hides the tools that are
-        /// not ready for the office — Round Positions, Room Floor and Floor ⇄ Topo. Deploy.ps1
-        /// and every other build leave it false. Must stay above the Register* flags it feeds.
-        /// </summary>
-#if RVTUK_HIDE_UNREADY_TOOLS
-        private static readonly bool HideUnreadyTools = true;
-#else
-        private static readonly bool HideUnreadyTools = false;
-#endif
-
-        /// <summary>
         /// Auto Dimensions ships on the RVTuk panel alongside the Family Browser, Area Calc and
         /// DWG Export. Its single entry point is the dockable pane — the old active-view-only
         /// ribbon command was folded into it (a one-view run is that view alone, ticked).
@@ -93,21 +82,24 @@ namespace RVTuk.Revit
         private static readonly bool RegisterAutoDimensions = true;
 
         /// <summary>
-        /// Topo Tools ships on the RVTuk panel alongside the other tools. It was intended for
-        /// Revit's Massing &amp; Site tab, which the API cannot reach — see CreateRibbon. Its
-        /// button opens a Topo Edit session; Floor ⇄ Topo sits next to it.
+        /// Topo Tools: its button and Floor ⇄ Topo sit on the Topo Edit panel, which shows only
+        /// during a session (Daniel, 2026-12-15), so a session starts from the Topo Tools button
+        /// ModifyTabHost puts on the Modify tab when one toposolid or floor is selected.
         /// </summary>
         private static readonly bool RegisterTopoTools = true;
 
-        /// <summary>Floor ⇄ Topo, the converter button next to Topo Tools. Hidden in the
-        /// installer for other computers; Topo Tools itself stays.</summary>
-        private static readonly bool RegisterFloorTopoConvert = !HideUnreadyTools;
+        /// <summary>Floor ⇄ Topo, the converter button on the Topo Edit panel.</summary>
+        private static readonly bool RegisterFloorTopoConvert = true;
 
         /// <summary>
         /// Room Floor ships on the RVTuk panel: a one-shot command (no pane, no dialog) that makes
         /// a finish floor per clicked room, like Automatic Ceiling does for ceilings.
         /// </summary>
-        private static readonly bool RegisterRoomFloors = !HideUnreadyTools;
+        private static readonly bool RegisterRoomFloors = true;
+
+        /// <summary>Roof Heights: texts with a roof's height above its flat bottom, one command that
+        /// places (roofs selected) and updates (always)..</summary>
+        private static readonly bool RegisterRoofHeights = true;
 
         /// <summary>
         /// Wall Finishes ships on the RVTuk panel: a one-shot command that draws a line off every
@@ -123,15 +115,15 @@ namespace RVTuk.Revit
 
         /// <summary>
         /// Keynote Editor: the office keynote file in the library's .Template folder, and the keys
-        /// the project uses that it lacks. Hidden in the installer until checked in Revit.
+        /// the project uses that it lacks. In the Setup panel's slide-out until checked in Revit.
         /// </summary>
-        private static readonly bool RegisterKeynoteEditor = !HideUnreadyTools;
+        private static readonly bool RegisterKeynoteEditor = true;
 
         /// <summary>
         /// Material Legend: the "4-TE_1WP – Walls"… legend views, a block per KK_ material the model
-        /// uses. Hidden in the installer until checked in Revit.
+        /// uses.
         /// </summary>
-        private static readonly bool RegisterMaterialLegend = !HideUnreadyTools;
+        private static readonly bool RegisterMaterialLegend = true;
 
         /// <summary>
         /// Neo Properties is still unreleased: no ribbon panel, no dockable pane, no selection
@@ -143,7 +135,7 @@ namespace RVTuk.Revit
 
         /// <summary>Round Positions ships on the RVTuk panel. Its single entry point is the
         /// dockable pane — the one-click button it replaced could not be stopped once started.</summary>
-        private static readonly bool RegisterRoundPositions = !HideUnreadyTools;
+        private static readonly bool RegisterRoundPositions = true;
 
         public static ScanEventHandler RoundScanHandler { get; private set; } = null!;
         public static ExternalEvent RoundScanEvent { get; private set; } = null!;
@@ -431,8 +423,8 @@ namespace RVTuk.Revit
         /// <summary>Name of the panel holding the Family and Material Browsers (on the Add-Ins tab).</summary>
         internal const string SetupPanelName = "Setup";
 
-        /// <summary>Internal name of the Topo Tools push button. It is part of the button's
-        /// command id, which the contextual Topo Tools button posts (see
+        /// <summary>Internal name of the Topo Tools push button, on the Topo Edit panel. It is part
+        /// of the button's command id, which the contextual Topo Tools button posts (see
         /// <see cref="ModifyTabHost"/>).</summary>
         internal const string TopoToolsButtonName = "TopoTools";
 
@@ -472,7 +464,7 @@ namespace RVTuk.Revit
 
             var dwgBtn = new PushButtonData(
                 "DwgExport",
-                "DWG\nExport",
+                "Double\nExport",
                 assemblyPath,
                 typeof(DwgExportCommand).FullName!)
             {
@@ -482,24 +474,6 @@ namespace RVTuk.Revit
             dwgBtn.Image      = CreateDwgExportIcon(16);
 
             panel.AddItem(dwgBtn);
-
-            // With RegisterRoundPositions switched off by hand the button stays and explains
-            // itself; only the installer for other computers takes the button away too.
-            if (!HideUnreadyTools)
-            {
-                var roundBtn = new PushButtonData(
-                    "RoundPositions",
-                    "Round\nPositions",
-                    assemblyPath,
-                    typeof(RoundPositionsCommand).FullName!)
-                {
-                    ToolTip = "Move every eligible element onto a whole-centimetre grid (lengths and angles are never changed)"
-                };
-                roundBtn.LargeImage = CreateRoundPositionsIcon(32);
-                roundBtn.Image      = CreateRoundPositionsIcon(16);
-
-                panel.AddItem(roundBtn);
-            }
 
             if (RegisterAutoDimensions)
             {
@@ -517,59 +491,20 @@ namespace RVTuk.Revit
                 panel.AddItem(autoDimBtn);
             }
 
-            if (RegisterTopoTools)
+            if (RegisterRoofHeights)
             {
-                // Topo Tools was meant for Revit's Massing & Site tab. It cannot go there: the API
-                // places custom panels on Add-Ins, on Analyze, or on a tab the add-in creates
-                // itself — nothing else. Autodesk.Revit.UI.Tab naming only AddIns and Analyze is
-                // that same limit seen from the enum. Reaching the real tab needs the unsupported
-                // Autodesk.Windows ribbon, which Autodesk warns may break at any time; not worth a
-                // silently vanishing button in a firm-wide toolkit, so it sits with its siblings.
-                var topoBtn = new PushButtonData(
-                    TopoToolsButtonName,
-                    "Topo\nTools",
+                var roofBtn = new PushButtonData(
+                    "RoofHeights",
+                    "Roof\nHeights",
                     assemblyPath,
-                    typeof(TopoStartCommand).FullName!)
+                    typeof(RoofHeightsCommand).FullName!)
                 {
-                    ToolTip = "Select a toposolid or floor, then press: draw topo lines and set their heights on the lines"
+                    ToolTip = "Select roofs in a plan to write their height above the roof's bottom at every corner and shape point. Press with nothing selected to update every height after the roof changes."
                 };
-                topoBtn.LargeImage = TopoIcons.TopoTools(32);
-                topoBtn.Image      = TopoIcons.TopoTools(16);
+                roofBtn.LargeImage = CreateRoofHeightsIcon(32);
+                roofBtn.Image      = CreateRoofHeightsIcon(16);
 
-                panel.AddItem(topoBtn);
-
-                // The converter that used to be the pane's ⇄ button; acts on the selection.
-                if (RegisterFloorTopoConvert)
-                {
-                    var convertBtn = new PushButtonData(
-                        FloorTopoConvertButtonName,
-                        "Floor ⇄\nTopo",
-                        assemblyPath,
-                        typeof(FloorTopoConvertCommand).FullName!)
-                    {
-                        ToolTip = "Convert the selected floors to toposolids and the selected toposolids to floors, keeping their shape"
-                    };
-                    convertBtn.LargeImage = TopoIcons.FloorTopo(32);
-                    convertBtn.Image      = TopoIcons.FloorTopo(16);
-
-                    panel.AddItem(convertBtn);
-                }
-            }
-
-            if (RegisterRoomFloors)
-            {
-                var roomFloorBtn = new PushButtonData(
-                    "RoomFloors",
-                    "Room\nFloor",
-                    assemblyPath,
-                    typeof(RoomFloorCommand).FullName!)
-                {
-                    ToolTip = "Click rooms in a plan view to create a finish floor that follows each room's outline. Click a room again to update its floor."
-                };
-                roomFloorBtn.LargeImage = CreateRoomFloorsIcon(32);
-                roomFloorBtn.Image      = CreateRoomFloorsIcon(16);
-
-                panel.AddItem(roomFloorBtn);
+                panel.AddItem(roofBtn);
             }
 
             if (RegisterWallFinishes)
@@ -588,9 +523,46 @@ namespace RVTuk.Revit
                 panel.AddItem(wallFinishesBtn);
             }
 
+            // The slide-out: tools not yet checked in Revit, out of the way but always there,
+            // in place of hiding them in the installer (Daniel, 2026-12-15). Every item added
+            // after AddSlideOut goes into it, so this stays the panel's end.
+            panel.AddSlideOut();
+
+            // With RegisterRoundPositions switched off by hand the button stays and explains itself.
+            {
+                var roundBtn = new PushButtonData(
+                    "RoundPositions",
+                    "Round\nPositions",
+                    assemblyPath,
+                    typeof(RoundPositionsCommand).FullName!)
+                {
+                    ToolTip = "Move every eligible element onto a whole-centimetre grid (lengths and angles are never changed)"
+                };
+                roundBtn.LargeImage = CreateRoundPositionsIcon(32);
+                roundBtn.Image      = CreateRoundPositionsIcon(16);
+
+                panel.AddItem(roundBtn);
+            }
+
+            if (RegisterRoomFloors)
+            {
+                var roomFloorBtn = new PushButtonData(
+                    "RoomFloors",
+                    "Room\nFloor",
+                    assemblyPath,
+                    typeof(RoomFloorCommand).FullName!)
+                {
+                    ToolTip = "Click rooms in a plan view to create a finish floor that follows each room's outline. Click a room again to update its floor."
+                };
+                roomFloorBtn.LargeImage = CreateRoomFloorsIcon(32);
+                roomFloorBtn.Image      = CreateRoomFloorsIcon(16);
+
+                panel.AddItem(roomFloorBtn);
+            }
+
             // The Topo Edit session's panel: created hidden right after the RVTuk panel (the
             // ribbon API only appends), shown while a session is open.
-            if (RegisterTopoTools) TopoEditPanel.Create(app, assemblyPath);
+            if (RegisterTopoTools) TopoEditPanel.Create(app, assemblyPath, RegisterFloorTopoConvert);
 
             // Setup: the office library's browsers, after Topo Edit so that hidden panel stays
             // beside RVTuk, with the Keynote Editor.
@@ -640,6 +612,9 @@ namespace RVTuk.Revit
 
                 setupPanel.AddItem(legendBtn);
             }
+
+            // The slide-out, as on the RVTuk panel: the Keynote Editor until it is checked in Revit.
+            setupPanel.AddSlideOut();
 
             if (RegisterKeynoteEditor)
             {
@@ -702,6 +677,41 @@ namespace RVTuk.Revit
                 var wall = new Pen(new SolidColorBrush(Colors.White), Math.Max(1, s * 0.06));
                 wall.Freeze();
                 ctx.DrawGeometry(new SolidColorBrush(WpfColor.FromRgb(0xFF, 0x8C, 0x00)), wall, outline);
+            }
+            var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        internal static BitmapSource CreateRoofHeightsIcon(int size)
+        {
+            var dv = new DrawingVisual();
+            using (var ctx = dv.RenderOpen())
+            {
+                double s = size;
+                ctx.DrawRectangle(new SolidColorBrush(WpfColor.FromRgb(0x25, 0x25, 0x26)), null,
+                    new Rect(0, 0, s, s));
+
+                // A grey roof in section, flat bottom and sloped top, an orange height mark across it.
+                var roof = new StreamGeometry();
+                using (var g = roof.Open())
+                {
+                    g.BeginFigure(new WpfPoint(s * 0.10, s * 0.82), true, true);
+                    g.PolyLineTo(new[]
+                    {
+                        new WpfPoint(s * 0.90, s * 0.82),
+                        new WpfPoint(s * 0.90, s * 0.62),
+                        new WpfPoint(s * 0.10, s * 0.38),
+                    }, true, true);
+                }
+                roof.Freeze();
+                ctx.DrawGeometry(new SolidColorBrush(WpfColor.FromRgb(0x9A, 0x9A, 0x9A)), null, roof);
+
+                var orange = new Pen(new SolidColorBrush(WpfColor.FromRgb(0xFF, 0x8C, 0x00)), Math.Max(1, s * 0.07));
+                orange.Freeze();
+                ctx.DrawLine(orange, new WpfPoint(s * 0.30, s * 0.14), new WpfPoint(s * 0.30, s * 0.82));
+                ctx.DrawLine(orange, new WpfPoint(s * 0.20, s * 0.14), new WpfPoint(s * 0.40, s * 0.14));
             }
             var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(dv);
