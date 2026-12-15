@@ -27,6 +27,7 @@ using RVTuk.Revit.NeoProperties;
 using RVTuk.Revit.TopoTools;
 using RVTuk.Revit.TopoTools.Commands;
 using RVTuk.Revit.RoomFloors.Commands;
+using RVTuk.Revit.RoofHeights;
 using RVTuk.Revit.WallFinishes.Commands;
 using RVTuk.Revit.KeynoteEditor.Commands;
 using RVTuk.Revit.MaterialBrowser.Commands;
@@ -93,6 +94,10 @@ namespace RVTuk.Revit
         /// a finish floor per clicked room, like Automatic Ceiling does for ceilings.
         /// </summary>
         private static readonly bool RegisterRoomFloors = true;
+
+        /// <summary>Roof Heights: texts with a roof's height above its flat bottom, one command that
+        /// places (roofs selected) and updates (always)..</summary>
+        private static readonly bool RegisterRoofHeights = true;
 
         /// <summary>
         /// Wall Finishes ships on the RVTuk panel: a one-shot command that draws a line off every
@@ -482,6 +487,22 @@ namespace RVTuk.Revit
                 panel.AddItem(autoDimBtn);
             }
 
+            if (RegisterRoofHeights)
+            {
+                var roofBtn = new PushButtonData(
+                    "RoofHeights",
+                    "Roof\nHeights",
+                    assemblyPath,
+                    typeof(RoofHeightsCommand).FullName!)
+                {
+                    ToolTip = "Select roofs in a plan to write their height above the roof's bottom at every corner and shape point. Press with nothing selected to update every height after the roof changes."
+                };
+                roofBtn.LargeImage = CreateRoofHeightsIcon(32);
+                roofBtn.Image      = CreateRoofHeightsIcon(16);
+
+                panel.AddItem(roofBtn);
+            }
+
             if (RegisterWallFinishes)
             {
                 var wallFinishesBtn = new PushButtonData(
@@ -652,6 +673,41 @@ namespace RVTuk.Revit
                 var wall = new Pen(new SolidColorBrush(Colors.White), Math.Max(1, s * 0.06));
                 wall.Freeze();
                 ctx.DrawGeometry(new SolidColorBrush(WpfColor.FromRgb(0xFF, 0x8C, 0x00)), wall, outline);
+            }
+            var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        private static BitmapSource CreateRoofHeightsIcon(int size)
+        {
+            var dv = new DrawingVisual();
+            using (var ctx = dv.RenderOpen())
+            {
+                double s = size;
+                ctx.DrawRectangle(new SolidColorBrush(WpfColor.FromRgb(0x25, 0x25, 0x26)), null,
+                    new Rect(0, 0, s, s));
+
+                // A grey roof in section, flat bottom and sloped top, an orange height mark across it.
+                var roof = new StreamGeometry();
+                using (var g = roof.Open())
+                {
+                    g.BeginFigure(new WpfPoint(s * 0.10, s * 0.82), true, true);
+                    g.PolyLineTo(new[]
+                    {
+                        new WpfPoint(s * 0.90, s * 0.82),
+                        new WpfPoint(s * 0.90, s * 0.62),
+                        new WpfPoint(s * 0.10, s * 0.38),
+                    }, true, true);
+                }
+                roof.Freeze();
+                ctx.DrawGeometry(new SolidColorBrush(WpfColor.FromRgb(0x9A, 0x9A, 0x9A)), null, roof);
+
+                var orange = new Pen(new SolidColorBrush(WpfColor.FromRgb(0xFF, 0x8C, 0x00)), Math.Max(1, s * 0.07));
+                orange.Freeze();
+                ctx.DrawLine(orange, new WpfPoint(s * 0.30, s * 0.14), new WpfPoint(s * 0.30, s * 0.82));
+                ctx.DrawLine(orange, new WpfPoint(s * 0.20, s * 0.14), new WpfPoint(s * 0.40, s * 0.14));
             }
             var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(dv);
