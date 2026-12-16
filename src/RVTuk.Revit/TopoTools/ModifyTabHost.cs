@@ -642,6 +642,7 @@ namespace RVTuk.Revit.TopoTools
             {
                 ApplyCopy(old, wanted: false);
                 if (_shortcut != null) old.Panels.Remove(_shortcut);
+                if (_roofShortcut != null) old.Panels.Remove(_roofShortcut);
                 Unhook(old);
             }
 
@@ -747,6 +748,17 @@ namespace RVTuk.Revit.TopoTools
                 catch (Exception)
                 {
                     // Nothing more to do: switched off, and logged above.
+                }
+            }
+            if (_roofShortcut != null)
+            {
+                try
+                {
+                    TakeOff(tab, _roofShortcut);
+                }
+                catch (Exception)
+                {
+                    // The same.
                 }
             }
             try
