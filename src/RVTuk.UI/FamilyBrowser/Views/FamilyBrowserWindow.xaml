@@ -389,6 +389,10 @@
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                         <!-- Zero padding + zebra background so rows sit flush yet stay separable. -->
                         <Setter Property="Padding" Value="0"/>
+                        <!-- Every row exactly as wide as the visible list, whatever the ScrollViewer
+                             allows: a long name otherwise widened the rows past the right edge and
+                             took the version, status marks and star out of sight. -->
+                        <Setter Property="Width" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
                         <Style.Triggers>
                             <Trigger Property="ItemsControl.AlternationIndex" Value="1">
                                 <Setter Property="Background" Value="Black"/>
