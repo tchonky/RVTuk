@@ -91,6 +91,11 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
             }
         }
 
+        /// <summary>Every fix still to apply, whether or not the search shows its row.</summary>
+        private IEnumerable<KeyValuePair<string, string>> Fixes => _fixes
+            .Where(f => !_all.Any(n => n.Key == f.Key || n.OriginalKey == f.Key))
+            .Select(f => new KeyValuePair<string, string>(f.Key, f.Value!));
+
         public string MissingHeader => Missing.Count(m => m.Choice == null) is var n && n > 0 ? $"Not in the file ({n})" : "Not in the file";
 
         public IReadOnlyList<string> Changes
@@ -106,8 +111,8 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
                     if (n.Parent != n.OriginalParent) c.Add($"Move {n.Key} under {(n.Parent.Length > 0 ? n.Parent : "the top level")}");
                 }
                 foreach (var d in _deleted) c.Add($"Delete {d.OriginalKey} — {d.OriginalText}");
-                foreach (var m in Missing.Where(m => m.Choice != null))
-                    c.Add(m.Choice!.Length > 0 ? $"Re-point {m.Used} types from {m.Key} to {m.Choice}" : $"Clear the code of {m.Used} types ({m.Key})");
+                foreach (var f in Fixes)
+                    c.Add(f.Value.Length > 0 ? $"Re-point {_usage[f.Key]} types from {f.Key} to {f.Value}" : $"Clear the code of {_usage[f.Key]} types ({f.Key})");
                 return c;
             }
         }
@@ -127,7 +132,7 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
             {
                 var r = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var n in _all.Where(n => !n.IsNew && n.Key != n.OriginalKey && UsedBy(n) > 0)) r[n.OriginalKey!] = n.Key;
-                foreach (var m in Missing.Where(m => m.Choice != null)) r[m.Key] = m.Choice!;
+                foreach (var f in Fixes) r[f.Key] = f.Value;
                 return r;
             }
         }
@@ -143,6 +148,7 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
             if (key.Contains("\t")) { Error = "A code cannot hold a tab."; return false; }
             if (_all.Any(n => n != node && n.Key == key)) { Error = $"Code {key} is already used."; return false; }
             foreach (var c in Children(node.Key).ToList()) c.SetParent(key);
+            foreach (var f in _fixes.Where(f => f.Value == node.Key).ToList()) _fixes[f.Key] = key;
             Error = null;
             node.SetKey(key);
             Rebuild();
@@ -184,6 +190,7 @@ namespace RVTuk.UI.AssemblyCodeEditor.ViewModels
             if (n == null || Children(n.Key).Any()) return;
             _all.Remove(n);
             if (!n.IsNew) _deleted.Add(n);
+            foreach (var f in _fixes.Where(f => f.Value == n.Key).ToList()) _fixes.Remove(f.Key);
             Selected = null;
             Rebuild();
         }

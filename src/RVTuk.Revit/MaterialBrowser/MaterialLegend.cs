@@ -55,7 +55,7 @@ namespace RVTuk.Revit.MaterialBrowser
                     Wipe(doc, view);
                 }
                 view.Scale = scale;
-                DrawColumn(doc, view, mats.Select(m => (Material)doc.GetElement(m.Key)).ToList(), settings.WidthMm * u, settings.SquareMm * u, u, scale, regular, bold, office, settings.TitleOf(cls), titleType);
+                DrawColumn(doc, view, mats.Select(m => (Material)doc.GetElement(m.Key)).ToList(), Math.Max(settings.WidthMm, settings.SquareMm + 40) * u, settings.SquareMm * u, u, scale, regular, bold, office, settings.TitleOf(cls), titleType);
             }
             return legends.Count;
         }

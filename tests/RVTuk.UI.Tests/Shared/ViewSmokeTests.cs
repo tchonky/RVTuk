@@ -7,6 +7,12 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using RVTuk.Core.DwgExporter;
+using RVTuk.Core.MaterialBrowser;
+using RVTuk.Core.AssemblyCodeEditor;
+using RVTuk.UI.AssemblyCodeEditor.Views;
+using RVTuk.UI.AssemblyCodeEditor.ViewModels;
+using RVTuk.UI.MaterialBrowser.Views;
+using RVTuk.UI.MaterialBrowser.ViewModels;
 using RVTuk.Core.FamilyBrowser.Database;
 using RVTuk.Core.FamilyBrowser.Models;
 using RVTuk.Core.Shared.Config;
@@ -33,9 +39,9 @@ namespace RVTuk.UI.Tests.Shared
                 .ToList();
             // 10 since the Topo Tools pane gave way to the ribbon edit session; 11 with the Area
             // Calc usage picker; 12 with the Area Calc table; 13 with the Family Browser's
-            // request window; 18 with the Material Browser and Keynote Editor windows (the count
+            // request window; 18 with the Material Browser and Keynote Editor windows; 19 with the Material Legend window (the count
             // was not raised when they came, so this failed on master from December 2026).
-            Assert.Equal(18, views.Count);
+            Assert.Equal(19, views.Count);
 
             var folder = Path.Combine(Path.GetTempPath(), "rvtuk_smoke_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
@@ -57,6 +63,14 @@ namespace RVTuk.UI.Tests.Shared
                         BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4)),
                     [typeof(FamilyBrowserWindow)] = () => new FamilyBrowserWindow(
                         new AppConfig { LibraryFolderPath = folder }, null!, null!, null!, null!, null!, null!, null!, null!),
+                    [typeof(MaterialBrowserWindow)] = () => new MaterialBrowserWindow(new MaterialBrowserViewModel(
+                        new MaterialRecord[0], new FillPatternInfo[0], new LinePatternInfo[0], new LineStyleInfo[0], null, false, null)),
+                    [typeof(MaterialLegendWindow)] = () => new MaterialLegendWindow(new LegendMaterial[0], new LegendSettings()),
+                    [typeof(PatternPickerWindow)] = () => new PatternPickerWindow("t", new FillPatternInfo[0], new PatternPair(), false),
+                    [typeof(SearchListWindow)] = () => new SearchListWindow("t", new (object, string, Func<UIElement>)[0], null),
+                    [typeof(NameWindow)] = () => new NameWindow("t", "p", "", _ => null),
+                    [typeof(AssemblyCodeEditorWindow)] = () => new AssemblyCodeEditorWindow(new AssemblyCodeEditorViewModel(
+                        new AssemblyCode[0], new Dictionary<string, int>(), false, null)),
                     [typeof(RequestWindow)] = () => new RequestWindow(new RequestDialogInput { IsFix = true, FamilyName = "A" }),
                     [typeof(InstructionsEditorWindow)] = () => new InstructionsEditorWindow(
                         new FamilyBrowserItemViewModel(new FamilyBrowserItem { Id = id, FileName = "A.rfa" }),
