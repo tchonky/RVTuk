@@ -156,12 +156,13 @@ public class MaterialLineStyleStoreTests : IDisposable
 
 public class MaterialLibraryTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "rvtuk_mlib_" + Guid.NewGuid().ToString("N"));
+    // The library folder; its requests go to DB\Requests beside it, inside the temp folder.
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "rvtuk_mlib_" + Guid.NewGuid().ToString("N"), "Families");
     private string Db => Path.Combine(_root, ".DB", "RVTuk.db");
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, true); } catch { }
+        try { Directory.Delete(Path.GetDirectoryName(_root)!, true); } catch { }
     }
 
     private static System.Collections.Generic.List<FillPatternInfo> Fills() => new System.Collections.Generic.List<FillPatternInfo>

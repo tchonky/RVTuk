@@ -114,7 +114,7 @@ namespace RVTuk.Revit
         private static readonly bool RegisterMaterialBrowser = true;
 
         /// <summary>
-        /// Assembly Code Editor: the office assembly code file in the library's .Template folder, and the codes
+        /// Assembly Code Editor: the office assembly code file in the office Template folder, and the codes
         /// the project's types use that it lacks. In the Setup panel's slide-out until checked in Revit.
         /// </summary>
         private static readonly bool RegisterAssemblyCodeEditor = true;

@@ -234,7 +234,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             LibraryFolderPath = folder;
             Persist(c => c.LibraryFolderPath = folder);
             CommandManager.InvalidateRequerySuggested(); // re-enable the Scan button now a folder is set
-            // The host reloads the browser against the new folder (creating its .DB folder).
+            // The host reloads the browser against the new folder (creating the DB folder beside it).
             _onLibraryFolderChanged?.Invoke();
         }
     }

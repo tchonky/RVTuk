@@ -58,7 +58,7 @@ namespace RVTuk.Revit.FamilyBrowser
         }
 
         /// <summary>The path relative to <paramref name="libraryRoot"/> when <paramref name="path"/>
-        /// is a library family: inside the root, outside .DB and .Requests. Null otherwise.</summary>
+        /// is a library family: inside the root. Null otherwise.</summary>
         public static string? LibraryRelativePath(string? path, string? libraryRoot)
         {
             if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(libraryRoot)) return null;
@@ -67,12 +67,7 @@ namespace RVTuk.Revit.FamilyBrowser
                 var root = Path.GetFullPath(libraryRoot!).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
                 var full = Path.GetFullPath(path!);
                 if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return null;
-                var rel = full.Substring(root.Length);
-                var first = rel.Split('\\', '/')[0];
-                if (string.Equals(first, Core.Shared.Config.AppConfig.DbFolderName, StringComparison.OrdinalIgnoreCase)
-                    || string.Equals(first, Core.FamilyBrowser.Requests.RequestStore.FolderName, StringComparison.OrdinalIgnoreCase))
-                    return null;
-                return rel;
+                return full.Substring(root.Length);
             }
             catch { return null; }
         }

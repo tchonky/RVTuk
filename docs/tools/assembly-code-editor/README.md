@@ -6,14 +6,14 @@ cannot show the keynote, so the office uses the Assembly Code instead (Daniel). 
 same one, from the mock https://claude.ai/artifact/9bHZFvd9VYSDFmfo1iLJ6Z. `KK_Keynotes.txt` is no
 longer read or written. Materials have no assembly code; Daniel is looking for another way there.
 
-**The file** is always `KK_AssemblyCodes.txt` in the `.Template` folder of the office library on ACC
-(Desktop Connector): `%USERPROFILE%\DC\ACCDocs\KKarc\_KKarc Cloud\Project Files\.Template`. The
+**The file** is always `KK_AssemblyCodes.txt` in the office `Template` folder on ACC
+(Desktop Connector): `%USERPROFILE%\DC\ACCDocs\KKarc\_KKarc Cloud\Project Files\Revit\Template`. The
 path is fixed in code (`AssemblyCodeFile.Folder`; Daniel, 2026-12-15): no file picker, and the Family
 Browser's library setting does not move it.
 
-- No `.Template` folder: an error asking to install Desktop Connector; the editor does not open.
+- No `Template` folder: an error asking to install Desktop Connector; the editor does not open.
 - No file: an empty one is made (UTF-16 with a byte order mark), when the folder can be written.
-- **Who may edit is who may write to `.Template`**, set on ACC (Daniel). Everybody else gets the
+- **Who may edit is who may write to `Template`**, set on ACC (Daniel). Everybody else gets the
   tree read-only, but can still fix the project's types (that changes the project, not the file).
 
 **The format** is Autodesk's (`UniformatClassifications.txt`): code, description, level (1 to 5) and

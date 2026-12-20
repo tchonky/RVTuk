@@ -2,7 +2,7 @@ namespace RVTuk.Core.FamilyBrowser.Requests
 {
     /// <summary>
     /// One user's request to the library maintainer: fix a family, or add a new one. Stored as
-    /// one small JSON file in the library's <c>.Requests</c> folder, so two people asking at
+    /// one small JSON file in the <c>DB\Requests</c> folder, so two people asking at
     /// the same time never write the same file (see <see cref="RequestStore"/>).
     /// Only read/write properties: both serializers (DataContractJsonSerializer on net48,
     /// System.Text.Json elsewhere) then write the same keys.

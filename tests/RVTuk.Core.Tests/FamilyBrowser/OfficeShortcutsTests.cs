@@ -43,7 +43,7 @@ public class OfficeShortcutsTests : IDisposable
 
     [Fact]
     public void OfficeFile_SitsInTheDbFolder() =>
-        Assert.Equal(Path.Combine(Library, ".DB", "KeyboardShortcuts.xml"), OfficeShortcuts.OfficeFile(Library));
+        Assert.Equal(Path.Combine(_root, "DB", "KeyboardShortcuts.xml"), OfficeShortcuts.OfficeFile(Library));
 
     [Fact]
     public void Install_OverwritesEveryYear_AndKeepsTheOldFiles()
@@ -82,7 +82,7 @@ public class OfficeShortcutsTests : IDisposable
         Year(2024);
         var ex = Assert.Throws<InvalidDataException>(() =>
             OfficeShortcuts.Install(OfficeShortcuts.OfficeFile(Library), UserRoot, DateTime.Now));
-        Assert.Contains(".DB", ex.Message);
+        Assert.Contains(Path.Combine(_root, "DB"), ex.Message);
     }
 
     [Fact]

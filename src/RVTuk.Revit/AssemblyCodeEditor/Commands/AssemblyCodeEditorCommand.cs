@@ -14,7 +14,7 @@ using RVTuk.UI.AssemblyCodeEditor.Views;
 namespace RVTuk.Revit.AssemblyCodeEditor.Commands
 {
     /// <summary>
-    /// The Assembly Code Editor: the office assembly code file in the library's .Template folder on
+    /// The Assembly Code Editor: the office assembly code file in the office Template folder on
     /// ACC, as a tree, and the codes this project's types carry that the file lacks. Who may edit is
     /// who may write to that folder (set on ACC). OK writes the file, points the project at it and
     /// reloads it, and re-points or clears the types, as one undo step.
@@ -65,7 +65,7 @@ namespace RVTuk.Revit.AssemblyCodeEditor.Commands
                         return Result.Cancelled;
                     }
                     AssemblyCodeFile.CreateEmpty(path);
-                    note = $"There was no assembly code file in .Template, so an empty {AssemblyCodeFile.FileName} was made there. Start with a heading.";
+                    note = $"There was no assembly code file in the Template folder, so an empty {AssemblyCodeFile.FileName} was made there. Start with a heading.";
                 }
                 var file = AssemblyCodeFile.Read(path);
 
@@ -73,7 +73,7 @@ namespace RVTuk.Revit.AssemblyCodeEditor.Commands
                 var projectFile = ProjectCodePath(table);
                 bool sameFile = projectFile != null && SamePath(projectFile, path);
                 var notes = new List<string>();
-                if (!canWrite) notes.Add("Read only: you can't write to the .Template folder, so the assembly code file can't be changed here. You can still fix this project's types on Not in the file.");
+                if (!canWrite) notes.Add("Read only: you can't write to the Template folder, so the assembly code file can't be changed here. You can still fix this project's types on Not in the file.");
                 if (note != null) notes.Add(note);
                 if (!sameFile) notes.Add("This project doesn't use the office assembly codes yet." +
                     (projectFile == null ? "" : " It uses:\n" + projectFile) + "\nPress OK to switch it to the office file.");

@@ -48,7 +48,7 @@ namespace RVTuk.Core.MaterialBrowser
         public string SavedUtc { get; set; } = "";
     }
 
-    /// <summary>A material somebody suggested for the library: a file in <c>.Requests\Materials</c>.</summary>
+    /// <summary>A material somebody suggested for the library: a file in <c>DB\Requests\Materials</c>.</summary>
     public sealed class MaterialSuggestion
     {
         public string Id { get; set; } = "";
@@ -88,7 +88,7 @@ namespace RVTuk.Core.MaterialBrowser
         public MaterialLibrary(string? databasePath, string? libraryRoot, bool isAdmin, List<FillPatternInfo> fillPatterns, string user)
         {
             _db = databasePath;
-            _requests = libraryRoot == null ? null : Path.Combine(libraryRoot, RequestStore.FolderName, RequestsFolder);
+            _requests = libraryRoot == null ? null : Path.Combine(new RequestStore(libraryRoot).Folder, RequestsFolder);
             _user = user;
             IsAdmin = isAdmin && databasePath != null;
             FillPatterns = fillPatterns;
@@ -155,7 +155,7 @@ namespace RVTuk.Core.MaterialBrowser
         {
             if (_requests == null || !Directory.Exists(_requests))
                 throw new DirectoryNotFoundException(
-                    "The library has no .Requests\\Materials folder yet. The library's maintainer makes it by opening the Material Browser once.");
+                    "The library has no DB\\Requests\\Materials folder yet. The library's maintainer makes it by opening the Material Browser once.");
             var bytes = Encoding.UTF8.GetBytes(Json.Write(ToLibrary(record)));
             var id = RequestStore.NewId(_user, DateTime.UtcNow);
             using var stream = new FileStream(Path.Combine(_requests, id + ".json"), FileMode.CreateNew, FileAccess.Write);

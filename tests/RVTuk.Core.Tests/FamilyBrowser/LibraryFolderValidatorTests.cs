@@ -32,40 +32,32 @@ public class LibraryFolderValidatorTests : IDisposable
         Assert.NotNull(LibraryFolderValidator.Validate(Path.Combine(_root, "does-not-exist")));
     }
 
+    // The library folder; the database goes in DB beside it, inside _root.
+    private string Library => Path.Combine(_root, "Families");
+
     [Fact]
     public void WritableFolderWithoutDatabase_IsAccepted()
     {
-        Directory.CreateDirectory(_root);
-        Assert.Null(LibraryFolderValidator.Validate(_root));
+        Directory.CreateDirectory(Library);
+        Assert.Null(LibraryFolderValidator.Validate(Library));
     }
 
     [Fact]
     public void FolderWithExistingDatabase_IsAccepted()
     {
+        Directory.CreateDirectory(Library);
         var dbDir = Path.Combine(_root, AppConfig.DbFolderName);
         Directory.CreateDirectory(dbDir);
         File.WriteAllText(Path.Combine(dbDir, "RVTuk.db"), "");
 
-        Assert.Null(LibraryFolderValidator.Validate(_root));
-    }
-
-    [Fact]
-    public void FolderWithDatabaseInLegacySetupFolder_IsAccepted()
-    {
-        // Pre-rename libraries still have their DB in ".Setup"; it is migrated on first use,
-        // so the validator must treat it as an existing database.
-        var legacy = Path.Combine(_root, AppConfig.LegacyDbFolderName);
-        Directory.CreateDirectory(legacy);
-        File.WriteAllText(Path.Combine(legacy, "RVTuk.db"), "");
-
-        Assert.Null(LibraryFolderValidator.Validate(_root));
+        Assert.Null(LibraryFolderValidator.Validate(Library));
     }
 
     [Fact]
     public void Validate_DoesNotLeaveProbeArtifacts()
     {
-        Directory.CreateDirectory(_root);
-        LibraryFolderValidator.Validate(_root);
+        Directory.CreateDirectory(Library);
+        LibraryFolderValidator.Validate(Library);
 
         Assert.Empty(Directory.GetFiles(_root));
     }

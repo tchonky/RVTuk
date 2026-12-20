@@ -6,15 +6,16 @@ using Xunit;
 
 namespace RVTuk.Core.Tests.FamilyBrowser;
 
-// The .Requests folder: users can only add files there (View + Upload in Autodesk Docs), so a
+// The DB\Requests folder: users can only add files there (View + Upload in Autodesk Docs), so a
 // request, its attachment and a withdrawal are all new files; only Done moves anything.
 public class RequestStoreTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "rvtuk_req_" + Guid.NewGuid().ToString("N"));
+    // The library folder; requests go to DB\Requests beside it, inside the temp folder.
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "rvtuk_req_" + Guid.NewGuid().ToString("N"), "Families");
 
     public void Dispose()
     {
-        try { if (Directory.Exists(_root)) Directory.Delete(_root, true); } catch { /* best effort */ }
+        try { Directory.Delete(Path.GetDirectoryName(_root)!, true); } catch { /* best effort */ }
     }
 
     private FamilyRequest Make(RequestStore store, string user, string text, DateTime at, string? path = "Doors\\Door.rfa")
@@ -180,6 +181,7 @@ public class RequestStoreTests : IDisposable
         var r = Make(store, "noa", "", DateTime.UtcNow, path: null);
         File.WriteAllText(store.AttachmentPath(r.Id), "new");
         var target = Path.Combine(_root, "X.rfa");
+        Directory.CreateDirectory(_root);
         File.WriteAllText(target, "old");
 
         Assert.Throws<IOException>(() => store.ApproveSuggestion(r, target, overwrite: false));

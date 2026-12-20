@@ -34,7 +34,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             OnPropertyChanged(nameof(Tags));
         }
 
-        // An open fix request names this family (set from the .Requests folder).
+        // An open fix request names this family (set from the DB\Requests folder).
         private bool _isFixRequested;
         public bool IsFixRequested
         {

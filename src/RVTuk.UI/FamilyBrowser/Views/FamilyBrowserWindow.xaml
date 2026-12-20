@@ -1240,7 +1240,7 @@
                     </Grid>
                     <TextBlock Foreground="{StaticResource Brush.TextMuted}" FontSize="10"
                                Margin="0,5,0,0" TextWrapping="Wrap">
-                        The .DB folder with the database will be created here automatically.
+                        The DB folder with the database will be created beside it automatically.
                     </TextBlock>
 
                     <Separator Margin="0,26,0,22"/>
@@ -1279,7 +1279,7 @@
 
                     <Separator Margin="0,26,0,22"/>
 
-                    <!-- Office keyboard shortcuts: .DB\KeyboardShortcuts.xml (Core's OfficeShortcuts). -->
+                    <!-- Office keyboard shortcuts: DB\KeyboardShortcuts.xml (Core's OfficeShortcuts). -->
                     <TextBlock Text="KEYBOARD SHORTCUTS" Foreground="{StaticResource Brush.TextMuted}"
                                FontSize="10" FontWeight="SemiBold" Margin="0,0,0,8"/>
                     <StackPanel Orientation="Horizontal">
@@ -1454,7 +1454,7 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- REQUESTS (fixes and new families; files in the library's .Requests folder) -->
+            <!-- REQUESTS (fixes and new families; files in the DB\Requests folder) -->
             <ScrollViewer Grid.Row="0" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding IsShowingRequests, Converter={StaticResource BoolVis}}">
                 <StackPanel Margin="18,14,18,18">

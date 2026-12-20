@@ -139,7 +139,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             _groups = groups;
             _categories = categories;
             _onChanged = onChanged;
-            SharedParameterFile = Path.Combine(libraryFolder, Core.FamilyBrowser.Standards.SharedParameterFile.OfficeRelativePath);
+            SharedParameterFile = Core.FamilyBrowser.Standards.SharedParameterFile.OfficePath;
             try { _file = Core.FamilyBrowser.Standards.SharedParameterFile.Read(SharedParameterFile); }
             catch (IOException ex) { Error = ex.Message; }
 

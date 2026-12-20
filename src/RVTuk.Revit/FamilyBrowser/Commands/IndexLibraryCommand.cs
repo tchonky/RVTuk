@@ -54,7 +54,6 @@ namespace RVTuk.Revit.FamilyBrowser.Commands
                 bool failed = false;
                 try
                 {
-                    AppConfig.MigrateLegacyDbFolder(config.LibraryFolderPath);
                     using var repo = new IndexRepository(config.DatabasePath);
                     var indexer = new FamilyIndexer(repo, config.LibraryFolderPath,
                         config.IgnoredSubfolders, config.IgnoredFilePatterns);

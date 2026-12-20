@@ -13,7 +13,7 @@ using System.Text.Json;
 namespace RVTuk.Core.FamilyBrowser.Requests
 {
     /// <summary>
-    /// The library's <c>.Requests</c> folder. Everyone gets "View + Upload" on it in Autodesk
+    /// The <c>DB\Requests</c> folder beside the library. Everyone gets "View + Upload" on it in Autodesk
     /// Docs, which lets them add files but not change or delete them, so every action here only
     /// ever creates new files:
     /// <list type="bullet">
@@ -22,21 +22,20 @@ namespace RVTuk.Core.FamilyBrowser.Requests
     /// <item>withdrawing one adds an empty <c>&lt;id&gt;.withdrawn</c> marker;</item>
     /// <item>only the maintainer, who can edit the folder, moves files into <c>Done\</c>.</item>
     /// </list>
-    /// The folder starts with a dot so the library scan skips it (FamilyIndexer).
     /// </summary>
     public sealed class RequestStore
     {
-        public const string FolderName = ".Requests";
+        public const string FolderName = "Requests";
         public const string DoneFolderName = "Done";
         public const string WithdrawnExtension = ".withdrawn";
 
         public const string MissingFolderMessage =
-            "The library has no .Requests folder yet. The library maintainer's Family Browser creates it: " +
+            "The library has no DB\\Requests folder yet. The library maintainer's Family Browser creates it: " +
             "ask them to open it once, then let everyone add files to that folder in Autodesk Docs.";
 
         public RequestStore(string libraryRoot)
         {
-            Folder = Path.Combine(libraryRoot, FolderName);
+            Folder = Path.Combine(Shared.Config.AppConfig.DbFolderFor(libraryRoot), FolderName);
         }
 
         public string Folder { get; }
