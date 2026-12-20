@@ -7,6 +7,13 @@ else the wall type's outermost layer on that side. Lines meet cleanly at the cor
 
 - **Only the outside of a build-up.** Where walls stand against each other, joined or not, the
   faces where they touch get no line.
+- **Columns are wrapped.** Architectural and structural columns are read with the walls: a column
+  inside a wall gets nothing, one standing free or out of a wall gets lines round its exposed faces,
+  in the face's paint, else the column's own material (2026-12-20).
+- **Shafts get no lines.** A space enclosed by walls whose narrow side is 60 cm or less (measured
+  between the finish faces, a 50 × 200 cm shaft included) gets no line on any of its walls. Only a
+  closed space counts: a shaft whose walls do not touch is read as part of the room outside it
+  (2026-12-20).
 - **Openings are ignored.** Lines run straight across doors, windows and wall openings. When
   those cannot be set aside for the read (another user has them borrowed in a workshared
   model), the lines break at each opening instead, and the tool says so.
@@ -39,8 +46,7 @@ a transparent background; set its size or background once in the project, the to
 it again. (A project where a build before 2026-12-07 ran has it opaque.) The tool does not check
 what else is there: in a narrow space at a small scale, codes can run into the opposite wall's.
 
-**Not handled:** linked models, curtain walls, walls the cut plane does not cut, columns
-interrupting a face (the line follows the wall's own outline), walls of one build-up that do not
+**Not handled:** linked models, curtain walls, walls the cut plane does not cut, walls of one build-up that do not
 touch (even a 1 mm gap leaves each wall with its own lines).
 
 **Status:** built, Revit 2024–2027, **not yet checked in Revit** — see the plan's checklists.

@@ -11,7 +11,8 @@ using RVTuk.Revit.Shared;
 namespace RVTuk.Revit.WallFinishes.Commands
 {
     /// <summary>
-    /// Wall Finishes: in the active floor plan, a detail line 10 cm off every exposed wall face,
+    /// Wall Finishes: in the active floor plan, a detail line 10 cm off every exposed wall and
+    /// column face (none inside a shaft, a space 60 cm or less across),
     /// on a line style named after the face's finish, with the material's Mark written beside
     /// its middle when it fits, then the legend view rebuilt. Re-running replaces this view's lines
     /// and their texts. One undo step; runs in the command's API context.
@@ -61,6 +62,7 @@ namespace RVTuk.Revit.WallFinishes.Commands
             var allEdges = outline.Loops.SelectMany(l => l.Edges).ToList();
             foreach (var loop in outline.Loops)
             {
+                if (FinishOffset.IsShaft(loop)) continue;
                 var offset = FinishOffset.Apply(loop, allEdges, out bool rough);
                 if (rough) roughLoops++;
                 lines.AddRange(offset.Where(e => !e.Skip && e.MaterialId != ElementId.InvalidElementId));
@@ -164,7 +166,7 @@ namespace RVTuk.Revit.WallFinishes.Commands
             if (marksFailed > 0)
                 report.Add($"The material code could not be written on {marksFailed} line(s).");
             if (outline.BooleanFailures > 0)
-                report.Add($"{outline.BooleanFailures} wall(s) could not be read or merged with their neighbours: such a wall has no line, or lines of its own where it touches another.");
+                report.Add($"{outline.BooleanFailures} wall(s) or column(s) could not be read or merged with their neighbours: such a wall has no line, or lines of its own where it touches another.");
             if (outline.EdgesWithoutMaterial > 0)
                 report.Add($"{outline.EdgesWithoutMaterial} face(s) have no material and got no line.");
             if (roughLoops > 0)

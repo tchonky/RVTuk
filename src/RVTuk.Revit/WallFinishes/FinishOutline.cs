@@ -38,8 +38,9 @@ namespace RVTuk.Revit.WallFinishes
     }
 
     /// <summary>
-    /// Reads the exposed outline of the walls a plan view cuts: every wall's section at the cut
-    /// height, merged into one shape, so faces where walls stand against each other — joined or
+    /// Reads the exposed outline of the walls and columns a plan view cuts: every one's section at
+    /// the cut height, merged into one shape, so a column inside a wall drops out and one standing
+    /// free or out of a wall is wrapped, so faces where walls stand against each other — joined or
     /// not — are inside it and drop out. The doors, windows and openings are deleted first in a
     /// transaction that is always rolled back, so the outline runs straight across them.
     /// </summary>
@@ -52,7 +53,8 @@ namespace RVTuk.Revit.WallFinishes
         public static FinishOutlineResult Read(Document doc, ViewPlan view)
         {
             var walls = CollectWalls(doc, view);
-            if (walls.Count == 0) return new FinishOutlineResult();
+            var columns = CollectColumns(doc, view);
+            if (walls.Count == 0 && columns.Count == 0) return new FinishOutlineResult();
 
             // What is set aside for the read: doors, windows and openings, never a wall. A wall
             // embedded in another is itself one of the walls being read, and an embedded curtain
@@ -93,7 +95,7 @@ namespace RVTuk.Revit.WallFinishes
                         // so a geometry failure in the read is not mistaken for it.
                         setAside = false;
                     }
-                    if (setAside) return ReadWalls(doc, view, walls, embedded, null);
+                    if (setAside) return ReadWalls(doc, view, walls, columns, embedded, null);
                 }
                 finally
                 {
@@ -101,7 +103,7 @@ namespace RVTuk.Revit.WallFinishes
                 }
             }
 
-            var result = ReadWalls(doc, view, walls, embedded, inserts);
+            var result = ReadWalls(doc, view, walls, columns, embedded, inserts);
             result.UsedFallback = true;
             return result;
         }
@@ -122,20 +124,30 @@ namespace RVTuk.Revit.WallFinishes
             return walls.Values.ToList();
         }
 
+        /// <summary>Architectural and structural columns; their faces take their paint, else their own material.</summary>
+        private static List<Element> CollectColumns(Document doc, ViewPlan view) =>
+            new FilteredElementCollector(doc, view.Id)
+                .OfClass(typeof(FamilyInstance))
+                .WherePasses(new ElementMulticategoryFilter(new[] { BuiltInCategory.OST_Columns, BuiltInCategory.OST_StructuralColumns }))
+                .ToElements()
+                .ToList();
+
         /// <param name="embedded">Curtain walls embedded in the walls: the faces they cut get no line.</param>
         /// <param name="inserts">The fallback only: the inserts left in place, whose faces get no line.</param>
         private static FinishOutlineResult ReadWalls(
-            Document doc, ViewPlan view, List<Wall> walls, HashSet<ElementId> embedded, HashSet<ElementId>? inserts)
+            Document doc, ViewPlan view, List<Wall> walls, List<Element> columns, HashSet<ElementId> embedded, HashSet<ElementId>? inserts)
         {
             var result = new FinishOutlineResult();
             double z = CutHeight(doc, view);
-            var box = ThinBox(walls, z);
+            // Walls first: a face shared with a column is classified on the wall.
+            var elements = walls.Cast<Element>().Concat(columns).ToList();
+            var box = ThinBox(elements, z);
 
             var faces = new List<WallFaces>();
             Solid? merged = null;
             var separate = new List<Solid>();
 
-            foreach (var wall in walls)
+            foreach (var wall in elements)
             {
                 var solids = Solids(wall);
                 faces.Add(new WallFaces(wall, solids));
@@ -206,7 +218,7 @@ namespace RVTuk.Revit.WallFinishes
             return level.ProjectElevation + range.GetOffset(PlanViewPlane.CutPlane);
         }
 
-        private static Solid ThinBox(List<Wall> walls, double z)
+        private static Solid ThinBox(List<Element> walls, double z)
         {
             double minX = double.MaxValue, minY = double.MaxValue, maxX = double.MinValue, maxY = double.MinValue;
             foreach (var bb in walls.Select(w => w.get_BoundingBox(null)).Where(b => b != null))
@@ -226,12 +238,15 @@ namespace RVTuk.Revit.WallFinishes
             return GeometryCreationUtilities.CreateExtrusionGeometry(new[] { rectangle }, XYZ.BasisZ, Mm);
         }
 
-        private static List<Solid> Solids(Wall wall)
+        /// <summary>A family's solids sit in its instance geometry, unless a join made them the element's own.</summary>
+        private static List<Solid> Solids(Element element)
         {
-            var geometry = wall.get_Geometry(new Options { ComputeReferences = true });
-            return geometry == null
-                ? new List<Solid>()
-                : geometry.OfType<Solid>().Where(s => s.Volume > 0).ToList();
+            var geometry = element.get_Geometry(new Options { ComputeReferences = true });
+            if (geometry == null) return new List<Solid>();
+            return geometry.OfType<Solid>()
+                .Concat(geometry.OfType<GeometryInstance>().SelectMany(i => i.GetInstanceGeometry().OfType<Solid>()))
+                .Where(s => s.Volume > 0)
+                .ToList();
         }
 
         private static FinishEdge Classify(
@@ -246,22 +261,41 @@ namespace RVTuk.Revit.WallFinishes
                 if (hit == null) continue;
 
                 ElementId paint;
-                if (MadeBy(candidate.Wall, hit.Whole, embedded) || (inserts != null && MadeBy(candidate.Wall, hit.Whole, inserts)))
+                if (!(candidate.Element is Wall wall))
+                {
+                    result.MaterialId = ColumnMaterial(doc, candidate.Element, hit);
+                }
+                else if (MadeBy(wall, hit.Whole, embedded) || (inserts != null && MadeBy(wall, hit.Whole, inserts)))
                 {
                     result.Skip = true;
                 }
-                else if ((paint = Paint(doc, candidate.Wall, hit)) != ElementId.InvalidElementId)
+                else if ((paint = Paint(doc, wall, hit)) != ElementId.InvalidElementId)
                 {
                     result.MaterialId = paint;
                 }
                 else if (exterior != null)
                 {
-                    result.MaterialId = LayerMaterial(doc, candidate.Wall, hit.Whole, exterior.Value);
+                    result.MaterialId = LayerMaterial(doc, wall, hit.Whole, exterior.Value);
                 }
                 // A free end (neither side face) with no paint: FillFreeEnds gives it its neighbour's.
                 return result;
             }
             return result;
+        }
+
+        /// <summary>A column face's paint, else the material the face is made of, else the category's.</summary>
+        private static ElementId ColumnMaterial(Document doc, Element column, FacePiece hit)
+        {
+            try
+            {
+                if (doc.IsPainted(column.Id, hit.Face)) return doc.GetPaintedMaterial(column.Id, hit.Face);
+            }
+            catch (Exception)
+            {
+                // ponytail: a face of the family's instance geometry may not answer for paint
+            }
+            if (doc.GetElement(hit.Whole.MaterialElementId) is Material) return hit.Whole.MaterialElementId;
+            return column.Category?.Material?.Id ?? ElementId.InvalidElementId;
         }
 
         private static bool MadeBy(Wall wall, Face face, HashSet<ElementId> makers)
@@ -409,21 +443,22 @@ namespace RVTuk.Revit.WallFinishes
             public FacePiece(Face face, Face whole) { Face = face; Whole = whole; }
         }
 
-        /// <summary>A wall's faces, sorted the way the material rule needs them.</summary>
+        /// <summary>A wall's or a column's faces, sorted the way the material rule needs them.</summary>
         private sealed class WallFaces
         {
-            public readonly Wall Wall;
+            public readonly Element Element;
             private readonly BoundingBoxXYZ? _box;
             private readonly List<FacePiece> _exterior;
             private readonly List<FacePiece> _interior;
             private readonly List<FacePiece> _all;
 
-            public WallFaces(Wall wall, List<Solid> solids)
+            public WallFaces(Element element, List<Solid> solids)
             {
-                Wall = wall;
-                _box = wall.get_BoundingBox(null);
-                _exterior = SideFaces(wall, ShellLayerType.Exterior).SelectMany(Pieces).ToList();
-                _interior = SideFaces(wall, ShellLayerType.Interior).SelectMany(Pieces).ToList();
+                Element = element;
+                _box = element.get_BoundingBox(null);
+                var wall = element as Wall;
+                _exterior = wall == null ? new List<FacePiece>() : SideFaces(wall, ShellLayerType.Exterior).SelectMany(Pieces).ToList();
+                _interior = wall == null ? new List<FacePiece>() : SideFaces(wall, ShellLayerType.Interior).SelectMany(Pieces).ToList();
                 _all = solids.SelectMany(s => s.Faces.Cast<Face>()).SelectMany(Pieces).ToList();
             }
 
