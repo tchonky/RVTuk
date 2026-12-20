@@ -2,34 +2,36 @@ using System;
 using System.IO;
 using Microsoft.Data.Sqlite;
 using RVTuk.Core.FamilyBrowser.Database;
+using RVTuk.Core.MaterialBrowser;
 
-namespace RVTuk.Core.MaterialBrowser
+namespace RVTuk.Core.Shared.Standards
 {
     /// <summary>
-    /// The office's materials file, <c>RVTukMaterials.db</c>, beside the families' RVTuk.db in the
-    /// library's <c>.DB</c> folder: the master materials (MaterialLibrary, patterns and all) and the
-    /// line style of each (MaterialLineStyle). Kept apart since 2026-12-20 (Daniel), so a material
-    /// edit no longer makes Desktop Connector upload, and every PC fetch, the families' file.
+    /// The office standards file, <c>RVTukStandards.db</c>, beside the families' RVTuk.db in the
+    /// library's <c>.DB</c> folder: the master standards (MaterialLibrary, patterns and all), the
+    /// line style of each (MaterialLineStyle), and later the system family types. One file for all
+    /// of them, apart from the families (Daniel, 2026-12-20), so a standards edit no longer makes
+    /// Desktop Connector upload, and every PC fetch, the families' file with its thumbnails.
     /// </summary>
-    public static class MaterialDatabase
+    public static class StandardsDatabase
     {
-        public const string FileName = "RVTukMaterials.db";
+        public const string FileName = "RVTukStandards.db";
 
         /// <summary>
         /// The file the material tools read and write. The first time the maintainer gets here,
-        /// the two tables are copied out of RVTuk.db into a new RVTukMaterials.db. Until that has
+        /// the two tables are copied out of RVTuk.db into a new RVTukStandards.db. Until that has
         /// happened (a view-only user, or a copy that failed), RVTuk.db itself is returned, so
-        /// nobody's materials vanish in between. The tables are left in RVTuk.db, where add-ins
+        /// nobody's standards vanish in between. The tables are left in RVTuk.db, where add-ins
         /// built before the split still read them.
         /// </summary>
         public static string Resolve(string familiesDatabasePath)
         {
-            var materials = Path.Combine(Path.GetDirectoryName(familiesDatabasePath)!, FileName);
-            if (File.Exists(materials) || !HasMaterialTables(familiesDatabasePath)) return materials;
+            var standards = Path.Combine(Path.GetDirectoryName(familiesDatabasePath)!, FileName);
+            if (File.Exists(standards) || !HasMaterialTables(familiesDatabasePath)) return standards;
             // Only the maintainer makes it: Desktop Connector would not upload a view-only user's file.
             if (!LibraryCache.CanWrite(familiesDatabasePath)) return familiesDatabasePath;
 
-            var temp = materials + ".tmp-" + Guid.NewGuid().ToString("N");
+            var temp = standards + ".tmp-" + Guid.NewGuid().ToString("N");
             try
             {
                 using (var c = MaterialLineStyleStore.Open(temp, SqliteOpenMode.ReadWriteCreate))
@@ -44,13 +46,13 @@ namespace RVTuk.Core.MaterialBrowser
                     tx.Commit();
                 }
                 // Whole, then in place: Desktop Connector never sees a half-written file.
-                File.Move(temp, materials);
-                return materials;
+                File.Move(temp, standards);
+                return standards;
             }
             catch (Exception e) when (e is SqliteException || e is IOException || e is UnauthorizedAccessException)
             {
                 try { File.Delete(temp); } catch { }
-                return File.Exists(materials) ? materials : familiesDatabasePath;
+                return File.Exists(standards) ? standards : familiesDatabasePath;
             }
         }
 

@@ -21,8 +21,8 @@ namespace RVTuk.Core.MaterialBrowser
     }
 
     /// <summary>
-    /// Reads and writes <see cref="MaterialLineStyle"/>s in the office's materials file
-    /// (<see cref="MaterialDatabase"/>, on the ACC cloud), table MaterialLineStyle. Each call opens and
+    /// Reads and writes <see cref="MaterialLineStyle"/>s in the office standards file
+    /// (<see cref="Shared.Standards.StandardsDatabase"/>, on the ACC cloud), table MaterialLineStyle. Each call opens and
     /// closes its own connection, so the file is never held open against Desktop Connector.
     /// </summary>
     public static class MaterialLineStyleStore

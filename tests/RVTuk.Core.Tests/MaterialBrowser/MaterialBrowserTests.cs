@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using RVTuk.Core.MaterialBrowser;
+using RVTuk.Core.Shared.Standards;
 using Xunit;
 
 namespace RVTuk.Core.Tests.MaterialBrowser;
@@ -253,11 +254,11 @@ public class MaterialLibraryTests : IDisposable
     }
 }
 
-public class MaterialDatabaseTests : IDisposable
+public class StandardsDatabaseTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "rvtuk_mdb_" + Guid.NewGuid().ToString("N"), ".DB");
     private string Families => Path.Combine(_dir, "RVTuk.db");
-    private string Materials => Path.Combine(_dir, MaterialDatabase.FileName);
+    private string Materials => Path.Combine(_dir, StandardsDatabase.FileName);
 
     public void Dispose()
     {
@@ -294,7 +295,7 @@ public class MaterialDatabaseTests : IDisposable
     {
         OldLibrary();
 
-        Assert.Equal(Materials, MaterialDatabase.Resolve(Families));
+        Assert.Equal(Materials, StandardsDatabase.Resolve(Families));
 
         Assert.Equal("_DP-Mat Plaster", MaterialLineStyleStore.ReadAll(Materials)["plaster"].StyleName);
         using (var c = Open(Materials))
@@ -304,7 +305,7 @@ public class MaterialDatabaseTests : IDisposable
             Assert.Equal("{\"Name\":\"Tile\"}", cmd.ExecuteScalar());
         }
         Assert.Single(MaterialLineStyleStore.ReadAll(Families));   // older add-ins still read it
-        Assert.Single(Directory.GetFiles(_dir, MaterialDatabase.FileName + "*"));   // no temp file left
+        Assert.Single(Directory.GetFiles(_dir, StandardsDatabase.FileName + "*"));   // no temp file left
     }
 
     [Fact]
@@ -313,7 +314,7 @@ public class MaterialDatabaseTests : IDisposable
         OldLibrary();
         MaterialLineStyleStore.Save(Materials, new[] { new MaterialLineStyle { MaterialName = "Oak", StyleName = "_DP-Mat Oak" } });
 
-        Assert.Equal(Materials, MaterialDatabase.Resolve(Families));
+        Assert.Equal(Materials, StandardsDatabase.Resolve(Families));
         Assert.Equal(new[] { "Oak" }, MaterialLineStyleStore.ReadAll(Materials).Keys.ToArray());
     }
 
@@ -323,7 +324,7 @@ public class MaterialDatabaseTests : IDisposable
         Directory.CreateDirectory(_dir);
         Exec(Families, "CREATE TABLE Families (Id INTEGER)");
 
-        Assert.Equal(Materials, MaterialDatabase.Resolve(Families));
+        Assert.Equal(Materials, StandardsDatabase.Resolve(Families));
         Assert.False(File.Exists(Materials));
     }
 
@@ -333,7 +334,7 @@ public class MaterialDatabaseTests : IDisposable
         OldLibrary();
         File.SetAttributes(Families, FileAttributes.ReadOnly);
 
-        Assert.Equal(Families, MaterialDatabase.Resolve(Families));
+        Assert.Equal(Families, StandardsDatabase.Resolve(Families));
         Assert.False(File.Exists(Materials));
     }
 }
