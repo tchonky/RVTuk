@@ -132,8 +132,7 @@ namespace RVTuk.UI.FamilyBrowser.Views
             CacheRefreshResult? copy = null;
             if (canEdit)
             {
-                AppConfig.MigrateLegacyDbFolder(config.LibraryFolderPath);
-                Directory.CreateDirectory(Path.Combine(config.LibraryFolderPath, AppConfig.DbFolderName));
+                Directory.CreateDirectory(config.DbFolderPath);
                 dbPath = config.DatabasePath;
             }
             else

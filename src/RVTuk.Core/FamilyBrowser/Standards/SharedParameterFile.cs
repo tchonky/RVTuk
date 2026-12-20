@@ -21,8 +21,8 @@ namespace RVTuk.Core.FamilyBrowser.Standards
     /// </summary>
     public static class SharedParameterFile
     {
-        /// <summary>Where the office keeps it, relative to the library folder.</summary>
-        public const string OfficeRelativePath = @".Template\Shared Parameters-2025.txt";
+        /// <summary>Where the office keeps it: the office Template folder.</summary>
+        public static string OfficePath => Path.Combine(Shared.Config.AppConfig.TemplateFolderPath, "Shared Parameters-2025.txt");
 
         /// <summary>Throws <see cref="IOException"/> with a plain message when the file is missing or not a shared parameter file.</summary>
         public static List<SharedParameterDefinition> Read(string path)

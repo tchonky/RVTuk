@@ -848,7 +848,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                      "would upgrade every family it changes.");
                 return;
             }
-            var sharedFile = Path.Combine(_config.LibraryFolderPath, SharedParameterFile.OfficeRelativePath);
+            var sharedFile = SharedParameterFile.OfficePath;
             if (!File.Exists(sharedFile)) { Warn($"Shared parameter file not found:\n{sharedFile}"); return; }
 
             var force = ForceFix;
@@ -1550,7 +1550,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
 
         // ── Requests ────────────────────────────────────────────────────────────────────
         // Users ask the maintainer to fix a family or add one. Each request is its own small
-        // file in the library's .Requests folder (Core's RequestStore), which everyone can add
+        // file in the DB\Requests folder (Core's RequestStore), which everyone can add
         // files to; the maintainer marks them done. Read when the browser opens and on ⟳.
         private readonly RequestStore? _requestStore;
         private readonly string _currentUser;
@@ -1578,10 +1578,10 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
         public string SelectedRequestsIcon => SelectedFamilyRequests.All(r => r.IsSuggestion) ? "box" : "tool";
         public string RequestsButtonToolTip => _openRequests.Count == 0 ? "Requests" : $"Requests ({_openRequests.Count} open)";
         public string RequestsIntro => CanEdit
-            ? "What users asked for. Approve adds a suggested family to the library; Done and Reject move a request to .Requests\\Done, so you keep a history."
+            ? "What users asked for. Approve adds a suggested family to the library; Done and Reject move a request to DB\\Requests\\Done, so you keep a history."
             : "Everyone can see these, so check here before asking for the same thing twice. You can withdraw your own requests.";
         public string DoneRequestsLine => _doneRequestCount == 0 ? string.Empty
-            : $"{_doneRequestCount} done request{(_doneRequestCount == 1 ? "" : "s")} kept in .Requests\\Done.";
+            : $"{_doneRequestCount} done request{(_doneRequestCount == 1 ? "" : "s")} kept in DB\\Requests\\Done.";
 
         private void ReloadRequests()
         {
@@ -1770,7 +1770,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                     if (error != null)
                     {
                         Warn("The request was not sent:\n\n" + error + "\n\n" +
-                             "Check that Autodesk Desktop Connector is running, and that you can add files to the library's .Requests folder.");
+                             "Check that Autodesk Desktop Connector is running, and that you can add files to the DB\\Requests folder.");
                         return;
                     }
                     if (!_openRequests.Any(r => r.Id == request.Id)) _openRequests.Add(request); // a newer reload may have it
@@ -1840,11 +1840,10 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
                 };
                 if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
                 var rel = PathUtil.GetRelativePath(root, dialog.SelectedPath);
-                var own = new[] { AppConfig.DbFolderName, RequestStore.FolderName };
                 if (rel.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(rel)
-                    || PathUtil.IsUnderIgnoredFolder(rel, own.Concat(_config.IgnoredSubfolders ?? new List<string>())))
+                    || PathUtil.IsUnderIgnoredFolder(rel, _config.IgnoredSubfolders ?? new List<string>()))
                 {
-                    Warn("Choose a folder inside the library, outside .DB, .Requests and the ignored subfolders: " +
+                    Warn("Choose a folder inside the library, outside the ignored subfolders: " +
                          "a family anywhere else is never scanned.");
                     return;
                 }

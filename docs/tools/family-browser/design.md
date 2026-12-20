@@ -310,8 +310,12 @@ The DB may live on `\\server\share\…`, browsed by many users, written only by 
 ### 6a. Library on Autodesk Docs (2026-11-15)
 
 The office library lives in Autodesk Docs (ACC), reached through **Desktop Connector** at
-`%USERPROFILE%\DC\ACCDocs\KKarc\_KKarc Cloud\Project Files` — the default library folder when
-none is set (`AppConfig.DefaultLibraryFolderPath`). A sync folder is not a file share: the
+`%USERPROFILE%\DC\ACCDocs\KKarc\_KKarc Cloud\Project Files\Revit`: the families in `Families` — the
+default library folder when none is set (`AppConfig.DefaultLibraryFolderPath`) — and beside it `DB`
+(the databases, and `DB\Requests`) and `Template` (the shared parameter and assembly code files).
+Until 2026-12-20 the library was `Project Files` itself, holding `.DB`, `DB\Requests` and `.Template`;
+a config still naming it (or none) is moved to `Revit\Families` once, favourites and all
+(`ConfigManager.LoadConfig`). A sync folder is not a file share: the
 client uploads whole files, so the "1 writer / many readers" rule is enforced by **ACC
 permissions** — the maintainer has Edit, everyone else View + Download.
 - `LibraryCache.CanWrite` decides the mode per open: a view-only user gets the DB from Desktop
@@ -331,25 +335,25 @@ permissions** — the maintainer has Edit, everyone else View + Download.
 ### 6b. Requests to the maintainer (2026-11-24)
 
 View-only users can't write the database, so they ask through files instead: one small JSON
-file per request in the library's **`.Requests`** folder (`RVTuk.Core.FamilyBrowser.Requests`).
-- **ACC permissions:** everyone gets **View + Upload** on `.Requests`, which lets them add files
+file per request in the library's **`DB\Requests`** folder (`RVTuk.Core.FamilyBrowser.Requests`).
+- **ACC permissions:** everyone gets **View + Upload** on `DB\Requests`, which lets them add files
   but not change or delete them — so every user action only *creates* a file: the request
   `<id>.json` (kind `fix`/`new`, family relative path and name, Windows user name, UTC time,
   text), an optional `<id>.rfa` (the user's project version, saved by Revit through the Save to
   Library handler), and `<id>.withdrawn` to take one back. Two people asking at once never
   touch the same file. The id is `yyyyMMdd-HHmmss-<user>-<random>`.
 - **The maintainer** (who can edit the folder) marks a request **Done**, which moves its files
-  to `.Requests\Done\` (kept as history); withdrawn requests are moved there on the next open.
+  to `DB\Requests\Done\` (kept as history); withdrawn requests are moved there on the next open.
 - **Suggested families (2026-11-25):** a view-only user's **Save to Library** reads **Suggest
   for Library**. It saves the model-only family from their project (the Save to Library
   handler) as `<id>.rfa` next to an `add` request carrying its name and category; without the
   file nothing is sent. The maintainer's Requests list has a *Suggested families* section:
   **Approve** offers the folder Save to Library would pick (`SaveToLibraryPlanner`), or another
-  one inside the library (never `.DB`, `.Requests` or an ignored subfolder), then moves the
+  one inside the library (never `.DB`, `DB\Requests` or an ignored subfolder), then moves the
   file there as `<family name>.rfa` — the name Revit gives the family on loading — and the
   request to `Done\`; **Reject** just closes it. The family appears after the next Scan. The
   suggester sees the suggestion above the family's instructions and can't send it twice.
-- **Only the maintainer's browser creates `.Requests`** (on open). A view-only user could make
+- **Only the maintainer's browser creates `DB\Requests`** (on open). A view-only user could make
   it on their own PC, but Desktop Connector can't upload a folder where they may not edit, so
   their requests would silently never arrive; while it is missing, sending says so instead.
 - A fix's attached `.rfa` is named after the request id, so in Revit that copy is a family called
@@ -357,7 +361,7 @@ file per request in the library's **`.Requests`** folder (`RVTuk.Core.FamilyBrow
   than replacing the original. (An approved suggestion is renamed as it moves, so it doesn't
   have this problem.) A per-request subfolder would keep the name, but whether View +
   Upload may create folders in Autodesk Docs is unchecked.
-- The scan never walks `.DB` or `.Requests` (`FamilyIndexer`), so an attached copy never
+- The scan never walks `.DB` or `DB\Requests` (`FamilyIndexer`), so an attached copy never
   becomes a second library copy.
 - **In the browser:** read when it opens and on ⟳. A family with an open fix request gets the
   built-in **Fix requested** tag, a 🔧 in the list and a banner above its instructions (Done for

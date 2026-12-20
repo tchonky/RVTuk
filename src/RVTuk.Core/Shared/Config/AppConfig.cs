@@ -13,11 +13,8 @@ namespace RVTuk.Core.Shared.Config
 
     public class AppConfig
     {
-        /// <summary>Name of the folder inside the library root that holds the shared databases.</summary>
-        public const string DbFolderName = ".DB";
-
-        /// <summary>Pre-rename name of the DB folder; migrated to <see cref="DbFolderName"/> on sight.</summary>
-        public const string LegacyDbFolderName = ".Setup";
+        /// <summary>Name of the folder beside the library folder that holds the shared databases.</summary>
+        public const string DbFolderName = "DB";
 
         public string LibraryFolderPath { get; set; } = string.Empty;
 
@@ -161,17 +158,37 @@ namespace RVTuk.Core.Shared.Config
             return list;
         }
 
-        // Derived — never stored separately; always lives inside the library folder.
-        public string DatabasePath => Path.Combine(LibraryFolderPath, DbFolderName, "RVTuk.db");
+        /// <summary>
+        /// The shared databases sit beside the library folder, not inside it:
+        /// <c>Revit\Families</c> (the library) and <c>Revit\DB</c>. Derived, never stored.
+        /// </summary>
+        public static string DbFolderFor(string libraryFolderPath)
+        {
+            var root = (libraryFolderPath ?? string.Empty).TrimEnd('\\', '/');
+            // net48's GetDirectoryName throws on "", so no library yet stays a bare relative name.
+            return root.Length == 0 ? DbFolderName : Path.Combine(Path.GetDirectoryName(root) ?? root, DbFolderName);
+        }
+
+        public string DbFolderPath => DbFolderFor(LibraryFolderPath);
+
+        public string DatabasePath => Path.Combine(DbFolderPath, "RVTuk.db");
+
+        /// <summary>The office's Revit folder as Autodesk Desktop Connector presents it on every PC.</summary>
+        public static string OfficeRevitFolder => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "DC", "ACCDocs", "KKarc", "_KKarc Cloud", "Project Files", "Revit");
 
         /// <summary>
-        /// The office family library as Autodesk Desktop Connector presents it on every PC. Used
-        /// when no library folder has been chosen yet, so a fresh install opens straight onto the
-        /// office families (once Desktop Connector is installed and signed in).
+        /// The office family library. Used when no library folder has been chosen yet, so a fresh
+        /// install opens straight onto the office families (once Desktop Connector is signed in).
         /// </summary>
-        public static string DefaultLibraryFolderPath => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "DC", "ACCDocs", "KKarc", "_KKarc Cloud", "Project Files");
+        public static string DefaultLibraryFolderPath => Path.Combine(OfficeRevitFolder, "Families");
+
+        /// <summary>The office library before 2026-12-20, when it was the Project Files folder itself.</summary>
+        public static string LegacyLibraryFolderPath => Path.GetDirectoryName(OfficeRevitFolder)!;
+
+        /// <summary>The office templates: the shared parameter file and the assembly code file.</summary>
+        public static string TemplateFolderPath => Path.Combine(OfficeRevitFolder, "Template");
 
         /// <summary>
         /// This user's own folder for the current library on this PC: the read-only users' copy
@@ -213,29 +230,5 @@ namespace RVTuk.Core.Shared.Config
         /// </summary>
         public System.Collections.Generic.List<string> IgnoredFilePatterns { get; set; } =
             new System.Collections.Generic.List<string> { @".*\.\d{4}\.rfa" };
-
-        /// <summary>
-        /// One-time folder rename for libraries created before the DB folder was renamed from
-        /// ".Setup" to ".DB": renames the old folder (databases and all) so curated data —
-        /// instructions, tags, favourites, custom thumbnails — survives the update. No-op when
-        /// ".DB" already exists or there is nothing to migrate. Best-effort: if the rename fails
-        /// (folder locked by another Revit session, read-only share), callers proceed exactly as
-        /// they would for a brand-new library. Call before touching <see cref="DatabasePath"/>.
-        /// </summary>
-        public static void MigrateLegacyDbFolder(string libraryFolderPath)
-        {
-            if (string.IsNullOrWhiteSpace(libraryFolderPath)) return;
-            try
-            {
-                var newDir = Path.Combine(libraryFolderPath, DbFolderName);
-                var oldDir = Path.Combine(libraryFolderPath, LegacyDbFolderName);
-                if (!Directory.Exists(newDir) && Directory.Exists(oldDir))
-                    Directory.Move(oldDir, newDir);
-            }
-            catch
-            {
-                // Locked or unwritable — leave the legacy folder alone; a fresh .DB gets created.
-            }
-        }
     }
 }

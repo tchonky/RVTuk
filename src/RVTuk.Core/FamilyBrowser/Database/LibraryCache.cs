@@ -64,7 +64,7 @@ namespace RVTuk.Core.FamilyBrowser.Database
                     return true;
                 }
 
-                // A new library has no .DB folder yet: probe the nearest folder that exists.
+                // A new library has no DB folder yet: probe the nearest folder that exists.
                 var dir = Path.GetDirectoryName(databasePath);
                 while (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) dir = Path.GetDirectoryName(dir);
                 if (string.IsNullOrEmpty(dir)) return false;

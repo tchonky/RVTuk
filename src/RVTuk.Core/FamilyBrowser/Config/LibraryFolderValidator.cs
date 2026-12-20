@@ -24,20 +24,15 @@ namespace RVTuk.Core.FamilyBrowser.Config
             if (!Directory.Exists(libraryFolderPath))
                 return "Library folder does not exist.";
 
-            var dbDir = Path.Combine(libraryFolderPath, AppConfig.DbFolderName);
-            var legacyDir = Path.Combine(libraryFolderPath, AppConfig.LegacyDbFolderName);
+            var dbDir = AppConfig.DbFolderFor(libraryFolderPath);
 
-            // An existing DB is enough — browsing works even on a read-only share. A DB still in
-            // the legacy ".Setup" folder counts too: it is migrated to ".DB" on first use.
-            if (File.Exists(Path.Combine(dbDir, "RVTuk.db")) ||
-                File.Exists(Path.Combine(legacyDir, "RVTuk.db")))
+            // An existing DB is enough — browsing works even on a read-only share.
+            if (File.Exists(Path.Combine(dbDir, "RVTuk.db")))
                 return null;
 
-            // No DB yet: we must be able to write here to create a new one. Probe the deepest
-            // existing folder so we don't create .DB just to test a folder we may not use.
-            var probeDir = Directory.Exists(dbDir) ? dbDir
-                         : Directory.Exists(legacyDir) ? legacyDir
-                         : libraryFolderPath;
+            // No DB yet: we must be able to write where it goes. Probe the deepest existing
+            // folder so we don't create DB just to test a folder we may not use.
+            var probeDir = Directory.Exists(dbDir) ? dbDir : Path.GetDirectoryName(dbDir)!;
             return CanWriteInto(probeDir) ? null : DbMissingNoWriteMessage;
         }
 

@@ -27,7 +27,7 @@ namespace RVTuk.Core.AssemblyCodeEditor
     /// </summary>
     public sealed class AssemblyCodeFile
     {
-        public const string FolderName = ".Template";
+        public const string FolderName = "Template";
         public const int MaxLevel = 5;
         public const string FileName = "KK_AssemblyCodes.txt";
 
@@ -37,10 +37,10 @@ namespace RVTuk.Core.AssemblyCodeEditor
         public Encoding Encoding { get; private set; } = Encoding.Unicode;
 
         /// <summary>
-        /// The one place the file lives: the office library's .Template folder on ACC. Fixed on
-        /// purpose (Daniel, 2026-12-15), so not even the Family Browser's library setting moves it.
+        /// The one place the file lives: the office Template folder on ACC. Fixed on purpose
+        /// (Daniel, 2026-12-15), so not even the Family Browser's library setting moves it.
         /// </summary>
-        public static string Folder => Path.Combine(AppConfig.DefaultLibraryFolderPath, FolderName);
+        public static string Folder => AppConfig.TemplateFolderPath;
 
         /// <summary>
         /// A new file is UTF-16 with a byte order mark, which Revit reads with Hebrew intact.

@@ -117,9 +117,8 @@ public class FrozenIdentifierTests
         1|"TopoPickMenu"
         1|PanelName = "Topo Edit"
         1|Name = "_DP-Topo Height"
-        3|"RVTuk.db"
-        1|DbFolderName = ".DB"
-        1|LegacyDbFolderName = ".Setup"
+        2|"RVTuk.db"
+        1|DbFolderName = "DB"
         1|"Autodesk", "Revit", "Addins", "RVTuk"
         1|"config.json"
         1|{ "Version", "_Version" }

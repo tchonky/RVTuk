@@ -74,8 +74,7 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
 
             try
             {
-                AppConfig.MigrateLegacyDbFolder(LibraryFolderPath);
-                Directory.CreateDirectory(Path.Combine(LibraryFolderPath, AppConfig.DbFolderName));
+                Directory.CreateDirectory(AppConfig.DbFolderFor(LibraryFolderPath));
             }
             catch (Exception ex)
             {

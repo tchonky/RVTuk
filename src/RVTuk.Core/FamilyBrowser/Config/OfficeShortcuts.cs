@@ -9,7 +9,7 @@ namespace RVTuk.Core.FamilyBrowser.Config
 {
     /// <summary>
     /// The office's Revit keyboard shortcuts, kept as <c>KeyboardShortcuts.xml</c> in the
-    /// library's <c>.DB</c> folder. Revit has no API for shortcuts: it reads each user's own
+    /// <c>DB</c> folder beside the library. Revit has no API for shortcuts: it reads each user's own
     /// <c>%APPDATA%\Autodesk\Revit\Autodesk Revit &lt;year&gt;\KeyboardShortcuts.xml</c> when
     /// it starts, so installing means copying the office file over that one (the office keys
     /// win), keeping the user's old file as a dated backup. The file is a full export from
@@ -20,9 +20,9 @@ namespace RVTuk.Core.FamilyBrowser.Config
         public const string FileName = "KeyboardShortcuts.xml";
         private static readonly Regex YearFolder = new(@"^Autodesk Revit (20\d\d)$", RegexOptions.IgnoreCase);
 
-        /// <summary>Where the office file lives: <c>&lt;library&gt;\.DB\KeyboardShortcuts.xml</c>.</summary>
+        /// <summary>Where the office file lives: <c>DB\KeyboardShortcuts.xml</c>, beside the library.</summary>
         public static string OfficeFile(string libraryRoot) =>
-            Path.Combine(libraryRoot, Shared.Config.AppConfig.DbFolderName, FileName);
+            Path.Combine(Shared.Config.AppConfig.DbFolderFor(libraryRoot), FileName);
 
         /// <summary><c>%APPDATA%\Autodesk\Revit</c>, the parent of each year's user folder.</summary>
         public static string UserRevitRoot() => Path.Combine(
