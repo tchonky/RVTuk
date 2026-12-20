@@ -365,11 +365,16 @@
                     HorizontalAlignment="Stretch"
                     Background="{StaticResource Brush.AccentDark}"/>
 
-            <!-- Family list (compact rows) — hidden while the grid view is active -->
+            <!-- Family list (compact rows) — hidden while the grid view is active.
+                 No horizontal scrolling: with it, the ScrollViewer gives each row unlimited width,
+                 so a long name never wraps and widens its row; the rows on screen all stretch to
+                 the widest one, pushing the version, status and favourite columns out of sight
+                 once a long name scrolls into view. -->
             <ListBox Grid.Row="3"
                      ItemsSource="{Binding FilteredItems}"
                      SelectedItem="{Binding SelectedItem}"
                      AlternationCount="2"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      BorderThickness="0,1,0,0">
                 <ListBox.Style>
                     <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
@@ -384,6 +389,10 @@
                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                         <!-- Zero padding + zebra background so rows sit flush yet stay separable. -->
                         <Setter Property="Padding" Value="0"/>
+                        <!-- Every row exactly as wide as the visible list, whatever the ScrollViewer
+                             allows: a long name otherwise widened the rows past the right edge and
+                             took the version, status marks and star out of sight. -->
+                        <Setter Property="Width" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
                         <Style.Triggers>
                             <Trigger Property="ItemsControl.AlternationIndex" Value="1">
                                 <Setter Property="Background" Value="Black"/>
