@@ -2,22 +2,23 @@ using System.Collections.Generic;
 using Autodesk.Revit.DB;
 using RVTuk.Core.MaterialBrowser;
 using RVTuk.Core.Shared.Config;
+using RVTuk.Core.Shared.Standards;
 using RVTuk.Core.WallFinishes;
 
 namespace RVTuk.Revit.Shared
 {
     /// <summary>
     /// Which line style a material is drawn with: the office's choice in the library database
-    /// (made in the Material Browser), else <c>_DP-Mat &lt;material&gt;</c>. Shared by the Material
+    /// (made in the Material Browser, kept in RVTukStandards.db), else <c>_DP-Mat &lt;material&gt;</c>. Shared by the Material
     /// Browser, which chooses, and Wall Finishes, which draws.
     /// </summary>
     public static class MaterialLineStyles
     {
-        /// <summary>The library database, or null when no library folder is set on this PC.</summary>
+        /// <summary>The office standards file (<see cref="StandardsDatabase"/>), or null when no library folder is set on this PC.</summary>
         public static string? DatabasePath()
         {
             var config = ConfigManager.LoadConfig();
-            return string.IsNullOrWhiteSpace(config.LibraryFolderPath) ? null : config.DatabasePath;
+            return string.IsNullOrWhiteSpace(config.LibraryFolderPath) ? null : StandardsDatabase.Resolve(config.DatabasePath);
         }
 
         /// <summary>The office's choices by material name; empty when the database is missing or unreadable.</summary>

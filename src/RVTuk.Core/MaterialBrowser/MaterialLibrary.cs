@@ -58,8 +58,8 @@ namespace RVTuk.Core.MaterialBrowser
     }
 
     /// <summary>
-    /// The office library of master materials: the table MaterialLibrary in the library database
-    /// (RVTuk.db), which only its maintainer can write, and the suggestions everybody else leaves
+    /// The office library of master materials: the table MaterialLibrary in the office standards file
+    /// (<see cref="Shared.Standards.StandardsDatabase"/>), which only its maintainer can write, and the suggestions everybody else leaves
     /// in the library's <c>.Requests\Materials</c> folder, one new file each, as the Family
     /// Browser's requests (everyone may add files there, never change them).
     /// <para>
@@ -72,7 +72,7 @@ namespace RVTuk.Core.MaterialBrowser
     public sealed class MaterialLibrary
     {
         public const string RequestsFolder = "Materials";
-        private const string Create = @"CREATE TABLE IF NOT EXISTS MaterialLibrary (
+        internal const string Create = @"CREATE TABLE IF NOT EXISTS MaterialLibrary (
             Name TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
             Json TEXT NOT NULL)";
 
@@ -81,7 +81,7 @@ namespace RVTuk.Core.MaterialBrowser
         private readonly string _user;
         private long _nextId = -2;
 
-        /// <param name="databasePath">RVTuk.db; null when no library is set on this PC.</param>
+        /// <param name="databasePath">RVTukStandards.db (<see cref="Shared.Standards.StandardsDatabase.Resolve"/>); null when no library is set on this PC.</param>
         /// <param name="libraryRoot">The library folder; null when none is set.</param>
         /// <param name="isAdmin">Whether this user can write the database: the maintainer.</param>
         /// <param name="fillPatterns">The project's fill patterns; patterns it lacks are added to it.</param>

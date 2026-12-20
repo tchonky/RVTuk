@@ -21,13 +21,13 @@ namespace RVTuk.Core.MaterialBrowser
     }
 
     /// <summary>
-    /// Reads and writes <see cref="MaterialLineStyle"/>s in the office library database (the
-    /// Family Browser's RVTuk.db on the ACC cloud), table MaterialLineStyle. Each call opens and
+    /// Reads and writes <see cref="MaterialLineStyle"/>s in the office standards file
+    /// (<see cref="Shared.Standards.StandardsDatabase"/>, on the ACC cloud), table MaterialLineStyle. Each call opens and
     /// closes its own connection, so the file is never held open against Desktop Connector.
     /// </summary>
     public static class MaterialLineStyleStore
     {
-        private const string Create = @"CREATE TABLE IF NOT EXISTS MaterialLineStyle (
+        internal const string Create = @"CREATE TABLE IF NOT EXISTS MaterialLineStyle (
             MaterialName TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
             StyleName    TEXT NOT NULL,
             PatternName  TEXT,

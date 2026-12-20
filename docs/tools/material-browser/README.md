@@ -40,8 +40,8 @@ drops them. A renamed `KK_Walls` material takes its line style choice to its new
 
 ## The office library
 
-Designed on the mock on 2026-12-10. The master materials live in the library database itself
-(`RVTuk.db`, table `MaterialLibrary`, one JSON row per material, by name), Daniel's choice over a
+Designed on the mock on 2026-12-10. The master materials live in the library's own database
+(`RVTukStandards.db`, the office standards file in `.DB`, beside the families' `RVTuk.db`; table `MaterialLibrary`, one JSON row per material, by name), Daniel's choice over a
 library model: so a library material carries its class, cut and surface patterns and colours, and
 its text parameters, **not** its render appearance, physical or thermal data. A pattern is kept by
 name with its grids; a project that lacks it gets it made from them when a material using it is
@@ -64,20 +64,28 @@ saved (`MaterialLibrary` in Core, `Pattern` in the command).
   in the library's `.Requests\Materials` folder, the same folder rules as the Family Browser's
   requests (everyone may add files, only the maintainer changes them; the maintainer's browser makes
   the folder). The maintainer gets **⇪ Add to library** instead, at once.
-- The maintainer (whoever can write `RVTuk.db`) has a **Requests** tab after Other: each suggestion
+- The maintainer (whoever can write the `.DB` folder) has a **Requests** tab after Other: each suggestion
   with **✕** (put aside, to `Done\`) and **✓** (into the library, then to `Done\`).
 
 The buttons show their symbol only; the words are in the tooltip. Library actions happen at once and
 are not undone by Cancel; everything that changes the project waits for OK. Materials match the
 library by name, so a renamed one is a new material to the library.
 
-**Line styles live in the library database.** The choice is kept by material name in the Family
-Browser's `RVTuk.db` (table `MaterialLineStyle`, with the style's line pattern name and colour), so
+**Line styles live in the library database.** The choice is kept by material name in
+`RVTukStandards.db` (table `MaterialLineStyle`, with the style's line pattern name and colour), so
 every project draws a material the same way. Only whoever can write that database (its
 maintainer) can choose; everybody else sees the choice and a note saying so. Wall Finishes reads
 the table on every run: a material with an entry is drawn on that style, made with the stored
 pattern and colour when the project lacks it; a material without one on `_DP-Mat <material>` as
 before. Without a library folder on the PC, both fall back to `_DP-Mat <material>`.
+
+**One standards file, apart from the families (Daniel, 2026-12-20).** It holds the materials, their patterns and line styles, and is to hold the system family types too. Until then both tables sat
+in the Family Browser's `RVTuk.db`, so every material edit made Desktop Connector upload, and every
+PC fetch again, the whole families file with its thumbnails. `StandardsDatabase.Resolve` (Core) picks
+the file: `RVTukStandards.db` once it exists; otherwise, for the maintainer, it first copies both
+tables out of `RVTuk.db` into a new one (written whole, then moved into place); for a view-only user
+whose copy has not arrived yet, `RVTuk.db` as before. The tables stay in `RVTuk.db`, unchanged, for
+add-ins built before the split; once every PC has the new add-in they can be dropped.
 
 **Not handled:** line weight, renaming, a
 workshared material borrowed by somebody else (OK then changes nothing and says why).

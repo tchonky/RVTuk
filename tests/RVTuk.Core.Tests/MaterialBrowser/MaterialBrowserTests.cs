@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using RVTuk.Core.MaterialBrowser;
+using RVTuk.Core.Shared.Standards;
 using Xunit;
 
 namespace RVTuk.Core.Tests.MaterialBrowser;
@@ -250,5 +251,90 @@ public class MaterialLibraryTests : IDisposable
         MaterialLibrary.CopyInto(Record("Plaster", "new"), project);
         Assert.Equal("new", project.Fields.Single(f => f.Name == "Description").Value);
         Assert.Equal("P1", project.Fields.Single(f => f.Name == "Mark").Value);
+    }
+}
+
+public class StandardsDatabaseTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "rvtuk_mdb_" + Guid.NewGuid().ToString("N"), ".DB");
+    private string Families => Path.Combine(_dir, "RVTuk.db");
+    private string Materials => Path.Combine(_dir, StandardsDatabase.FileName);
+
+    public void Dispose()
+    {
+        try { File.SetAttributes(Families, FileAttributes.Normal); } catch { }
+        try { Directory.Delete(Path.GetDirectoryName(_dir)!, true); } catch { }
+    }
+
+    private static Microsoft.Data.Sqlite.SqliteConnection Open(string path)
+    {
+        var c = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + path + ";Pooling=False");
+        c.Open();
+        return c;
+    }
+
+    private static void Exec(string path, string sql)
+    {
+        using var c = Open(path);
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    private void OldLibrary()
+    {
+        Directory.CreateDirectory(_dir);
+        Exec(Families, "CREATE TABLE Families (Id INTEGER)");
+        MaterialLineStyleStore.Save(Families, new[] { new MaterialLineStyle { MaterialName = "Plaster", StyleName = "_DP-Mat Plaster" } });
+        Exec(Families, "CREATE TABLE MaterialLibrary (Name TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, Json TEXT NOT NULL); " +
+                       "INSERT INTO MaterialLibrary VALUES ('Tile', '{\"Name\":\"Tile\"}')");
+    }
+
+    [Fact]
+    public void The_maintainers_first_open_copies_both_tables_out_and_leaves_them_in_place()
+    {
+        OldLibrary();
+
+        Assert.Equal(Materials, StandardsDatabase.Resolve(Families));
+
+        Assert.Equal("_DP-Mat Plaster", MaterialLineStyleStore.ReadAll(Materials)["plaster"].StyleName);
+        using (var c = Open(Materials))
+        using (var cmd = c.CreateCommand())
+        {
+            cmd.CommandText = "SELECT Json FROM MaterialLibrary WHERE Name = 'Tile'";
+            Assert.Equal("{\"Name\":\"Tile\"}", cmd.ExecuteScalar());
+        }
+        Assert.Single(MaterialLineStyleStore.ReadAll(Families));   // older add-ins still read it
+        Assert.Single(Directory.GetFiles(_dir, StandardsDatabase.FileName + "*"));   // no temp file left
+    }
+
+    [Fact]
+    public void An_existing_materials_file_is_used_as_it_is()
+    {
+        OldLibrary();
+        MaterialLineStyleStore.Save(Materials, new[] { new MaterialLineStyle { MaterialName = "Oak", StyleName = "_DP-Mat Oak" } });
+
+        Assert.Equal(Materials, StandardsDatabase.Resolve(Families));
+        Assert.Equal(new[] { "Oak" }, MaterialLineStyleStore.ReadAll(Materials).Keys.ToArray());
+    }
+
+    [Fact]
+    public void A_library_without_materials_starts_the_new_file_empty()
+    {
+        Directory.CreateDirectory(_dir);
+        Exec(Families, "CREATE TABLE Families (Id INTEGER)");
+
+        Assert.Equal(Materials, StandardsDatabase.Resolve(Families));
+        Assert.False(File.Exists(Materials));
+    }
+
+    [Fact]
+    public void A_view_only_user_keeps_reading_the_old_file_until_the_new_one_arrives()
+    {
+        OldLibrary();
+        File.SetAttributes(Families, FileAttributes.ReadOnly);
+
+        Assert.Equal(Families, StandardsDatabase.Resolve(Families));
+        Assert.False(File.Exists(Materials));
     }
 }
