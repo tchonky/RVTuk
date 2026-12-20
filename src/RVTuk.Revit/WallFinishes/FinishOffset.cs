@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Revit.DB;
+using RVTuk.Core.WallFinishes;
 
 namespace RVTuk.Revit.WallFinishes
 {
@@ -41,6 +42,31 @@ namespace RVTuk.Revit.WallFinishes
                 result.AddRange(runs.Select(r => new FinishEdge { Edge = r, MaterialId = line.MaterialId, OpenOnLeft = line.OpenOnLeft }));
             }
             return result;
+        }
+
+        /// <summary>
+        /// Whether the loop runs round open space (not round walls) whose narrow side is 60 cm or
+        /// less: a shaft, whose walls get no lines. False whenever it cannot be told.
+        /// </summary>
+        public static bool IsShaft(FinishLoop loop)
+        {
+            try
+            {
+                var curves = CurveLoop.Create(loop.Edges.Select(e => e.Edge).ToList());
+                var first = loop.Edges[0].Edge;
+                var tangent = Tangent(first, 0.5);
+                bool wallOnLeft = OnFace(loop.Face, Mid(first) + new XYZ(-tangent.Y, tangent.X, 0) * Probe);
+                // Counterclockwise with the wall on its left, or clockwise with it on its right: round the walls.
+                if (wallOnLeft == curves.IsCounterclockwise(XYZ.BasisZ)) return false;
+
+                var points = loop.Edges.SelectMany(e => e.Edge.Tessellate()).Select(p => (p.X, p.Y)).ToList();
+                var directions = loop.Edges.Select(e => e.Edge).OfType<Line>().Select(l => (l.Direction.X, l.Direction.Y));
+                return ShaftWidth.IsShaft(ShaftWidth.Narrowest(points, directions));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         /// <summary>Revit's own loop offset, to whichever side is the open one; null if neither works.</summary>
