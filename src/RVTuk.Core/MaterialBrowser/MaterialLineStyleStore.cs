@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Data.Sqlite;
 using RVTuk.Core.FamilyBrowser.Database;
+using RVTuk.Core.Shared.Graphics;
 
 namespace RVTuk.Core.MaterialBrowser
 {

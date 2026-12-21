@@ -9,6 +9,8 @@ using System.Windows.Media;
 using RVTuk.Core.MaterialBrowser;
 using RVTuk.UI.MaterialBrowser.ViewModels;
 using RVTuk.UI.Shared.Themes;
+using RVTuk.Core.Shared.Graphics;
+using RVTuk.UI.Shared.Controls;
 
 namespace RVTuk.UI.MaterialBrowser.Views
 {

@@ -4,6 +4,8 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using RVTuk.Core.MaterialBrowser;
 using RVTuk.UI.Shared.ViewModels;
+using RVTuk.Core.Shared.Graphics;
+using RVTuk.UI.Shared.Controls;
 
 namespace RVTuk.UI.MaterialBrowser.ViewModels
 {
@@ -365,15 +367,6 @@ namespace RVTuk.UI.MaterialBrowser.ViewModels
             get => _show;
             set { SetProperty(ref _show, value); _owner.Relayout(); }
         }
-    }
-
-    /// <summary>What a swatch draws: a foreground pattern over a background one, on white.</summary>
-    public sealed class SwatchLook
-    {
-        public FillPatternInfo? Foreground { get; set; }
-        public Rgb? ForegroundColour { get; set; }
-        public FillPatternInfo? Background { get; set; }
-        public Rgb? BackgroundColour { get; set; }
     }
 
     /// <summary>One parameter in a row, placed by <see cref="MaterialFieldLayout.Place"/>.</summary>

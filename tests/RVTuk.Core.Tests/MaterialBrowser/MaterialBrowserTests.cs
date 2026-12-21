@@ -4,6 +4,7 @@ using System.Linq;
 using RVTuk.Core.MaterialBrowser;
 using RVTuk.Core.Shared.Standards;
 using Xunit;
+using RVTuk.Core.Shared.Graphics;
 
 namespace RVTuk.Core.Tests.MaterialBrowser;
 

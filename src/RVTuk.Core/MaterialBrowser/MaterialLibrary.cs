@@ -5,12 +5,8 @@ using System.Linq;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using RVTuk.Core.FamilyBrowser.Requests;
-
-#if NETFRAMEWORK
-using System.Runtime.Serialization.Json;
-#else
-using System.Text.Json;
-#endif
+using RVTuk.Core.Shared;
+using RVTuk.Core.Shared.Graphics;
 
 namespace RVTuk.Core.MaterialBrowser
 {
@@ -326,31 +322,6 @@ namespace RVTuk.Core.MaterialBrowser
             using var cmd = c.CreateCommand();
             cmd.CommandText = sql;
             cmd.ExecuteNonQuery();
-        }
-    }
-
-    /// <summary>JSON both frameworks read and write alike (DataContractJsonSerializer on net48).</summary>
-    internal static class Json
-    {
-        public static string Write<T>(T value)
-        {
-#if NETFRAMEWORK
-            using var ms = new MemoryStream();
-            new DataContractJsonSerializer(typeof(T)).WriteObject(ms, value);
-            return Encoding.UTF8.GetString(ms.ToArray());
-#else
-            return JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true });
-#endif
-        }
-
-        public static T? Read<T>(string json) where T : class
-        {
-#if NETFRAMEWORK
-            using var ms = new MemoryStream(Encoding.UTF8.GetBytes(json));
-            return (T?)new DataContractJsonSerializer(typeof(T)).ReadObject(ms);
-#else
-            return JsonSerializer.Deserialize<T>(json);
-#endif
         }
     }
 }

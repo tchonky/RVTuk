@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:theme="clr-namespace:RVTuk.UI.Shared.Themes"
         xmlns:v="clr-namespace:RVTuk.UI.MaterialBrowser.Views"
+        xmlns:sc="clr-namespace:RVTuk.UI.Shared.Controls"
         xmlns:vm="clr-namespace:RVTuk.UI.MaterialBrowser.ViewModels"
         Title="RVTuk — Material Browser"
         Width="1460" Height="780" MinWidth="900" MinHeight="400"
@@ -39,36 +40,6 @@
                         <Setter Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
                     </Trigger>
                 </Style.Triggers>
-            </Style>
-
-            <!-- An on/off switch: a pill whose knob slides right, green when on. -->
-            <Style x:Key="Switch" TargetType="CheckBox">
-                <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}"/>
-                <Setter Property="Cursor" Value="Hand"/>
-                <Setter Property="VerticalAlignment" Value="Center"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="CheckBox">
-                            <StackPanel Orientation="Horizontal" Background="Transparent">
-                                <Border x:Name="Pill" Width="32" Height="18" CornerRadius="9" Background="#555555"
-                                        BorderThickness="1" BorderBrush="Transparent">
-                                    <Ellipse x:Name="Knob" Width="14" Height="14" Fill="#DDDDDD" HorizontalAlignment="Left" Margin="1,0"/>
-                                </Border>
-                                <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
-                            </StackPanel>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Pill" Property="Background" Value="#3FA58A"/>
-                                    <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
-                                </Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True">
-                                    <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
             </Style>
 
             <!-- The symbol buttons right of a row's parameters; the words are in the tooltip. -->
@@ -146,14 +117,14 @@
                             <StackPanel Margin="0,0,8,0">
                                 <Border Style="{StaticResource Swatch}" Tag="cut" MouseLeftButtonUp="Swatch_Click"
                                         ToolTip="{Binding CutLibraryTip}">
-                                    <v:PatternSwatch Width="64" Height="64" Look="{Binding CutLook}"/>
+                                    <sc:PatternSwatch Width="64" Height="64" Look="{Binding CutLook}"/>
                                 </Border>
                                 <TextBlock Text="Cut" HorizontalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}"/>
                             </StackPanel>
                             <StackPanel Margin="0,0,12,0">
                                 <Border Style="{StaticResource Swatch}" Tag="face" MouseLeftButtonUp="Swatch_Click"
                                         ToolTip="{Binding SurfaceLibraryTip}">
-                                    <v:PatternSwatch Width="64" Height="64" Look="{Binding SurfaceLook}"/>
+                                    <sc:PatternSwatch Width="64" Height="64" Look="{Binding SurfaceLook}"/>
                                 </Border>
                                 <TextBlock Text="Face" HorizontalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}"/>
                             </StackPanel>
@@ -191,7 +162,7 @@
                             <StackPanel Visibility="{Binding ShowsLine, Converter={StaticResource Visible}}" Margin="0,6,0,0">
                                 <Border Style="{StaticResource Clickable}" Tag="line" MouseLeftButtonUp="Swatch_Click"
                                         ToolTip="The line style Wall Finishes draws this material with">
-                                    <v:LineSample Height="14" Pattern="{Binding LinePattern}" Colour="{Binding LineColour}"/>
+                                    <sc:LineSample Height="14" Pattern="{Binding LinePattern}" Colour="{Binding LineColour}"/>
                                 </Border>
                                 <TextBlock Text="{Binding LineStyleLabel}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center"
                                            Foreground="{StaticResource Brush.TextMuted}"/>

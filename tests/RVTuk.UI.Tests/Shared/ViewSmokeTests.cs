@@ -24,6 +24,7 @@ using RVTuk.UI.RishuiZamin.ViewModels;
 using RVTuk.UI.RishuiZamin.Views;
 using RVTuk.UI.Shared.Themes;
 using Xunit;
+using RVTuk.Core.Shared.Graphics;
 
 namespace RVTuk.UI.Tests.Shared
 {
