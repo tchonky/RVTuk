@@ -69,7 +69,7 @@ Projects tab with each model's counts, a mark for a deliberate difference, and *
 person who suggested something sees the answer only in the file today). The Line Weights table
 cannot be reached through the Revit API (2027 included), so it stays in the office template.
 
-**Not yet checked in Revit.** It compiles for 2025, 2026 and 2027; Core's tests pass and so do the
+**Not yet checked in Revit.** It compiles for 2024 to 2027; Core's tests pass and so do the
 window's logic tests (`tests/RVTuk.UI.Tests/OfficeStandards`). To check first: a fill pattern's
 Sync, by the same name and by a former one; a filled region type's Get; and Sync in a workshared
 model whose standards someone else owns.
