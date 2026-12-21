@@ -7,6 +7,7 @@ using Microsoft.Data.Sqlite;
 using RVTuk.Core.FamilyBrowser.Requests;
 using RVTuk.Core.Shared;
 using RVTuk.Core.Shared.Graphics;
+using RVTuk.Core.Shared.Standards;
 
 namespace RVTuk.Core.MaterialBrowser
 {
@@ -116,7 +117,7 @@ namespace RVTuk.Core.MaterialBrowser
             if (!IsAdmin || _db == null) throw new InvalidOperationException("Only the library's maintainer can change it.");
             var entry = ToLibrary(record);
             Directory.CreateDirectory(Path.GetDirectoryName(_db)!);
-            using (var c = MaterialLineStyleStore.Open(_db, SqliteOpenMode.ReadWriteCreate))
+            using (var c = StandardsDatabase.Open(_db, SqliteOpenMode.ReadWriteCreate))
             {
                 Exec(c, "PRAGMA busy_timeout=5000;");
                 Exec(c, Create);
@@ -135,7 +136,7 @@ namespace RVTuk.Core.MaterialBrowser
         public void Delete(string name)
         {
             if (!IsAdmin || _db == null) throw new InvalidOperationException("Only the library's maintainer can change it.");
-            using (var c = MaterialLineStyleStore.Open(_db, SqliteOpenMode.ReadWrite))
+            using (var c = StandardsDatabase.Open(_db, SqliteOpenMode.ReadWrite))
             {
                 Exec(c, "PRAGMA busy_timeout=5000;");
                 using var cmd = c.CreateCommand();
@@ -282,7 +283,7 @@ namespace RVTuk.Core.MaterialBrowser
             if (_db == null || !File.Exists(_db)) return result;
             try
             {
-                using var c = MaterialLineStyleStore.Open(_db, SqliteOpenMode.ReadOnly);
+                using var c = StandardsDatabase.Open(_db, SqliteOpenMode.ReadOnly);
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = "SELECT Json FROM MaterialLibrary";
                 using var r = cmd.ExecuteReader();

@@ -4,6 +4,7 @@ using System.IO;
 using Microsoft.Data.Sqlite;
 using RVTuk.Core.FamilyBrowser.Database;
 using RVTuk.Core.Shared.Graphics;
+using RVTuk.Core.Shared.Standards;
 
 namespace RVTuk.Core.MaterialBrowser
 {
@@ -44,7 +45,7 @@ namespace RVTuk.Core.MaterialBrowser
             if (!File.Exists(databasePath)) return result;
             try
             {
-                using var c = Open(databasePath, SqliteOpenMode.ReadOnly);
+                using var c = StandardsDatabase.Open(databasePath, SqliteOpenMode.ReadOnly);
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = "SELECT MaterialName, StyleName, PatternName, Colour FROM MaterialLineStyle";
                 using var r = cmd.ExecuteReader();
@@ -70,7 +71,7 @@ namespace RVTuk.Core.MaterialBrowser
         public static void Save(string databasePath, IEnumerable<MaterialLineStyle> styles)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
-            using var c = Open(databasePath, SqliteOpenMode.ReadWriteCreate);
+            using var c = StandardsDatabase.Open(databasePath, SqliteOpenMode.ReadWriteCreate);
             using (var pragma = c.CreateCommand())
             {
                 pragma.CommandText = "PRAGMA busy_timeout=5000;";
@@ -97,20 +98,6 @@ namespace RVTuk.Core.MaterialBrowser
                 cmd.ExecuteNonQuery();
             }
             tx.Commit();
-        }
-
-        internal static SqliteConnection Open(string path, SqliteOpenMode mode)
-        {
-            SqliteNative.EnsureLoaded();
-            // Pooling off, so Dispose really lets the file go (see BrowserRepository.OpenRead).
-            var c = new SqliteConnection(new SqliteConnectionStringBuilder
-            {
-                DataSource = path,
-                Mode = mode,
-                Pooling = false,
-            }.ToString());
-            c.Open();
-            return c;
         }
 
         private static long ToInt(Rgb c) => (c.R << 16) | (c.G << 8) | c.B;

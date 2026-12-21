@@ -34,7 +34,7 @@ namespace RVTuk.Core.Shared.Standards
             var temp = standards + ".tmp-" + Guid.NewGuid().ToString("N");
             try
             {
-                using (var c = MaterialLineStyleStore.Open(temp, SqliteOpenMode.ReadWriteCreate))
+                using (var c = StandardsDatabase.Open(temp, SqliteOpenMode.ReadWriteCreate))
                 {
                     Exec(c, "ATTACH DATABASE $old AS old", familiesDatabasePath);
                     Exec(c, MaterialLibrary.Create);
@@ -56,12 +56,27 @@ namespace RVTuk.Core.Shared.Standards
             }
         }
 
+        /// <summary>A connection to a library database, pooling off so Dispose lets the file go.</summary>
+        internal static SqliteConnection Open(string path, SqliteOpenMode mode)
+        {
+            SqliteNative.EnsureLoaded();
+            // Pooling off, so Dispose really lets the file go (see BrowserRepository.OpenRead).
+            var c = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = path,
+                Mode = mode,
+                Pooling = false,
+            }.ToString());
+            c.Open();
+            return c;
+        }
+
         private static bool HasMaterialTables(string path)
         {
             if (!File.Exists(path)) return false;
             try
             {
-                using var c = MaterialLineStyleStore.Open(path, SqliteOpenMode.ReadOnly);
+                using var c = StandardsDatabase.Open(path, SqliteOpenMode.ReadOnly);
                 return HasTable(c, "main", "MaterialLibrary") || HasTable(c, "main", "MaterialLineStyle");
             }
             catch (SqliteException) { return false; }
