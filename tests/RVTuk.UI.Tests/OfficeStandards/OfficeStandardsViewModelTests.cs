@@ -143,6 +143,18 @@ namespace RVTuk.UI.Tests.OfficeStandards
         }
 
         [Fact]
+        public void A_type_added_on_its_own_leaves_the_others_ticked()
+        {
+            var vm = Vm(Project((Dashes("A"), 2), (Dashes("B"), 2)), Library(true));
+            vm.AddAll.Execute(null);
+
+            vm.Rows.Single(r => r.Name == "A").Act.Execute(null);
+
+            Assert.True(vm.IsPicking);
+            Assert.True(Assert.Single(vm.Rows).IsTicked);
+        }
+
+        [Fact]
         public void A_suggestion_shows_on_its_row_until_answered()
         {
             Library(true); // the maintainer's first opening makes the requests folder

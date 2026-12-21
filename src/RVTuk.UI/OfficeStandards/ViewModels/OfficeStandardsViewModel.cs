@@ -521,7 +521,10 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
         private void Rebuild()
         {
             var actions = _all.Where(r => r.Action != RowAction.None).ToDictionary(r => r.Key, r => r.Action);
+            var ticked = new HashSet<string>(_all.Where(r => r.IsTicked).Select(r => r.Key));
             var selected = _selected?.Key;
+            // Read before the list changes: the list box clears its selection when its items do.
+            var request = _request?.Suggestion.Id;
             var mine = new Dictionary<string, string>();
             foreach (var s in _library.Suggestions.Where(s => string.Equals(s.Type.By, _library.User, StringComparison.OrdinalIgnoreCase)))
                 mine[s.Type.Kind + "|" + StandardsComparer.Key(s.Type.Name)] = Date(s.Type.SavedUtc);
@@ -543,12 +546,14 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
                 if (actions.TryGetValue(r.Key, out var a)
                     && ((a == RowAction.Sync && r.State == RowState.Differs) || (a == RowAction.Get && r.State == RowState.OnlyInOffice)))
                     r.Action = a;
+            foreach (var r in _all)
+                if (r.CanTick && ticked.Contains(r.Key)) r.IsTicked = true;
 
             Requests = IsMaintainer ? _library.Suggestions.Select(s => new SuggestionViewModel(this, s)).ToList() : new List<SuggestionViewModel>();
             OnPropertyChanged(nameof(Requests));
             OnPropertyChanged(nameof(RequestsHeader));
             OnPropertyChanged(nameof(HasNoRequests));
-            SelectedRequest = Requests.FirstOrDefault(x => x.Suggestion.Id == _request?.Suggestion.Id) ?? Requests.FirstOrDefault();
+            SelectedRequest = Requests.FirstOrDefault(x => x.Suggestion.Id == request) ?? Requests.FirstOrDefault();
 
             _selected = null;
             Detail = null;

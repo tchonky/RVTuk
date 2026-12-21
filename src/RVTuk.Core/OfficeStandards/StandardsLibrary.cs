@@ -123,11 +123,12 @@ namespace RVTuk.Core.OfficeStandards
                 {
                     var userKind = StandardKind.Find(user.Kind);
                     if (userKind == null) continue;
+                    // One copy a type, however many of its fields name the old pattern.
+                    var mine = saved.Any(x => ReferenceEquals(x.Type, user)) ? user : null;
                     foreach (var f in userKind.Fields)
                     {
                         var r = FieldRules.Reference(f, user.Get(f.Name));
                         if (r == null || r.Value.Kind != t.Kind || StandardsComparer.Key(r.Value.Name) != StandardsComparer.Key(old)) continue;
-                        var mine = saved.Any(x => ReferenceEquals(x.Type, user)) ? user : null;
                         if (mine == null)
                         {
                             mine = user.Copy();

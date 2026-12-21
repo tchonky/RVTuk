@@ -20,6 +20,7 @@ namespace RVTuk.Revit.OfficeStandards
         private readonly Document _doc;
         private readonly Category _lines;
         private Dictionary<long, int>? _fillUses;
+        private Dictionary<string, List<ProjectType>>? _read;
 
         public ProjectStandards(Document doc)
         {
@@ -29,7 +30,7 @@ namespace RVTuk.Revit.OfficeStandards
 
         // ── Reading ─────────────────────────────────────────────────────────
 
-        public Dictionary<string, List<ProjectType>> ReadAll() => StandardKind.All.ToDictionary(k => k.Key, Read);
+        public Dictionary<string, List<ProjectType>> ReadAll() => _read = StandardKind.All.ToDictionary(k => k.Key, Read);
 
         public List<ProjectType> Read(StandardKind kind)
         {
@@ -173,13 +174,16 @@ namespace RVTuk.Revit.OfficeStandards
         }
 
         /// <summary>
-        /// The maintainer's Save: the edited type made in this project under a name of its own,
-        /// then rolled back, so one Revit refuses never reaches the library. Why, or null.
+        /// The maintainer's Save: the edited type made in this project, then rolled back, so one
+        /// Revit refuses never reaches the library. Under its own name, so a name Revit refuses is
+        /// caught too, unless the project has that name already. Why, or null.
         /// </summary>
         public string? Try(StandardType type, StandardsLibrary library)
         {
             var probe = type.Copy();
-            probe.Name = "RVTuk check " + Guid.NewGuid().ToString("N").Substring(0, 8);
+            if (_read != null && _read.TryGetValue(type.Kind, out var mine)
+                && mine.Any(p => StandardsComparer.Key(p.Type.Name) == StandardsComparer.Key(type.Name)))
+                probe.Name = "RVTuk check " + Guid.NewGuid().ToString("N").Substring(0, 8);
             try
             {
                 using var t = new Transaction(_doc, "RVTuk — check an office type");
@@ -203,12 +207,12 @@ namespace RVTuk.Revit.OfficeStandards
             {
                 case StandardKind.LinePatternKey:
                 {
-                    var pattern = ToLinePattern(o);
-                    if (change.Project == null) LinePatternElement.Create(_doc, pattern);
+                    if (change.Project == null) LinePatternElement.Create(_doc, ToLinePattern(o, o.Name));
                     else
                     {
+                        // Set under its own name, then renamed: Revit refuses a pattern named as one it has.
                         var e = (LinePatternElement)_doc.GetElement(id);
-                        e.SetLinePattern(pattern);
+                        e.SetLinePattern(ToLinePattern(o, e.Name));
                         if (e.Name != o.Name) e.Name = o.Name;
                     }
                     return null;
@@ -216,12 +220,13 @@ namespace RVTuk.Revit.OfficeStandards
                 case StandardKind.DraftingPatternKey:
                 case StandardKind.ModelPatternKey:
                 {
-                    var pattern = ToFillPattern(o, change.Kind.Key == StandardKind.ModelPatternKey);
-                    if (change.Project == null) FillPatternElement.Create(_doc, pattern);
+                    bool model = change.Kind.Key == StandardKind.ModelPatternKey;
+                    if (change.Project == null) FillPatternElement.Create(_doc, ToFillPattern(o, model, o.Name));
                     else
                     {
+                        // Set under its own name: Revit refuses a pattern named as one it has.
                         var e = (FillPatternElement)_doc.GetElement(id);
-                        e.SetFillPattern(pattern);
+                        e.SetFillPattern(ToFillPattern(o, model, e.Name));
                         if (e.Name != o.Name) e.Name = o.Name;
                     }
                     return null;
@@ -265,6 +270,8 @@ namespace RVTuk.Revit.OfficeStandards
             }
         }
 
+        // ponytail: Revit's cached ownership, as of the last sync. A type somebody borrowed since makes Revit
+        // undo the whole OK, which the command reports; WorksharingUtils.CheckoutElements first if that bites.
         private bool OwnedByOther(ElementId id)
         {
             try { return WorksharingUtils.GetCheckoutStatus(_doc, id) == CheckoutStatus.OwnedByOtherUser; }
@@ -281,7 +288,7 @@ namespace RVTuk.Revit.OfficeStandards
             if (found != null) return found.Id;
             var office = library.Find(StandardKind.LinePatternKey, name)
                          ?? throw new InvalidOperationException("neither the project nor the office library has line pattern " + name + ".");
-            return LinePatternElement.Create(_doc, ToLinePattern(office)).Id;
+            return LinePatternElement.Create(_doc, ToLinePattern(office, office.Name)).Id;
         }
 
         /// <summary>A fill pattern as a field names it: none, Revit's solid fill, the project's own, else made from the office's.</summary>
@@ -297,14 +304,14 @@ namespace RVTuk.Revit.OfficeStandards
             if (found != null) return found.Id;
             var office = library.Find(r.Kind, r.Name)
                          ?? throw new InvalidOperationException("neither the project nor the office library has fill pattern " + r.Name + ".");
-            return FillPatternElement.Create(_doc, ToFillPattern(office, target == FillPatternTarget.Model)).Id;
+            return FillPatternElement.Create(_doc, ToFillPattern(office, target == FillPatternTarget.Model, office.Name)).Id;
         }
 
-        private static LinePattern ToLinePattern(StandardType o)
+        private static LinePattern ToLinePattern(StandardType o, string name)
         {
             if (!PatternText.TryParseSegments(o.Get("Segments"), out var segments, out var error))
                 throw new InvalidOperationException("its segments: " + error);
-            var pattern = new LinePattern(o.Name);
+            var pattern = new LinePattern(name);
             pattern.SetSegments(segments.Select(s => new LinePatternSegment(
                 s.Mark == SegmentMark.Dash ? LinePatternSegmentType.Dash
                 : s.Mark == SegmentMark.Dot ? LinePatternSegmentType.Dot
@@ -312,11 +319,11 @@ namespace RVTuk.Revit.OfficeStandards
             return pattern;
         }
 
-        private static FillPattern ToFillPattern(StandardType o, bool model)
+        private static FillPattern ToFillPattern(StandardType o, bool model, string name)
         {
             if (!PatternText.TryParseGrids(o.Get("Grids"), out var grids, out var error))
                 throw new InvalidOperationException("its grids: " + error);
-            var pattern = new FillPattern(o.Name, model ? FillPatternTarget.Model : FillPatternTarget.Drafting,
+            var pattern = new FillPattern(name, model ? FillPatternTarget.Model : FillPatternTarget.Drafting,
                 model ? FillPatternHostOrientation.ToHost : Orientation(o.Get("Orientation")));
             pattern.SetFillGrids(grids.Select(g =>
             {

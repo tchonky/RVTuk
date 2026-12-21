@@ -53,9 +53,15 @@ namespace RVTuk.Revit.OfficeStandards.Commands
                 {
                     tx.Start();
                     var skipped = project.Apply(pending, library);
-                    tx.Commit();
+                    if (tx.Commit() != TransactionStatus.Committed)
+                    {
+                        TaskDialog.Show(Title, "Revit undid it all, so nothing was changed. In a shared model somebody may be "
+                                               + "editing one of these types: sync with central and try again.");
+                        return Result.Cancelled;
+                    }
                     if (skipped.Count > 0)
-                        TaskDialog.Show(Title, "The rest went in. These were left out:\n\n" + string.Join("\n", skipped));
+                        TaskDialog.Show(Title, (skipped.Count == pending.Count ? "Nothing went in:" : "The rest went in. These were left out:")
+                                               + "\n\n" + string.Join("\n", skipped));
                 }
                 return Result.Succeeded;
             }

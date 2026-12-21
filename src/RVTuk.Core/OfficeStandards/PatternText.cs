@@ -14,7 +14,7 @@ namespace RVTuk.Core.OfficeStandards
     /// can be compared as text: a line pattern as Revit's Line Patterns dialog lists it
     /// ("Dash 3, Space 1.5, Dot, Space 1.5"), a fill pattern's grids as the lines of a .pat file
     /// ("45, 0, 0, 0, 1.5, 3, -1.5": angle, origin x and y, shift, offset, then dashes, gaps
-    /// negative, 0 a dot). Lengths are on paper for drafting patterns, in the model for model ones.
+    /// negative). Lengths are on paper for drafting patterns, in the model for model ones.
     /// </summary>
     public static class PatternText
     {
@@ -110,6 +110,14 @@ namespace RVTuk.Core.OfficeStandards
                     error = "\"" + line + "\" has an offset of 0: its lines would lie on one another.";
                     return false;
                 }
+                // Revit keeps every length positive, dash then gap; a .pat file writes gaps negative.
+                var segments = numbers.Skip(5).Select(x => Math.Abs(x) / MmPerFoot).ToArray();
+                if (segments.Where((x, i) => i % 2 == 0).Any(x => x == 0))
+                {
+                    // A .pat file's dot: Revit draws nothing for it.
+                    error = "\"" + line + "\" has a dash of 0, a dot, which Revit does not draw: write a short dash, such as 0.1.";
+                    return false;
+                }
                 grids.Add(new PatternGrid
                 {
                     Angle = numbers[0] * Math.PI / 180,
@@ -117,8 +125,7 @@ namespace RVTuk.Core.OfficeStandards
                     OriginV = numbers[2] / MmPerFoot,
                     Shift = numbers[3] / MmPerFoot,
                     Offset = numbers[4] / MmPerFoot,
-                    // Revit keeps every length positive, dash then gap; a .pat file writes gaps negative.
-                    Segments = numbers.Skip(5).Select(x => Math.Abs(x) / MmPerFoot).ToArray(),
+                    Segments = segments,
                 });
             }
             return true;

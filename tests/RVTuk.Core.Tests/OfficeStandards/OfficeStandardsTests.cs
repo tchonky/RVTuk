@@ -149,6 +149,7 @@ public class PatternTextTests
     [InlineData("45, 0, 0, 0, 0")]
     [InlineData("45, 0, 0, 0, 1.5, 3")]
     [InlineData("45, 0, 0, a, 1.5")]
+    [InlineData("45, 0, 0, 0, 1.5, 0, -1")]
     public void Grids_Revit_would_refuse_are_refused(string text)
     {
         Assert.False(PatternText.TryParseGrids(text, out _, out var error));
@@ -254,6 +255,21 @@ public class StandardsLibraryTests : IDisposable
         Assert.Null(staff.Find(StandardKind.LinePatternKey, "KK_Dash"));
         Assert.Equal(new[] { "KK_Dash" }, staff.Find(StandardKind.LinePatternKey, "KK_Dash 3-1.5")!.FormerNames);
         Assert.Equal("KK_Dash 3-1.5", staff.Find(StandardKind.LineStyleKey, "KK_Hidden")!.Get("Pattern"));
+    }
+
+    [Fact]
+    public void Both_fields_follow_a_rename_of_the_pattern_they_name()
+    {
+        var admin = Admin();
+        Assert.Null(admin.Save(new[] { New(Types.Drafting("Diagonal up")), New(Types.Region("KK_Hatch", "Diagonal up", "Diagonal up")) }));
+
+        var renamed = admin.Find(StandardKind.DraftingPatternKey, "Diagonal up")!.Copy();
+        renamed.Name = "KK_Diagonal";
+        Assert.Null(admin.Save(new[] { (renamed, (string?)"Diagonal up") }));
+
+        var hatch = Staff().Find(StandardKind.FilledRegionKey, "KK_Hatch")!;
+        Assert.Equal("KK_Diagonal", hatch.Get("Foreground pattern"));
+        Assert.Equal("KK_Diagonal", hatch.Get("Background pattern"));
     }
 
     [Fact]

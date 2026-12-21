@@ -9,7 +9,9 @@ Materials stay in the Material Browser; both keep the office's types in the same
 
 **This first slice** covers five kinds, listed down the left: **Filled regions** (Annotation), and
 **Line styles**, **Line patterns**, **Drafting patterns** and **Model patterns** (Graphics). Fill
-patterns are two kinds because Revit keeps two lists, and one name can be in both.
+patterns are two kinds because Revit keeps two lists, and one name can be in both. A fill pattern's
+grids are written as a .pat file's lines, in millimetres, except that a dash of 0 (a .pat file's dot)
+is refused: Revit draws nothing for it, so the maintainer writes a short dash instead.
 
 **The rows.** Each kind lists this project's types beside the office library's, matched by name
 (case and outer spaces ignored), each in one of four states, as in the Material Browser:
@@ -32,8 +34,9 @@ types, with a line style its lines, with a filled region type its regions. A pat
 view's overrides or a filter counts as unused.
 
 **OK** applies every Sync and Get as one undo step, patterns first, each in a sub-transaction: one
-that Revit refuses (another user owns it in a workshared model, say) is left out with its reason, and
-the rest go in. A pattern a type draws with comes along only when the project lacks it; a pattern
+that Revit refuses is left out with its reason, and the rest go in. In a workshared model a type
+another user owns, as far as Revit knew at the last sync, is left out the same way; one borrowed since
+makes Revit undo the whole OK, and the window says so. A pattern a type draws with comes along only when the project lacks it; a pattern
 the project has with other values is never changed behind its own row's back. **Cancel** changes
 nothing in the project.
 
@@ -49,8 +52,8 @@ Material Browser) changes the library at once, not on OK:
   from the office template (turn on Show unused there: a template's types are mostly unused).
 - **⇧ Update the office's from this project** on a differing type.
 - **✎ Edit the office's**: its values and its name, with a note that is required. Save builds the
-  type in the open project under a name of its own and rolls that back, so a type Revit refuses is
-  never saved. **Delete from the office library…** is there too, refused while a type draws with it.
+  type in the open project under its name (another, when the project has that name already) and
+  rolls that back, so a type or a name Revit refuses is never saved. **Delete from the office library…** is there too, refused while a type draws with it.
 - **A new name keeps the old ones** (`FormerNames`): a project still using an old name matches it,
   shows Differs, and Sync renames it. Revit cannot rename a line style, so a renamed office line
   style keeps the project's name. The library's types that drew with a renamed pattern follow it.
@@ -67,8 +70,8 @@ person who suggested something sees the answer only in the file today). The Line
 cannot be reached through the Revit API (2027 included), so it stays in the office template.
 
 **Not yet checked in Revit.** It compiles for 2025, 2026 and 2027; Core's tests pass and so do the
-window's logic tests (`tests/RVTuk.UI.Tests/OfficeStandards`). To check first: a filled region
-type's Get in a project with none to copy from, renaming a fill pattern, and Sync in a workshared
+window's logic tests (`tests/RVTuk.UI.Tests/OfficeStandards`). To check first: a fill pattern's
+Sync, by the same name and by a former one; a filled region type's Get; and Sync in a workshared
 model whose standards someone else owns.
 
 **Entry point:** `src/RVTuk.Revit/OfficeStandards/Commands/OfficeStandardsCommand.cs`; reading and
