@@ -294,6 +294,29 @@ public class StandardsLibraryTests : IDisposable
     }
 
     [Fact]
+    public void Accepting_keeps_a_pattern_the_office_added_since()
+    {
+        Admin();
+        Assert.Null(Staff().Suggest(new[] { Types.Style("KK_Hidden", pattern: "KK_Dash"), Types.Dashes("KK_Dash", "Dash 1, Space 1") }));
+        var admin = Admin();
+        Assert.Null(admin.Save(new[] { New(Types.Dashes("KK_Dash", "Dash 3, Space 1.5")) }));
+
+        Assert.Null(admin.Accept(Assert.Single(admin.Suggestions)));
+        Assert.Equal("Dash 3, Space 1.5", Staff().Find(StandardKind.LinePatternKey, "KK_Dash")!.Get("Segments"));
+        Assert.NotNull(Staff().Find(StandardKind.LineStyleKey, "KK_Hidden"));
+    }
+
+    [Fact]
+    public void Everybody_sees_the_suggestions_waiting()
+    {
+        Admin();
+        var staff = Staff();
+        Assert.Null(staff.Suggest(new[] { Types.Dashes("KK_Dash") }));
+        Assert.Single(staff.Suggestions);
+        Assert.Equal("dana", Assert.Single(Staff().Suggestions).Type.By);
+    }
+
+    [Fact]
     public void A_suggestion_is_declined_only_with_a_reason()
     {
         Admin();

@@ -59,14 +59,15 @@ namespace RVTuk.Core.OfficeStandards
                 try { Directory.CreateDirectory(Path.Combine(_requests, "Done")); } catch { }
             }
             Types = ReadAll();
-            Suggestions = IsAdmin ? ReadSuggestions() : new List<StandardSuggestion>();
+            Suggestions = ReadSuggestions();
         }
 
         public bool IsAdmin { get; }
         public bool IsAvailable => _db != null;
         public List<StandardType> Types { get; }
-        /// <summary>Suggestions waiting; read for the maintainer only.</summary>
+        /// <summary>Suggestions waiting for the maintainer, everybody's: a row shows its own as Suggested.</summary>
         public List<StandardSuggestion> Suggestions { get; }
+        public string User => _user;
 
         public IEnumerable<StandardType> Of(string kind) => Types.Where(t => t.Kind == kind);
 
@@ -91,7 +92,7 @@ namespace RVTuk.Core.OfficeStandards
             {
                 var kind = StandardKind.Find(t.Kind);
                 if (kind == null) return "\"" + t.Kind + "\" is not a kind of standard this version knows.";
-                if (t.Name.Length == 0) return "A " + kind.Label.ToLowerInvariant() + " type needs a name.";
+                if (t.Name.Length == 0) return "A " + kind.Noun + " needs a name.";
                 foreach (var f in kind.Fields)
                 {
                     var error = FieldRules.Check(f, t.Get(f.Name));
@@ -99,7 +100,7 @@ namespace RVTuk.Core.OfficeStandards
                 }
                 var other = Find(t.Kind, t.Name);
                 if (other != null && StandardsComparer.Key(other.Name) != StandardsComparer.Key(was ?? t.Name))
-                    return "The office library already has a " + kind.Label.ToLowerInvariant() + " type called " + other.Name + ".";
+                    return "The office library already has a " + kind.Noun + " called " + other.Name + ".";
                 if (saved.Count(x => x.Type.Kind == t.Kind && StandardsComparer.Key(x.Type.Name) == StandardsComparer.Key(t.Name)) > 1)
                     return t.Name + " is listed twice.";
             }
@@ -132,7 +133,7 @@ namespace RVTuk.Core.OfficeStandards
                             mine = user.Copy();
                             saved.Add((mine, null));
                         }
-                        mine.Set(f.Name, f.Kind == FieldKind.FillPattern
+                        mine.Set(f.Name, FieldRules.IsFillPattern(f.Kind)
                             ? FieldRules.FillPatternField(t.Name, t.Kind == StandardKind.ModelPatternKey) : t.Name);
                     }
                 }
@@ -146,7 +147,7 @@ namespace RVTuk.Core.OfficeStandards
                     bool known = saved.Any(x => x.Type.Kind == kind && StandardsComparer.Key(x.Type.Name) == StandardsComparer.Key(name))
                                  || (Find(kind, name) != null && !renames.Any(x => x.Type.Kind == kind && StandardsComparer.Key(x.Was!) == StandardsComparer.Key(name)));
                     if (!known)
-                        return t.Name + " draws with " + StandardKind.Find(kind)!.Label.ToLowerInvariant().TrimEnd('s') + " " + name
+                        return t.Name + " draws with " + StandardKind.Find(kind)!.Noun + " " + name
                                + ", which the office library does not have. Add that first.";
                 }
             }
@@ -217,8 +218,9 @@ namespace RVTuk.Core.OfficeStandards
             try
             {
                 var id = RequestStore.NewId(_user, DateTime.UtcNow);
-                using var stream = new FileStream(Path.Combine(_requests, id + ".json"), FileMode.CreateNew, FileAccess.Write);
-                stream.Write(bytes, 0, bytes.Length);
+                using (var stream = new FileStream(Path.Combine(_requests, id + ".json"), FileMode.CreateNew, FileAccess.Write))
+                    stream.Write(bytes, 0, bytes.Length);
+                Suggestions.Add(new StandardSuggestion(id, copies));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -227,10 +229,13 @@ namespace RVTuk.Core.OfficeStandards
             return null;
         }
 
-        /// <summary>The maintainer's Add or Update to match: into the library, then the file to Done.</summary>
+        /// <summary>
+        /// The maintainer's Add or Update to match: into the library, then the file to Done. What it
+        /// draws with comes along only if the library still lacks it: one added since is the office's.
+        /// </summary>
         public string? Accept(StandardSuggestion s)
         {
-            var changes = s.Types.Select(t => (t, (string?)null)).ToList();
+            var changes = s.Types.Where((t, i) => i == 0 || Find(t.Kind, t.Name) == null).Select(t => (t, (string?)null)).ToList();
             var error = Save(changes);
             if (error == null) MoveToDone(s, null);
             return error;

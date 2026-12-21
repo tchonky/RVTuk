@@ -34,6 +34,8 @@ namespace RVTuk.Core.OfficeStandards
                     return PatternText.TryParseSegments(v, out _, out var e1) ? null : f.Name + ": " + e1;
                 case FieldKind.Grids:
                     return PatternText.TryParseGrids(v, out _, out var e2) ? null : f.Name + ": " + e2;
+                case FieldKind.DraftingPattern:
+                    return v.EndsWith(ModelSuffix, StringComparison.OrdinalIgnoreCase) ? f.Name + " must be a drafting pattern: Revit takes no model pattern there." : null;
                 default:
                     return null;
             }
@@ -51,6 +53,7 @@ namespace RVTuk.Core.OfficeStandards
                     return v.ToUpperInvariant();
                 case FieldKind.LinePattern:
                 case FieldKind.FillPattern:
+                case FieldKind.DraftingPattern:
                     // Revit's names, matched as the types are: case and outer spaces ignored.
                     return v.ToUpperInvariant();
                 case FieldKind.Segments:
@@ -69,11 +72,13 @@ namespace RVTuk.Core.OfficeStandards
             if (v.Length == 0) return null;
             if (f.Kind == FieldKind.LinePattern)
                 return string.Equals(v, SolidLine, StringComparison.OrdinalIgnoreCase) ? null : (StandardKind.LinePatternKey, v);
-            if (f.Kind != FieldKind.FillPattern || string.Equals(v, SolidFill, StringComparison.OrdinalIgnoreCase)) return null;
+            if (!IsFillPattern(f.Kind) || string.Equals(v, SolidFill, StringComparison.OrdinalIgnoreCase)) return null;
             return v.EndsWith(ModelSuffix, StringComparison.OrdinalIgnoreCase)
                 ? (StandardKind.ModelPatternKey, v.Substring(0, v.Length - ModelSuffix.Length).Trim())
                 : (StandardKind.DraftingPatternKey, v);
         }
+
+        public static bool IsFillPattern(FieldKind kind) => kind == FieldKind.FillPattern || kind == FieldKind.DraftingPattern;
 
         /// <summary>How a field names a fill pattern.</summary>
         public static string FillPatternField(string name, bool model) => model ? name + ModelSuffix : name;

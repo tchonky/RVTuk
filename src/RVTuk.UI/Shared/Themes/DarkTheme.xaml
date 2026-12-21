@@ -454,33 +454,33 @@
 
 
     <!-- An on/off switch: a pill whose knob slides right, green when on. -->
-            <Style x:Key="Switch" TargetType="CheckBox">
-                <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}"/>
-                <Setter Property="Cursor" Value="Hand"/>
-                <Setter Property="VerticalAlignment" Value="Center"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="CheckBox">
-                            <StackPanel Orientation="Horizontal" Background="Transparent">
-                                <Border x:Name="Pill" Width="32" Height="18" CornerRadius="9" Background="#555555"
-                                        BorderThickness="1" BorderBrush="Transparent">
-                                    <Ellipse x:Name="Knob" Width="14" Height="14" Fill="#DDDDDD" HorizontalAlignment="Left" Margin="1,0"/>
-                                </Border>
-                                <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
-                            </StackPanel>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="Pill" Property="Background" Value="#3FA58A"/>
-                                    <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
-                                    <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
-                                </Trigger>
-                                <Trigger Property="IsKeyboardFocused" Value="True">
-                                    <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
+    <Style x:Key="Switch" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <Border x:Name="Pill" Width="32" Height="18" CornerRadius="9" Background="#555555"
+                                BorderThickness="1" BorderBrush="Transparent">
+                            <Ellipse x:Name="Knob" Width="14" Height="14" Fill="#DDDDDD" HorizontalAlignment="Left" Margin="1,0"/>
+                        </Border>
+                        <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Pill" Property="Background" Value="#3FA58A"/>
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Pill" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
 </ResourceDictionary>

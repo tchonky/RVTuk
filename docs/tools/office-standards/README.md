@@ -1,0 +1,78 @@
+# Office Standards
+
+**What it is:** one window to compare, maintain and apply the office's standards in a project that
+is under way. Press **Office Standards** in the Setup panel's slide-out, in a project. The design is
+the design canvas Daniel approved on 2026-12-21 (https://claude.ai/artifact/WWoo5y5DA7mUdptJ6BLRi3)
+and the report beside it in the Claude project (`system-families/reports/System family standards UI.md`).
+Materials stay in the Material Browser; both keep the office's types in the same file,
+`.DB\RVTukStandards.db` (`StandardsDatabase`).
+
+**This first slice** covers five kinds, listed down the left: **Filled regions** (Annotation), and
+**Line styles**, **Line patterns**, **Drafting patterns** and **Model patterns** (Graphics). Fill
+patterns are two kinds because Revit keeps two lists, and one name can be in both.
+
+**The rows.** Each kind lists this project's types beside the office library's, matched by name
+(case and outer spaces ignored), each in one of four states, as in the Material Browser:
+
+- **Same**: nothing to do.
+- **Differs**: **⟲ Sync** takes the office's values, on OK. *Differs or missing*, at the top of the
+  left list, gathers every type that differs or that the office lacks; **⟲ Sync all** marks every
+  differing type listed. Nothing in these kinds resizes text or symbols, so Sync all leaves nothing
+  out yet; when the annotation kinds come, it must skip text size, font, arrowheads and a spot's base.
+- **Only in this project**: **⇪ Suggest** leaves it for the library's maintainer (a file in
+  `.Requests\Standards`); the row then shows *Suggested*. The maintainer sees **⇪ Add** instead,
+  which adds it at once.
+- **Only in the office library**: **⬇ Get** brings it in, on OK. The *Office library* switch hides
+  these rows.
+
+Types only in this project that nothing uses, and leftovers of an imported drawing (`IMPORT-…`), are
+hidden and left out of the counts until **Show unused** is on. "Uses" is counted roughly: what draws
+with a line pattern is every object and line style, with a fill pattern materials and filled region
+types, with a line style its lines, with a filled region type its regions. A pattern used only by a
+view's overrides or a filter counts as unused.
+
+**OK** applies every Sync and Get as one undo step, patterns first, each in a sub-transaction: one
+that Revit refuses (another user owns it in a workshared model, say) is left out with its reason, and
+the rest go in. A pattern a type draws with comes along only when the project lacks it; a pattern
+the project has with other values is never changed behind its own row's back. **Cancel** changes
+nothing in the project.
+
+**The detail** of the selected type: previews (drawn from the pattern definitions; Revit draws none
+a plug-in can ask for), every field side by side with the differences in orange, and *Draws with*:
+the patterns it needs, and what becomes of each.
+
+**The maintainer** (whoever can write the standards file, `LibraryCache.CanWrite`, as for the
+Material Browser) changes the library at once, not on OK:
+
+- **⇪ Add all from this project…** ticks every type only in this project that is listed; untick
+  what the office should not have, then add the rest in one go. It is how the library is first filled,
+  from the office template (turn on Show unused there: a template's types are mostly unused).
+- **⇧ Update the office's from this project** on a differing type.
+- **✎ Edit the office's**: its values and its name, with a note that is required. Save builds the
+  type in the open project under a name of its own and rolls that back, so a type Revit refuses is
+  never saved. **Delete from the office library…** is there too, refused while a type draws with it.
+- **A new name keeps the old ones** (`FormerNames`): a project still using an old name matches it,
+  shows Differs, and Sync renames it. Revit cannot rename a line style, so a renamed office line
+  style keeps the project's name. The library's types that drew with a renamed pattern follow it.
+- **Requests (n)**: the suggestions waiting, each against the office's current type. **Add** or
+  **Update the office's to match** takes it (what it draws with comes along only if the library still
+  lacks it); **Decline** needs a reason, kept in the suggestion's file in `Done`.
+
+**Not built yet**, in the order agreed on 2026-12-21: the annotation kinds (arrowheads, text,
+dimensions, spot elevations, section and callout tags, viewport types), with **Replace**, which moves
+a project duplicate's uses onto the office's type; object styles; project parameters as a kind; then
+walls, floors, roofs and ceilings, curtain kinds, stairs, railings, ramps, sweeps and topo. Later: a
+Projects tab with each model's counts, a mark for a deliberate difference, and *My suggestions* (the
+person who suggested something sees the answer only in the file today). The Line Weights table
+cannot be reached through the Revit API (2027 included), so it stays in the office template.
+
+**Not yet checked in Revit.** It compiles for 2025, 2026 and 2027; Core's tests pass and so do the
+window's logic tests (`tests/RVTuk.UI.Tests/OfficeStandards`). To check first: a filled region
+type's Get in a project with none to copy from, renaming a fill pattern, and Sync in a workshared
+model whose standards someone else owns.
+
+**Entry point:** `src/RVTuk.Revit/OfficeStandards/Commands/OfficeStandardsCommand.cs`; reading and
+writing the project is `ProjectStandards.cs` beside it, the kinds and the library
+`src/RVTuk.Core/OfficeStandards/`, the window `src/RVTuk.UI/OfficeStandards/`. A new kind made of
+parameters is an entry in `StandardKind`, plus its reader and writer in `ProjectStandards`. Behind
+`RegisterOfficeStandards` in `Application.cs`.

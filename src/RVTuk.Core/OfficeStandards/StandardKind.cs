@@ -19,6 +19,8 @@ namespace RVTuk.Core.OfficeStandards
         LinePattern,
         /// <summary>A fill pattern's name, " [model]" after a model one; Solid fill; or empty for none.</summary>
         FillPattern,
+        /// <summary>A drafting fill pattern's name, Solid fill, or empty: Revit takes no model pattern as a filled region's background.</summary>
+        DraftingPattern,
         /// <summary>A line pattern's dashes, dots and spaces (<see cref="PatternText.FormatSegments"/>).</summary>
         Segments,
         /// <summary>A fill pattern's grids, as .pat lines (<see cref="PatternText.FormatGrids"/>).</summary>
@@ -71,6 +73,8 @@ namespace RVTuk.Core.OfficeStandards
 
         public string Key { get; }
         public string Label { get; }
+        /// <summary>One of it, in a sentence: "line style".</summary>
+        public string Noun => Label.ToLowerInvariant().TrimEnd('s');
         /// <summary>The heading it is listed under.</summary>
         public string Group { get; }
         /// <summary>False where Revit cannot rename the element: a line style is a subcategory, whose name the API cannot change.</summary>
@@ -85,7 +89,7 @@ namespace RVTuk.Core.OfficeStandards
             "1 placed", "{0} placed", true,
             new FieldSpec("Foreground pattern", FieldKind.FillPattern),
             new FieldSpec("Foreground colour", FieldKind.Colour),
-            new FieldSpec("Background pattern", FieldKind.FillPattern),
+            new FieldSpec("Background pattern", FieldKind.DraftingPattern),
             new FieldSpec("Background colour", FieldKind.Colour),
             new FieldSpec("Line weight", FieldKind.Pen),
             new FieldSpec("Masking", FieldKind.YesNo));
