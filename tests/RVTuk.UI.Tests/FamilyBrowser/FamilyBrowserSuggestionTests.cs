@@ -13,22 +13,27 @@ using Xunit;
 namespace RVTuk.UI.Tests.FamilyBrowser
 {
     // A view-only user's Save to Library becomes a suggestion: Revit saves the family from the
-    // project into .Requests (here a fake that writes the file), with its category, for the
+    // project into DB\Requests (here a fake that writes the file), with its category, for the
     // maintainer to approve. Revit itself is out of the picture, so the save is a stand-in.
     public class FamilyBrowserSuggestionTests : IDisposable
     {
-        private readonly string _library = Path.Combine(Path.GetTempPath(), "rvtuk_suggest_" + Guid.NewGuid().ToString("N"));
+        // The library folder; DB, with its Requests, goes beside it, inside the test's own temp
+        // folder. (A library straight in the temp folder put them in the shared Temp\DB, where
+        // one run's requests broke the next.)
+        private readonly string _library = Path.Combine(Path.GetTempPath(), "rvtuk_suggest_" + Guid.NewGuid().ToString("N"), "Families");
+        private string Db => Path.Combine(AppConfig.DbFolderFor(_library), "RVTuk.db");
         private readonly List<string> _savedTo = new();
 
         public void Dispose()
         {
-            try { if (Directory.Exists(_library)) Directory.Delete(_library, true); } catch { /* best effort */ }
+            try { Directory.Delete(Path.GetDirectoryName(_library)!, true); } catch { /* best effort */ }
         }
 
         private FamilyBrowserViewModel Arrange(bool canEdit)
         {
-            Directory.CreateDirectory(Path.Combine(_library, ".DB"));
-            var db = Path.Combine(_library, ".DB", "RVTuk.db");
+            Directory.CreateDirectory(_library);
+            Directory.CreateDirectory(Path.GetDirectoryName(Db)!);
+            var db = Db;
             using (var index = new IndexRepository(db))
             {
                 var id = index.InsertFamily("Furniture/Desk.rfa", "Desk.rfa");
@@ -89,7 +94,7 @@ namespace RVTuk.UI.Tests.FamilyBrowser
             Assert.Equal("noa", request.User);
             Assert.Null(request.RelativePath);
             Assert.Equal(request.Id + ".rfa", request.Attachment);
-            Assert.Equal(Path.Combine(_library, ".Requests", request.Id + ".rfa"), Assert.Single(_savedTo));
+            Assert.Equal(Path.Combine(Path.GetDirectoryName(_library)!, "DB", "Requests", request.Id + ".rfa"), Assert.Single(_savedTo));
 
             // The suggester sees it on the family, and can't suggest it twice.
             Assert.True(vm.HasSelectedFamilyRequests);
@@ -138,8 +143,8 @@ namespace RVTuk.UI.Tests.FamilyBrowser
         public void Suggestion_IsNotSent_WhenRevitCannotSaveTheFamily() => Sta.Run(() =>
         {
             new RequestStore(_library).EnsureFolder();
-            Directory.CreateDirectory(Path.Combine(_library, ".DB"));
-            var db = Path.Combine(_library, ".DB", "RVTuk.db");
+            Directory.CreateDirectory(_library);
+            var db = Db;
             using (new IndexRepository(db)) { }
             var snapshot = new ProjectSnapshot
             {

@@ -21,17 +21,20 @@ namespace RVTuk.UI.Tests.FamilyBrowser
     // (2026-11-25: ticking a category closed the list on mouse-down, before the tick).
     public class SearchPopupWindowTests : IDisposable
     {
-        private readonly string _library = Path.Combine(Path.GetTempPath(), "rvtuk_popup_" + Guid.NewGuid().ToString("N"));
+        // The library inside the test's own folder, so DB beside it is the test's too.
+        private readonly string _library = Path.Combine(Path.GetTempPath(), "rvtuk_popup_" + Guid.NewGuid().ToString("N"), "Families");
 
         public void Dispose()
         {
-            try { if (Directory.Exists(_library)) Directory.Delete(_library, true); } catch { /* best effort */ }
+            try { Directory.Delete(Path.GetDirectoryName(_library)!, true); } catch { /* best effort */ }
         }
 
         private FamilyBrowserWindow ShowWindow()
         {
-            Directory.CreateDirectory(Path.Combine(_library, ".DB"));
-            using (var index = new IndexRepository(Path.Combine(_library, ".DB", "RVTuk.db")))
+            var db = Path.Combine(AppConfig.DbFolderFor(_library), "RVTuk.db");
+            Directory.CreateDirectory(_library);
+            Directory.CreateDirectory(Path.GetDirectoryName(db)!);
+            using (var index = new IndexRepository(db))
             {
                 var id = index.InsertFamily("Furniture/Desk.rfa", "Desk.rfa");
                 index.UpdateFamilyMetadata(id, "Furniture", new List<ParameterModel>(), null);

@@ -9,6 +9,9 @@ using System.Windows.Media.Imaging;
 using RVTuk.Core.DwgExporter;
 using RVTuk.Core.MaterialBrowser;
 using RVTuk.Core.AssemblyCodeEditor;
+using RVTuk.Core.DetailSheets;
+using RVTuk.UI.DetailSheets.ViewModels;
+using RVTuk.UI.DetailSheets.Views;
 using RVTuk.Core.OfficeStandards;
 using RVTuk.UI.OfficeStandards.ViewModels;
 using RVTuk.UI.OfficeStandards.Views;
@@ -44,8 +47,9 @@ namespace RVTuk.UI.Tests.Shared
             // 10 since the Topo Tools pane gave way to the ribbon edit session; 11 with the Area
             // Calc usage picker; 12 with the Area Calc table; 13 with the Family Browser's
             // request window; 18 with the Material Browser and Keynote Editor windows; 19 with the Material Legend window (the count
-            // was not raised when they came, so this failed on master from December 2026); 20 with Office Standards.
-            Assert.Equal(20, views.Count);
+            // was not raised when they came, so this failed on master from December 2026); 20 with Office Standards;
+            // 21 with the Detail Sheets window.
+            Assert.Equal(21, views.Count);
 
             var folder = Path.Combine(Path.GetTempPath(), "rvtuk_smoke_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
@@ -66,7 +70,7 @@ namespace RVTuk.UI.Tests.Shared
                     [typeof(ImageCropWindow)] = () => new ImageCropWindow(
                         BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4)),
                     [typeof(FamilyBrowserWindow)] = () => new FamilyBrowserWindow(
-                        new AppConfig { LibraryFolderPath = folder }, null!, null!, null!, null!, null!, null!, null!, null!),
+                        new AppConfig { LibraryFolderPath = Path.Combine(folder, "Families") }, null!, null!, null!, null!, null!, null!, null!, null!),
                     [typeof(MaterialBrowserWindow)] = () => new MaterialBrowserWindow(new MaterialBrowserViewModel(
                         new MaterialRecord[0], new FillPatternInfo[0], new LinePatternInfo[0], new LineStyleInfo[0], null, false, null)),
                     [typeof(MaterialLegendWindow)] = () => new MaterialLegendWindow(new LegendMaterial[0], new LegendSettings()),
@@ -75,6 +79,8 @@ namespace RVTuk.UI.Tests.Shared
                     [typeof(NameWindow)] = () => new NameWindow("t", "p", "", _ => null),
                     [typeof(AssemblyCodeEditorWindow)] = () => new AssemblyCodeEditorWindow(new AssemblyCodeEditorViewModel(
                         new AssemblyCode[0], new Dictionary<string, int>(), false, null)),
+                    [typeof(DetailSheetsWindow)] = () => new DetailSheetsWindow(new DetailSheetsViewModel(
+                        new DetailProject(), new Dictionary<string, (string, string)>(), null), new long[0]),
                     [typeof(RequestWindow)] = () => new RequestWindow(new RequestDialogInput { IsFix = true, FamilyName = "A" }),
                     // One project-only line pattern, so a row and the detail are drawn too.
                     [typeof(OfficeStandardsWindow)] = () => new OfficeStandardsWindow(new OfficeStandardsViewModel("t",
