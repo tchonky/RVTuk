@@ -641,7 +641,7 @@ namespace RVTuk.Revit
             {
                 var detailBtn = new PushButtonData(
                     "DetailSheets",
-                    "Listing 🦄",
+                    "Listing\n🦄",
                     assemblyPath,
                     typeof(DetailSheetsCommand).FullName!)
                 {
