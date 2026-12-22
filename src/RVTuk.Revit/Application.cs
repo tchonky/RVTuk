@@ -625,7 +625,7 @@ namespace RVTuk.Revit
             {
                 var legendBtn = new PushButtonData(
                     "MaterialLegend",
-                    "Material\nLegend",
+                    "Material\nLegends",
                     assemblyPath,
                     typeof(MaterialLegendCommand).FullName!)
                 {
@@ -637,7 +637,23 @@ namespace RVTuk.Revit
                 setupPanel.AddItem(legendBtn);
             }
 
-            // The slide-out, as on the RVTuk panel: the Assembly Code Editor, Office Standards and Detail Sheets until they are checked in Revit.
+            if (RegisterDetailSheets)
+            {
+                var detailBtn = new PushButtonData(
+                    "DetailSheets",
+                    "Listing 🦄",
+                    assemblyPath,
+                    typeof(DetailSheetsCommand).FullName!)
+                {
+                    ToolTip = "The model's items by Assembly Code + Model (A-WN 205, series A-WN 1XX) and their texts, kept in key schedules."
+                };
+                detailBtn.LargeImage = CreateDetailSheetsIcon(32);
+                detailBtn.Image      = CreateDetailSheetsIcon(16);
+
+                setupPanel.AddItem(detailBtn);
+            }
+
+            // The slide-out, as on the RVTuk panel: the Assembly Code Editor and Office Standards until they are checked in Revit.
             setupPanel.AddSlideOut();
 
             if (RegisterAssemblyCodeEditor)
@@ -670,22 +686,6 @@ namespace RVTuk.Revit
                 standardsBtn.Image      = CreateOfficeStandardsIcon(16);
 
                 setupPanel.AddItem(standardsBtn);
-            }
-
-            if (RegisterDetailSheets)
-            {
-                var detailBtn = new PushButtonData(
-                    "DetailSheets",
-                    "Detail\nSheets",
-                    assemblyPath,
-                    typeof(DetailSheetsCommand).FullName!)
-                {
-                    ToolTip = "The model's items by Assembly Code + Model (A-WN 205, series A-WN 1XX) and their texts, kept in key schedules."
-                };
-                detailBtn.LargeImage = CreateDetailSheetsIcon(32);
-                detailBtn.Image      = CreateDetailSheetsIcon(16);
-
-                setupPanel.AddItem(detailBtn);
             }
 
             if (!RegisterNeoProperties) return;
