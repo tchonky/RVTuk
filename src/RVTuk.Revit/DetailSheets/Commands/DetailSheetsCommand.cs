@@ -6,21 +6,26 @@ using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.UI;
+using Autodesk.Revit.UI.Selection;
 using RVTuk.Core.AssemblyCodeEditor;
 using RVTuk.Core.DetailSheets;
+using RVTuk.Core.FamilyBrowser.Database;
+using RVTuk.Core.Shared.Config;
 using RVTuk.Core.Shared.Standards;
 using RVTuk.Revit.RishuiZamin;
+using RVTuk.Revit.Shared;
 using RVTuk.UI.DetailSheets.ViewModels;
 using RVTuk.UI.DetailSheets.Views;
 
 namespace RVTuk.Revit.DetailSheets.Commands
 {
     /// <summary>
-    /// Detail Sheets, PR 1: the model's items (types of the detail categories by Assembly Code + Model) and their
-    /// texts, kept in one key schedule per category, a key row per item or series (A-WN 205, A-WN 1XX). A modal
-    /// window: OK makes, renames, fills and deletes the key rows, writes the Models and Descriptions, and points
-    /// every placed instance at its type's row, as one undo step. Nothing is written when the window opens
-    /// (Daniel, 2026-12-22): the window only says how many instances are out of step.
+    /// Detail Sheets: the model's items (types of the detail categories by Assembly Code + Model) and their
+    /// texts, kept in one key schedule per category, a key row per item or series (A-WN 205, A-WN 1XX), beside
+    /// the office library's texts. A modal window: OK makes, renames, fills and deletes the key rows, writes the
+    /// Models and Descriptions, and points every placed instance at its type's row, as one undo step. Nothing
+    /// is written when the window opens (Daniel, 2026-12-22): the window only says how many instances are out
+    /// of step. ⌖ Pick closes the window for one click in the model and opens it again on the same edits.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class DetailSheetsCommand : IExternalCommand
@@ -29,10 +34,13 @@ namespace RVTuk.Revit.DetailSheets.Commands
         /// <summary>The instance parameter each key schedule makes, to pick the row in Properties.</summary>
         private const string KeyParameter = "KK Detail";
 
+        /// <summary>The categories the office binds the texts to (Daniel, 2026-12-22, the last six added that day).</summary>
         private static readonly BuiltInCategory[] Categories =
         {
             BuiltInCategory.OST_Windows, BuiltInCategory.OST_Doors, BuiltInCategory.OST_StairsRailing,
             BuiltInCategory.OST_Casework, BuiltInCategory.OST_SpecialityEquipment, BuiltInCategory.OST_GenericModel,
+            BuiltInCategory.OST_FireAlarmDevices, BuiltInCategory.OST_Furniture, BuiltInCategory.OST_PlumbingEquipment,
+            BuiltInCategory.OST_PlumbingFixtures, BuiltInCategory.OST_StructuralFraming, BuiltInCategory.OST_Walls,
         };
 
 #if REVIT2026 || REVIT2027
@@ -64,12 +72,25 @@ namespace RVTuk.Revit.DetailSheets.Commands
                     notes.Add($"{outOfStep} placed instance{(outOfStep > 1 ? "s don't" : " doesn't")} show their item's texts yet. OK sets them.");
                 if (MissingFromOfficeFile() is { } missing) notes.Add(missing);
 
+                var dbPath = MaterialLineStyles.DatabasePath();
+                var root = ConfigManager.LoadConfig().LibraryFolderPath;
+                var library = new DetailLibrary(dbPath, string.IsNullOrWhiteSpace(root) ? null : root,
+                    dbPath != null && LibraryCache.CanWrite(dbPath), Environment.UserName);
+
                 var selected = new HashSet<long>(uidoc.Selection.GetElementIds().Select(doc.GetElement).Where(e => e != null)
                     .Select(e => e is ElementType ? e.Id.Value : e.GetTypeId().Value));
-                var vm = new DetailSheetsViewModel(project, ReadCodeTree(), notes.Count == 0 ? null : string.Join("\n", notes));
-                var window = new DetailSheetsWindow(vm, selected);
-                new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
-                if (window.ShowDialog() != true) return Result.Cancelled;
+                var vm = new DetailSheetsViewModel(project, ReadCodeTree(), notes.Count == 0 ? null : string.Join("\n", notes), library);
+                bool ok;
+                while (true)
+                {
+                    var window = new DetailSheetsWindow(vm, selected);
+                    new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
+                    ok = window.ShowDialog() == true;
+                    if (!vm.PickRequested) break;
+                    vm.PickRequested = false;
+                    selected = Pick(uidoc, vm);
+                }
+                if (!ok) return Result.Cancelled;
 
                 var plan = vm.Plan;
                 if (!plan.ChangesRows && outOfStep == 0) return Result.Succeeded;
@@ -86,11 +107,51 @@ namespace RVTuk.Revit.DetailSheets.Commands
             }
         }
 
+        /// <summary>
+        /// ⌖ Pick: one click on a placed item, and its type to highlight. Esc, a view that can't be picked in, or
+        /// an item whose type has no Assembly Code bring the window back as it was.
+        /// </summary>
+        private static HashSet<long> Pick(UIDocument uidoc, DetailSheetsViewModel vm)
+        {
+            Element? e;
+            try
+            {
+                e = uidoc.Document.GetElement(uidoc.Selection.PickObject(ObjectType.Element, new ItemFilter(),
+                    "Click a window, door or other item to see it in Detail Sheets. Esc goes back."));
+            }
+            catch (Autodesk.Revit.Exceptions.OperationCanceledException) { return new HashSet<long>(); }
+            catch (Exception ex)
+            {
+                TaskDialog.Show(Title, "Revit can't pick in this view: " + ex.Message);
+                return new HashSet<long>();
+            }
+            var typeId = e?.GetTypeId().Value ?? -1;
+            if (e == null || vm.Project.Types.All(t => t.Id != typeId))
+            {
+                TaskDialog.Show(Title, $"{e?.Name} has no Assembly Code, so it is no item here. Give its type one in Revit's type properties.");
+                return new HashSet<long>();
+            }
+            // Shown whatever the window last filtered or searched.
+            vm.Search = "";
+            vm.Filter = "All";
+            vm.Tab = 0;
+            return new HashSet<long> { typeId };
+        }
+
+        /// <summary>Only the placed items of the detail categories light up under the cursor.</summary>
+        private sealed class ItemFilter : ISelectionFilter
+        {
+            public bool AllowElement(Element e) => IsInstance(e) && e.Category != null && Categories.Any(c => (long)c == e.Category.Id.Value);
+            public bool AllowReference(Reference reference, XYZ position) => false;
+        }
+
         // ── Reading ─────────────────────────────────────────────────────────
 
         private static IEnumerable<Element> Instances(Document doc, BuiltInCategory bic) =>
-            new FilteredElementCollector(doc).OfCategory(bic).WhereElementIsNotElementType()
-                .Where(e => e is FamilyInstance || e is Railing);
+            new FilteredElementCollector(doc).OfCategory(bic).WhereElementIsNotElementType().Where(IsInstance);
+
+        /// <summary>A placed item: a family's instance, a railing or a wall; a stacked wall's own walls are parts of it, not items.</summary>
+        private static bool IsInstance(Element e) => e is FamilyInstance || e is Railing || e is Wall { IsStackedWallMember: false };
 
         private static ViewSchedule? Schedule(Document doc, Category c) =>
             new FilteredElementCollector(doc).OfClass(typeof(ViewSchedule)).Cast<ViewSchedule>()
@@ -269,7 +330,7 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 throw new InvalidOperationException($"Revit has no key schedule for {cat.Name}, so its items can't carry texts.");
             var s = ViewSchedule.CreateKeySchedule(doc, cat.Id);
             s.Name = ScheduleName(cat);
-            // One name for all six if Revit takes it, else the category's own.
+            // One name for every category if Revit takes it, else the category's own.
             try { s.KeyScheduleParameterName = KeyParameter; }
             catch (Autodesk.Revit.Exceptions.ApplicationException) { s.KeyScheduleParameterName = KeyParameter + " " + cat.Name; }
             return s;
@@ -314,7 +375,8 @@ namespace RVTuk.Revit.DetailSheets.Commands
                     if (def == null) { problems.Add($"{name} isn't in the office shared parameter file."); continue; }
                     var set = app.Create.NewCategorySet();
                     foreach (var c in cats) set.Insert(c);
-                    doc.ParameterBindings.Insert(def, app.Create.NewInstanceBinding(set), GroupTypeId.IdentityData);
+                    // Under Data, not Identity Data (Daniel, 2026-12-22). One already bound stays where it is.
+                    doc.ParameterBindings.Insert(def, app.Create.NewInstanceBinding(set), GroupTypeId.Data);
                 }
             }
             finally

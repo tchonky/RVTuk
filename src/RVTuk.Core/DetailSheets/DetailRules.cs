@@ -179,5 +179,15 @@ namespace RVTuk.Core.DetailSheets
             series.Values = new Dictionary<string, string>(values);
             return series;
         }
+
+        /// <summary>The fields whose texts differ between an item and a library text, trimmed as OK writes them. Compare and Apply count with this.</summary>
+        public static List<DetailField> Differences(DetailKey k, DetailText l) =>
+            DetailField.All.Where(f => k.Value(f.Id) != l.Value(f.Id)).ToList();
+
+        /// <summary>A library text into an item, one field or all of them; nothing stays linked.</summary>
+        public static void CopyFrom(DetailKey k, DetailText l, DetailField? only = null)
+        {
+            foreach (var f in only == null ? DetailField.All : new[] { only }) k.Values[f.Id] = l.Value(f.Id);
+        }
     }
 }
