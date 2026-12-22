@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -28,7 +29,25 @@ namespace RVTuk.UI.DetailSheets.Views
             return (w, body, error);
         }
 
-        public static void Buttons(Window w, StackPanel body, TextBlock error, string ok, System.Func<string?> check)
+        /// <summary>A muted label over its control.</summary>
+        public static UIElement Labelled(string label, UIElement control)
+        {
+            var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            var text = new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 3) };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "Brush.TextMuted");
+            panel.Children.Add(text);
+            panel.Children.Add(control);
+            return panel;
+        }
+
+        /// <summary>One line of text that wraps, never a second line of its own: the parameters take no line breaks.</summary>
+        public static TextBox Box(string text, bool rightToLeft) => new TextBox
+        {
+            Text = text, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false,
+            FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+        };
+
+        public static void Buttons(Window w, StackPanel body, TextBlock error, string ok, Func<string?> check)
         {
             body.Children.Add(error);
             var bar = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
@@ -97,6 +116,126 @@ namespace RVTuk.UI.DetailSheets.Views
                 }
             DialogParts.Buttons(w, body, error, "Make series", () => null);
             return w.ShowDialog() != true ? null : same ? first : options.First(o => o.Button.IsChecked == true).Key;
+        }
+    }
+
+    /// <summary>
+    /// A library text's name and fields: the maintainer's Add and Edit, and a suggestion before it is added.
+    /// <paramref name="save"/> saves at once and says why it could not; the dialog stays open on a refusal.
+    /// </summary>
+    internal static class TextDialog
+    {
+        /// <param name="codes">The codes a new text can take; null keeps the text's own.</param>
+        public static void Ask(Window owner, string title, DetailText text, IReadOnlyList<string>? codes, string ok, Func<DetailText, string?> save)
+        {
+            var (w, body, error) = DialogParts.Make(owner, title, codes == null
+                ? text.AssemblyCode + ". Saved in the office library at once."
+                : "A text of the office library is for an Assembly Code and has no Model: each project gives its own Models.");
+            w.Width = 620;
+            ComboBox? code = null;
+            if (codes != null)
+            {
+                code = new ComboBox { IsEditable = true, ItemsSource = codes, Text = text.AssemblyCode };
+                body.Children.Add(DialogParts.Labelled("Assembly Code", code));
+            }
+            var name = DialogParts.Box(text.Name, true);
+            body.Children.Add(DialogParts.Labelled("Name", name));
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            var boxes = new Dictionary<string, TextBox>();
+            foreach (var f in DetailField.All)
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var label = new TextBlock { Text = f.Hebrew + "  " + f.English, VerticalAlignment = VerticalAlignment.Center };
+                var box = boxes[f.Id] = DialogParts.Box(text.Value(f.Id), true);
+                box.Margin = new Thickness(0, 2, 0, 2);
+                Grid.SetRow(label, grid.RowDefinitions.Count - 1);
+                Grid.SetRow(box, grid.RowDefinitions.Count - 1);
+                Grid.SetColumn(box, 1);
+                grid.Children.Add(label);
+                grid.Children.Add(box);
+            }
+            body.Children.Add(grid);
+
+            DialogParts.Buttons(w, body, error, ok, () =>
+            {
+                var t = text.Copy();
+                if (code != null) t.AssemblyCode = code.Text;
+                t.Name = name.Text;
+                foreach (var f in DetailField.All) t.Set(f.Id, boxes[f.Id].Text);
+                return save(t);
+            });
+            w.ShowDialog();
+        }
+    }
+
+    /// <summary>One of this model's texts into the office library: the maintainer's Add, everybody else's Suggest.</summary>
+    internal static class SuggestDialog
+    {
+        public static void Ask(Window owner, DetailSheetsViewModel vm, DetailKey? chosen)
+        {
+            var keys = vm.KeysWithText;
+            if (keys.Count == 0)
+            {
+                MessageBox.Show(owner, "No item of this model has any text yet.", owner.Title, MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var (w, body, error) = DialogParts.Make(owner, vm.IsMaintainer ? "Add a project text to the library" : "Suggest a project text",
+                vm.IsMaintainer ? "It goes into the office library at once, under its Assembly Code, without its Model."
+                    : "It reaches the library's maintainer as a file in DB\\Requests\\Details, to add or decline.");
+            var pick = new ComboBox { ItemsSource = keys.Select(k => k.Name + " – " + k.Value("desc")).ToList() };
+            var name = DialogParts.Box("", true);
+            pick.SelectionChanged += (_, __) => name.Text = pick.SelectedIndex < 0 ? "" : keys[pick.SelectedIndex].Value("desc");
+            pick.SelectedIndex = Math.Max(0, chosen == null ? 0 : keys.IndexOf(chosen));
+            body.Children.Add(DialogParts.Labelled("Project text", pick));
+            body.Children.Add(DialogParts.Labelled("Its name in the library", name));
+            DialogParts.Buttons(w, body, error, vm.IsMaintainer ? "Add" : "⇪ Suggest", () => vm.SendText(keys[pick.SelectedIndex], name.Text));
+            w.ShowDialog();
+        }
+    }
+
+    /// <summary>Library › Apply to item: which of this model's items of the text's code takes every field of it.</summary>
+    internal static class ApplyDialog
+    {
+        public static DetailKey? Ask(Window owner, DetailText text, IReadOnlyList<DetailKey> keys, DetailProject project)
+        {
+            var (w, body, error) = DialogParts.Make(owner, "Apply to item: " + text.Name,
+                $"Every field of \"{text.Name}\" replaces the item's text{(keys.Any(k => k.IsSeries) ? ", for every item of a series" : "")}. It applies on OK, with the rest.");
+            var options = new List<(RadioButton Button, DetailKey Key)>();
+            foreach (var k in keys)
+            {
+                var differ = DetailRules.Differences(k, text);
+                var members = DetailRules.Members(project, k);
+                var note = differ.Count == 0 ? "already the same" : differ.Count + (differ.Count > 1 ? " fields differ" : " field differs");
+                // Description is the types' own: say how many types it rewrites.
+                if (differ.Any(f => f.Id == "desc")) note += $", the Description of {members.Count} type{(members.Count > 1 ? "s" : "")}";
+                var rb = new RadioButton
+                {
+                    GroupName = "k", Margin = new Thickness(0, 3, 0, 3), IsEnabled = differ.Count > 0,
+                    IsChecked = differ.Count > 0 && options.All(o => o.Button.IsChecked != true),
+                    Content = new TextBlock { Text = $"{k.Name}   {note} · {string.Join(", ", members.Select(t => t.Name))}", TextTrimming = TextTrimming.CharacterEllipsis },
+                };
+                options.Add((rb, k));
+                body.Children.Add(rb);
+            }
+            DialogParts.Buttons(w, body, error, "Apply", () => options.Any(o => o.Button.IsChecked == true) ? null : "Every item already has this text.");
+            return w.ShowDialog() == true ? options.First(o => o.Button.IsChecked == true).Key : null;
+        }
+    }
+
+    /// <summary>The maintainer's Decline: the reason is written into the request, which moves to Done.</summary>
+    internal static class ReasonDialog
+    {
+        public static void Ask(Window owner, DetailSuggestion s, Func<string, string?> decline)
+        {
+            var (w, body, error) = DialogParts.Make(owner, "Decline: " + s.Text.Name,
+                $"{s.Text.AssemblyCode} · from {s.From} · {s.By}. The reason is kept with the request, in DB\\Requests\\Details\\Done.");
+            var reason = DialogParts.Box("", false);
+            body.Children.Add(DialogParts.Labelled("Why", reason));
+            DialogParts.Buttons(w, body, error, "Decline", () => decline(reason.Text));
+            w.ShowDialog();
         }
     }
 }

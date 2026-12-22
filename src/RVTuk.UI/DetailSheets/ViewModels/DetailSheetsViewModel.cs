@@ -35,6 +35,8 @@ namespace RVTuk.UI.DetailSheets.ViewModels
         public string Fold { get; internal set; } = "";
         public Brush Tint { get; internal set; } = Brushes.Transparent;
         public bool IsEditable => Kind == DetailRowKind.Key;
+        /// <summary>A heading of the code tree: Compare's list never chooses one.</summary>
+        public bool IsHeading => Kind == DetailRowKind.Heading || Kind == DetailRowKind.Code;
         public bool IsBold => Kind != DetailRowKind.Member;
 
         /// <summary>A field's text, bound as [id]: only an item or series row has any, and only it takes edits.</summary>
@@ -54,11 +56,12 @@ namespace RVTuk.UI.DetailSheets.ViewModels
     }
 
     /// <summary>
-    /// The Detail Sheets window, PR 1: the model's items by the office assembly code tree. Everything waits for OK,
-    /// which carries out <see cref="Plan"/> as one undo step. Every group starts folded (Daniel); a search or a filter
-    /// shows its matches unfolded.
+    /// The Detail Sheets window: the model's items by the office assembly code tree (My Model), and the office
+    /// library beside them (Compare, Library; <c>DetailSheetsViewModel.Library.cs</c>). The model's changes wait
+    /// for OK, which carries out <see cref="Plan"/> as one undo step; the library's maintainer saves at once.
+    /// Every group starts folded (Daniel); a search or a filter shows its matches unfolded.
     /// </summary>
-    public sealed class DetailSheetsViewModel : ViewModelBase
+    public sealed partial class DetailSheetsViewModel : ViewModelBase
     {
         private readonly DetailProject _before;
         private readonly Dictionary<string, (string Text, string Parent)> _tree;
@@ -70,18 +73,24 @@ namespace RVTuk.UI.DetailSheets.ViewModels
         /// <param name="project">The model as read; the window edits it in place.</param>
         /// <param name="codes">The office assembly code file: code → (description, parent code).</param>
         /// <param name="note">Shown above the table, or null.</param>
-        public DetailSheetsViewModel(DetailProject project, Dictionary<string, (string Text, string Parent)> codes, string? note)
+        /// <param name="library">The office library; null shows it as not set up.</param>
+        public DetailSheetsViewModel(DetailProject project, Dictionary<string, (string Text, string Parent)> codes, string? note,
+            DetailLibrary? library = null)
         {
             Project = project;
             _before = project.Copy();
             _tree = codes;
             Note = note;
+            Library = library;
             foreach (var t in project.Types) _folded.UnionWith(Path(t.AssemblyCode));
             Refresh();
         }
 
         public DetailProject Project { get; }
         public string? Note { get; }
+        /// <summary>Where the window was, so the one that comes back after ⌖ Pick opens there.</summary>
+        public System.Windows.Rect? Bounds { get; set; }
+        public bool Maximized { get; set; }
         public ObservableCollection<DetailRow> Rows { get; } = new ObservableCollection<DetailRow>();
         public DetailPlan Plan => DetailPlan.Between(_before, Project);
 

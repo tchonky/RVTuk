@@ -17,6 +17,28 @@
                 <Setter Property="Margin" Value="0,0,6,0"/>
                 <Setter Property="Padding" Value="10,3"/>
             </Style>
+            <Style x:Key="Hint" TargetType="TextBlock">
+                <Setter Property="Margin" Value="12,0,0,0"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}"/>
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            </Style>
+            <Style x:Key="Search" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                <Setter Property="Width" Value="260"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="ToolTip" Value="Every word you type, anywhere"/>
+            </Style>
+            <!-- Compare's lists: a code's heading is shaded, never chosen. -->
+            <Style x:Key="ListRow" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                <Setter Property="Background" Value="{Binding Tint}"/>
+                <Setter Property="Padding" Value="6,4"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsHeading}" Value="True">
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="IsHitTestVisible" Value="False"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
         </ResourceDictionary>
     </Window.Resources>
 
@@ -28,82 +50,183 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="OK" IsDefault="True" MinWidth="80" Margin="0,0,6,0" Click="Ok_Click"
                         ToolTip="Write the key rows, the Models and the instances' keys as one undo step"/>
-                <Button Content="Cancel" IsCancel="True" MinWidth="80"/>
+                <Button Content="Cancel" IsCancel="True" MinWidth="80"
+                        ToolTip="Leave the model as it was. Changes to the office library are saved already."/>
             </StackPanel>
-            <TextBlock VerticalAlignment="Center" Text="{Binding ChangesLabel}" Foreground="{StaticResource Brush.UpdateOrange}"/>
+            <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Text="{Binding ChangesLabel}" Foreground="{StaticResource Brush.UpdateOrange}"/>
+            <TextBlock Margin="16,0" VerticalAlignment="Center" Text="{Binding Status}" Foreground="{StaticResource Brush.TextMuted}" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
 
         <Border DockPanel.Dock="Top" Padding="8,6" Margin="0,0,0,8" Background="#3A3222" x:Name="NoteBox">
             <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Foreground="#F0D9B0"/>
         </Border>
 
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <RadioButton x:Name="AllFilter" Style="{StaticResource FilterButton}" IsChecked="True" Checked="Filter_Checked" Tag="All" Content="All"/>
-            <RadioButton Style="{StaticResource FilterButton}" Checked="Filter_Checked" Tag="Errors">
-                <TextBlock><Run Text="Errors "/><Run Text="{Binding ErrorCount, Mode=OneWay}" Foreground="{StaticResource Brush.TextMuted}"/></TextBlock>
-            </RadioButton>
-            <RadioButton Style="{StaticResource FilterButton}" Checked="Filter_Checked" Tag="No Model">
-                <TextBlock><Run Text="No Model "/><Run Text="{Binding NoModelCount, Mode=OneWay}" Foreground="{StaticResource Brush.TextMuted}"/></TextBlock>
-            </RadioButton>
-            <TextBox Width="260" Margin="6,0,0,0" VerticalContentAlignment="Center"
-                     Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}"
-                     ToolTip="Every word you type, anywhere: code, type name or text"/>
-            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Brush.TextMuted}" TextTrimming="CharacterEllipsis"
-                       Text="Double-click a text to edit it. Right-click a row to give or change a Model, or to make a series."/>
-        </DockPanel>
+        <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
+            <TabItem Header="My Model">
+                <DockPanel Margin="4">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <RadioButton x:Name="AllFilter" Style="{StaticResource FilterButton}" IsChecked="True" Checked="Filter_Checked" Tag="All" Content="All"/>
+                        <RadioButton x:Name="ErrorsFilter" Style="{StaticResource FilterButton}" Checked="Filter_Checked" Tag="Errors">
+                            <TextBlock><Run Text="Errors "/><Run Text="{Binding ErrorCount, Mode=OneWay}" Foreground="{StaticResource Brush.TextMuted}"/></TextBlock>
+                        </RadioButton>
+                        <RadioButton x:Name="NoModelFilter" Style="{StaticResource FilterButton}" Checked="Filter_Checked" Tag="No Model">
+                            <TextBlock><Run Text="No Model "/><Run Text="{Binding NoModelCount, Mode=OneWay}" Foreground="{StaticResource Brush.TextMuted}"/></TextBlock>
+                        </RadioButton>
+                        <TextBox Style="{StaticResource Search}" Margin="6,0,0,0" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}"/>
+                        <Button Content="⌖ Pick" Margin="6,0,0,0" Padding="10,3" Click="Pick_Click"
+                                ToolTip="Hide the window and click an instance in the model: its item is highlighted here. On opening, the window does the same with what is selected in Revit."/>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Double-click a text to edit it. Right-click a row to give or change a Model, or to make a series."/>
+                    </DockPanel>
 
-        <DataGrid x:Name="Grid" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" CanUserAddRows="False"
-                  CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Extended"
-                  SelectionUnit="FullRow" AlternationCount="1" GridLinesVisibility="Horizontal" FrozenColumnCount="2"
-                  VirtualizingPanel.IsVirtualizing="True" EnableRowVirtualization="True"
-                  BeginningEdit="Grid_BeginningEdit" PreviewMouseLeftButtonUp="Grid_MouseUp" ContextMenuOpening="Grid_ContextMenuOpening">
-            <DataGrid.RowStyle>
-                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
-                    <Setter Property="Background" Value="{Binding Tint}"/>
-                </Style>
-            </DataGrid.RowStyle>
-            <DataGrid.ContextMenu>
-                <ContextMenu>
-                    <MenuItem x:Name="ModelItem" Header="Give Model…" Click="Model_Click"/>
-                    <MenuItem x:Name="SeriesItem" Header="Make series…" Click="Series_Click"/>
-                </ContextMenu>
-            </DataGrid.ContextMenu>
-            <DataGrid.Columns>
-                <DataGridTemplateColumn Header="Code" Width="230" IsReadOnly="True">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Vertical" Margin="{Binding Margin}">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding Fold}" Width="14" Foreground="{StaticResource Brush.TextMuted}" Cursor="Hand"/>
-                                    <TextBlock Text="{Binding Code}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsBold}" Value="False">
-                                                        <Setter Property="FontWeight" Value="Normal"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding Sub}" Margin="6,0,0,0" Foreground="{StaticResource Brush.TextMuted}" FontSize="11" VerticalAlignment="Center"/>
-                                </StackPanel>
-                                <TextBlock Text="{Binding Problems}" Margin="14,1,0,0" Foreground="#E06C6C" FontSize="11" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Type · placed" Width="220" IsReadOnly="True" Binding="{Binding Types}">
-                    <DataGridTextColumn.ElementStyle>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="TextWrapping" Value="Wrap"/>
-                            <Setter Property="VerticalAlignment" Value="Center"/>
-                        </Style>
-                    </DataGridTextColumn.ElementStyle>
-                </DataGridTextColumn>
-                <!-- The eleven text columns are added in code, one per DetailField. -->
-            </DataGrid.Columns>
-        </DataGrid>
+                    <DataGrid x:Name="ModelGrid" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" CanUserAddRows="False"
+                              CanUserDeleteRows="False" CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Extended"
+                              SelectionUnit="FullRow" AlternationCount="1" GridLinesVisibility="Horizontal" FrozenColumnCount="2"
+                              VirtualizingPanel.IsVirtualizing="True" EnableRowVirtualization="True"
+                              BeginningEdit="Grid_BeginningEdit" PreviewMouseLeftButtonUp="Grid_MouseUp" ContextMenuOpening="Grid_ContextMenuOpening">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                <Setter Property="Background" Value="{Binding Tint}"/>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem x:Name="ModelItem" Header="Give Model…" Click="Model_Click"/>
+                                <MenuItem x:Name="SeriesItem" Header="Make series…" Click="Series_Click"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Code" Width="230" IsReadOnly="True">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Vertical" Margin="{Binding Margin}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Fold}" Width="14" Foreground="{StaticResource Brush.TextMuted}" Cursor="Hand"/>
+                                                <TextBlock Text="{Binding Code}">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsBold}" Value="False">
+                                                                    <Setter Property="FontWeight" Value="Normal"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Sub}" Margin="6,0,0,0" Foreground="{StaticResource Brush.TextMuted}" FontSize="11" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Problems}" Margin="14,1,0,0" Foreground="#E06C6C" FontSize="11" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Type · placed" Width="220" IsReadOnly="True" Binding="{Binding Types}">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <!-- The eleven text columns are added in code, one per DetailField. -->
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Compare">
+                <DockPanel Margin="4">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBox Style="{StaticResource Search}" Text="{Binding CompareSearch, UpdateSourceTrigger=PropertyChanged, Delay=200}"/>
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Left: this model's items. Right: the office library's texts for the item's code. ← copies one field into the item; nothing stays linked."/>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="280"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="280"/>
+                        </Grid.ColumnDefinitions>
+                        <ListBox x:Name="CompareList" ItemsSource="{Binding CompareRows}" ItemContainerStyle="{StaticResource ListRow}"
+                                 SelectionChanged="CompareList_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock>
+                                            <Run Text="{Binding Code, Mode=OneWay}" FontWeight="SemiBold"/>
+                                            <Run Text="{Binding Problems, Mode=OneWay}" Foreground="#E06C6C" FontSize="11"/>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Types}" Foreground="{StaticResource Brush.TextMuted}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <ScrollViewer Grid.Column="1" Margin="10,0" VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="CompareMiddle"/>
+                        </ScrollViewer>
+                        <ListBox Grid.Column="2" x:Name="TextList" ItemsSource="{Binding CompareTexts}" ItemContainerStyle="{StaticResource ListRow}"
+                                 SelectionChanged="TextList_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FlowDirection="RightToLeft" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Sub}" Foreground="{StaticResource Brush.TextMuted}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Library">
+                <DockPanel Margin="4">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBox Style="{StaticResource Search}" Text="{Binding LibrarySearch, UpdateSourceTrigger=PropertyChanged, Delay=200}"/>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="ApplyButton" Content="Apply to item…" Margin="6,0,0,0" Padding="10,3" Visibility="Collapsed" Click="Apply_Click"
+                                    ToolTip="Copy the selected library text into one of this model's items"/>
+                            <Button x:Name="AddButton" Content="+ Add" Margin="6,0,0,0" Padding="10,3" Click="Add_Click"
+                                    ToolTip="A new text in the office library"/>
+                            <Button Content="{Binding SuggestLabel}" Margin="6,0,0,0" Padding="10,3" Click="Suggest_Click"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}" Text="{Binding LibraryHint}"/>
+                    </DockPanel>
+
+                    <DataGrid x:Name="LibraryGrid" ItemsSource="{Binding LibraryRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" GridLinesVisibility="Horizontal"
+                              FrozenColumnCount="1" EnableRowVirtualization="True" SelectionChanged="LibraryGrid_SelectionChanged"
+                              ContextMenuOpening="LibraryGrid_ContextMenuOpening">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                <Setter Property="Background" Value="{Binding Tint}"/>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem x:Name="EditItem" Header="Edit…" Click="Edit_Click"/>
+                                <MenuItem x:Name="DeleteItem" Header="Delete" Click="Delete_Click"/>
+                                <MenuItem x:Name="AcceptItem" Header="Add to the library" Click="Accept_Click"/>
+                                <MenuItem x:Name="DeclineItem" Header="Decline…" Click="Decline_Click"/>
+                            </ContextMenu>
+                        </DataGrid.ContextMenu>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Text" Width="250">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Sub}" Foreground="{StaticResource Brush.TextMuted}" FontSize="11" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <!-- The eleven text columns are added in code, as My Model's. -->
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </Window>

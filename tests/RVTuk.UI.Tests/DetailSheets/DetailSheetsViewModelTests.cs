@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using RVTuk.Core.DetailSheets;
+using RVTuk.Core.Shared.Config;
+using RVTuk.UI.DetailSheets.ViewModels;
+using Xunit;
+
+namespace RVTuk.UI.Tests.DetailSheets
+{
+    /// <summary>The window's Compare and Library tabs, without the window: a real library file in a temp folder.</summary>
+    public class DetailSheetsViewModelTests : IDisposable
+    {
+        // The library folder; its standards file and requests go to DB beside it, inside the temp folder.
+        private readonly string _root = Path.Combine(Path.GetTempPath(), "rvtuk_dsvm_" + Guid.NewGuid().ToString("N"), "Families");
+        private string Db => Path.Combine(AppConfig.DbFolderFor(_root), "RVTukStandards.db");
+
+        public void Dispose()
+        {
+            try { Directory.Delete(Path.GetDirectoryName(_root)!, true); } catch { }
+        }
+
+        private static DetailProject Project() => new DetailProject
+        {
+            Types =
+            {
+                new DetailType { Id = 1, Category = "OST_Windows", Name = "Window : 120", AssemblyCode = "A-WN", Model = "205", Placed = 2, Description = "Old" },
+                new DetailType { Id = 2, Category = "OST_Windows", Name = "Window : 90", AssemblyCode = "A-WN", Placed = 1 },
+            },
+            Keys =
+            {
+                new DetailKey { Id = 10, Category = "OST_Windows", AssemblyCode = "A-WN", Code = "205", Values = { ["desc"] = "Old", ["glazing"] = "4+4" } },
+            },
+        };
+
+        private static DetailText Sliding() => new DetailText
+        {
+            AssemblyCode = "A-WN", Name = "Sliding",
+            Values = { new DetailTextValue { Field = "desc", Value = "Sliding window" }, new DetailTextValue { Field = "hardware", Value = "Handle" } },
+        };
+
+        private DetailSheetsViewModel Vm(bool maintainer) => new DetailSheetsViewModel(Project(), new Dictionary<string, (string, string)>(), null,
+            new DetailLibrary(Db, _root, maintainer, maintainer ? "daniel" : "dana"));
+
+        [Fact]
+        public void Compare_copies_a_field_or_all_of_them_and_counts_what_still_differs() => Sta.Run(() =>
+        {
+            Assert.Null(new DetailLibrary(Db, _root, true, "daniel").Save(Sliding()));
+            var vm = Vm(false);
+            vm.RefreshCompare();
+            vm.CompareOn(vm.CompareRows.Single(r => r.Key != null));
+            Assert.Equal("Sliding", vm.CompareText!.Name);
+            Assert.Equal("3 fields differ", vm.CompareTexts.Single().Sub);
+
+            vm.CopyField(DetailField.All.Single(f => f.Id == "hardware"));
+            Assert.Equal("Handle", vm.CompareKey!.Value("hardware"));
+            Assert.Equal("2 fields differ", vm.CompareTexts.Single().Sub);
+
+            vm.CopyField(null);
+            Assert.Equal("same text", vm.CompareTexts.Single().Sub);
+            Assert.Equal("", vm.CompareKey.Value("glazing"));
+            // Waits for OK like every other edit: the row's fields and the type's Description.
+            Assert.Equal(new[] { "glazing", "hardware" }, vm.Plan.Write.Where(w => w.Id == 10).Select(w => w.Field).OrderBy(f => f));
+            Assert.Contains((1L, "Sliding window"), vm.Plan.Descriptions);
+        });
+
+        [Fact]
+        public void The_chosen_item_stays_through_a_search_and_a_type_given_a_Model_becomes_its_item() => Sta.Run(() =>
+        {
+            var vm = Vm(false);
+            vm.RefreshCompare();
+            vm.CompareOn(vm.CompareRows.Single(r => r.Type != null));
+            vm.CompareSearch = "nothing matches this";
+            Assert.Contains(vm.CompareRows, r => r.Type?.Id == 2);
+            Assert.DoesNotContain(vm.CompareRows, r => r.Key?.Id == 10);
+
+            vm.SetModel(vm.CompareType!, "206");
+            vm.RefreshCompare();
+            Assert.Null(vm.CompareType);
+            Assert.Equal("A-WN 206", vm.CompareKey!.Name);
+        });
+
+        [Fact]
+        public void A_suggestion_reaches_the_maintainer_who_adds_it_and_applies_it_to_an_item() => Sta.Run(() =>
+        {
+            new DetailLibrary(Db, _root, true, "daniel"); // the maintainer's first open makes the requests folder
+            var dana = Vm(false);
+            dana.Project.Keys[0].Values["remarks"] = "Fire rated";
+            Assert.Null(dana.SendText(dana.Project.Keys[0], "Fire window"));
+
+            var daniel = Vm(true);
+            daniel.RefreshLibrary();
+            Assert.Equal(new[] { LibraryRowKind.Requests, LibraryRowKind.Request }, daniel.LibraryRows.Select(r => r.Kind));
+            var request = daniel.LibraryRows[1].Suggestion!;
+            Assert.Equal("A-WN 205", request.From);
+
+            var text = request.Text.Copy();
+            text.Name = "Fire-rated window";
+            Assert.Null(daniel.Accept(request, text));
+            Assert.Equal(new[] { LibraryRowKind.Code, LibraryRowKind.Text }, daniel.LibraryRows.Select(r => r.Kind));
+            Assert.Equal("Fire rated", daniel.LibraryRows[1]["remarks"]);
+
+            var key = daniel.KeysOf("a-wn").Single();
+            key.Values["remarks"] = "";
+            daniel.ApplyText(daniel.LibraryRows[1].Text!, key);
+            Assert.Equal("Fire rated", key.Value("remarks"));
+            Assert.Empty(DetailRules.Differences(key, daniel.LibraryRows[1].Text!));
+        });
+    }
+}
