@@ -36,6 +36,8 @@ namespace RVTuk.UI.DetailSheets.Views
                 ModelGrid.Columns.Add(FieldColumn(f, true));
                 LibraryGrid.Columns.Add(FieldColumn(f, false));
             }
+            // A new line in a cell's text, caught on the grid before the cell's own TextBox sees the key.
+            ModelGrid.PreviewKeyDown += (_, e) => { if (e.OriginalSource is TextBox box) DialogParts.CtrlEnterNewLine(box, e); };
 
             // The window ⌖ Pick reopens comes back where the last one was, on its tab and filter.
             if (vm.Bounds is { } b)
@@ -84,7 +86,6 @@ namespace RVTuk.UI.DetailSheets.Views
                 editing.Setters.Add(new Setter(TextBox.TextWrappingProperty, TextWrapping.Wrap));
                 editing.Setters.Add(new Setter(TextBox.AcceptsReturnProperty, false));
                 editing.Setters.Add(new Setter(FlowDirectionProperty, FlowDirection.RightToLeft));
-                editing.Setters.Add(new EventSetter(PreviewKeyDownEvent, new KeyEventHandler(DialogParts.CtrlEnterNewLine)));
                 column.EditingElementStyle = editing;
             }
             return column;

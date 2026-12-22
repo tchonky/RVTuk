@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -41,7 +42,7 @@ namespace RVTuk.UI.DetailSheets.Views
             return panel;
         }
 
-        /// <summary>Text that wraps; Enter presses the dialog's button. A field's box takes Ctrl+Enter too (<see cref="CtrlEnterNewLine"/>).</summary>
+        /// <summary>Text that wraps; Enter presses the dialog's button. A field's box takes Ctrl+Enter or Shift+Enter too (<see cref="CtrlEnterNewLine"/>).</summary>
         public static TextBox Box(string text, bool rightToLeft) => new TextBox
         {
             Text = text, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false,
@@ -49,17 +50,25 @@ namespace RVTuk.UI.DetailSheets.Views
         };
 
         /// <summary>
-        /// A text field's PreviewKeyDown: Ctrl+Enter starts a new line, as in Revit (Daniel, 2026-12-23), while Enter alone
-        /// still ends the edit or presses OK. The new line is Windows' own, \r\n.
+        /// A text field's PreviewKeyDown: Ctrl+Enter starts a new line, as in Revit (Daniel, 2026-12-23), and so does
+        /// Shift+Enter, while Enter alone still ends the edit or presses OK. The new line is Windows' own, \r\n.
         /// </summary>
         public static void CtrlEnterNewLine(object sender, KeyEventArgs e)
         {
-            if (e.Key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Control) == 0 || sender is not TextBox box) return;
+            var key = e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+            if (key != Key.Enter || sender is not TextBox box || !Held(VkControl) && !Held(VkShift)) return;
             int at = box.SelectionStart;
             box.SelectedText = "\r\n";
             box.Select(at + 2, 0);
             e.Handled = true;
         }
+
+        // Ctrl or Shift, either side, as Windows had them when the key went down, not WPF's Keyboard.Modifiers, which asks
+        // for the left and the right key apart. In Revit a Ctrl+Enter got past the Ctrl-only test of 0530a3c and moved the
+        // grid up a row, which is the grid's Shift+Enter (Daniel, 2026-12-23); why WPF saw it so is not known.
+        private const int VkShift = 0x10, VkControl = 0x11;
+        private static bool Held(int key) => (GetKeyState(key) & 0x8000) != 0;
+        [DllImport("user32.dll")] private static extern short GetKeyState(int key);
 
         public static void Buttons(Window w, StackPanel body, TextBlock error, string ok, Func<string?> check)
         {

@@ -38,8 +38,8 @@ Modal, four tabs. Edits to the model wait for OK; the office library changes at 
 
 - **My Model**: the items by the office assembly code tree (`KK_AssemblyCodes.txt`), every group folded,
   a shade per base category (A blue, E green, M yellow, W brown), filters All / Errors / No Model / No sheet,
-  search, and each item's sheet. Double-click a text to edit (Ctrl+Enter starts a new line, as in Revit; Daniel,
-  2026-12-23; the line break is `\r\n`, not yet checked in Revit's tags and schedules); right-click for Give / Change Model (suggested
+  search, and each item's sheet. Double-click a text to edit (Ctrl+Enter or Shift+Enter starts a new line, as in Revit; Daniel,
+  2026-12-23; Ctrl and Shift are read from Windows, since WPF's `Keyboard.Modifiers` let a Ctrl+Enter through as Shift+Enter in Revit; the line break is `\r\n`, not yet checked in Revit's tags and schedules); right-click for Give / Change Model (suggested
   free Models or a typed one), Make series, Create sheet and Link to sheet. What was selected in Revit opens selected. **⌖ Pick** closes the window for one click
   on a placed item, then the command opens it again where it was, on the same unsaved edits, with that
   item's row selected (Esc, a view Revit can't pick in, or a type with no Assembly Code bring it back as
