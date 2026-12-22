@@ -66,7 +66,7 @@ namespace RVTuk.UI.Tests.Shared
                     [typeof(ImageCropWindow)] = () => new ImageCropWindow(
                         BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[4], 4)),
                     [typeof(FamilyBrowserWindow)] = () => new FamilyBrowserWindow(
-                        new AppConfig { LibraryFolderPath = folder }, null!, null!, null!, null!, null!, null!, null!, null!),
+                        new AppConfig { LibraryFolderPath = Path.Combine(folder, "Families") }, null!, null!, null!, null!, null!, null!, null!, null!),
                     [typeof(MaterialBrowserWindow)] = () => new MaterialBrowserWindow(new MaterialBrowserViewModel(
                         new MaterialRecord[0], new FillPatternInfo[0], new LinePatternInfo[0], new LineStyleInfo[0], null, false, null)),
                     [typeof(MaterialLegendWindow)] = () => new MaterialLegendWindow(new LegendMaterial[0], new LegendSettings()),

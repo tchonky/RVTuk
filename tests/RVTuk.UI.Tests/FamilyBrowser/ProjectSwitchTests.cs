@@ -22,7 +22,8 @@ public class ProjectSwitchTests : IDisposable
 
     public ProjectSwitchTests()
     {
-        _config = new AppConfig { LibraryFolderPath = _root };
+        // The library inside the test's own folder, so DB beside it is the test's too.
+        _config = new AppConfig { LibraryFolderPath = Path.Combine(_root, "Families") };
         Directory.CreateDirectory(Path.GetDirectoryName(_config.DatabasePath)!);
         using var index = new IndexRepository(_config.DatabasePath);
         long id = index.InsertFamily(@"Doors\Door.rfa", "Door.rfa");
