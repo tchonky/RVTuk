@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace RVTuk.Core.DetailSheets
+{
+    /// <summary>
+    /// The texts a detail sheet lists, each an instance shared parameter of the office file that a
+    /// key schedule drives. Empty ones are allowed and left off the sheet.
+    /// </summary>
+    public sealed class DetailField
+    {
+        public DetailField(string id, string hebrew, string english, string parameter)
+        {
+            Id = id; Hebrew = hebrew; English = english; Parameter = parameter;
+        }
+
+        public string Id { get; }
+        public string Hebrew { get; }
+        public string English { get; }
+        /// <summary>The shared parameter's name in the office file.</summary>
+        public string Parameter { get; }
+
+        // ponytail: the parameter names are a guess until Daniel names them as the office file has them.
+        public static readonly IReadOnlyList<DetailField> All = new[]
+        {
+            new DetailField("desc", "תיאור", "Description", "KK_Description"),
+            new DetailField("series", "סדרה", "Series", "KK_Series"),
+            new DetailField("opening", "פתיחה", "Opening", "KK_Opening"),
+            new DetailField("wing", "כנף", "Wing", "KK_Wing"),
+            new DetailField("frame", "משקוף", "Frame", "KK_Frame"),
+            new DetailField("finish", "גמר", "Finish", "Finishing"),
+            new DetailField("colour", "גוון", "Colour", "Color"),
+            new DetailField("hardware", "פרזול", "Hardware", "KK_Hardware"),
+            new DetailField("glazing", "זיגוג", "Glazing", "KK_Glazing"),
+            new DetailField("details", "פרטים", "Details", "KK_Details"),
+            new DetailField("remarks", "הערות", "Remarks", "KK_Remarks"),
+        };
+    }
+
+    /// <summary>A Revit type of one of the detail categories that has an Assembly Code.</summary>
+    public sealed class DetailType
+    {
+        public long Id { get; set; }
+        /// <summary>The Revit category's name, e.g. Windows: one key schedule each.</summary>
+        public string Category { get; set; } = "";
+        /// <summary>Family : type.</summary>
+        public string Name { get; set; } = "";
+        public string AssemblyCode { get; set; } = "";
+        /// <summary>The type's Model as typed; it counts only when <see cref="DetailRules.IsModel"/>.</summary>
+        public string Model { get; set; } = "";
+        /// <summary>How many instances of it are placed.</summary>
+        public int Placed { get; set; }
+    }
+
+    /// <summary>
+    /// A key row: one item (A-WN 205) or one series (A-WN 1XX), with the texts every instance of its
+    /// types shows. Which types it drives is never stored: it is worked out from their Assembly Code
+    /// and Model each time (<see cref="DetailRules.KeyFor"/>).
+    /// </summary>
+    public sealed class DetailKey
+    {
+        /// <summary>The key row's element id; 0 for a row OK has still to make.</summary>
+        public long Id { get; set; }
+        public string Category { get; set; } = "";
+        public string AssemblyCode { get; set; } = "";
+        /// <summary>205, or 1XX for a series.</summary>
+        public string Code { get; set; } = "";
+        /// <summary>By <see cref="DetailField.Id"/>; a missing field is empty.</summary>
+        public Dictionary<string, string> Values { get; set; } = new Dictionary<string, string>();
+
+        public string Name => AssemblyCode + " " + Code;
+        public bool IsSeries => Code.IndexOf('X') >= 0;
+        public string Value(string field) => Values.TryGetValue(field, out var v) ? (v ?? "").Trim() : "";
+        public bool HasText => DetailField.All.Any(f => Value(f.Id).Length > 0);
+
+        public DetailKey Copy() => new DetailKey
+        {
+            Id = Id, Category = Category, AssemblyCode = AssemblyCode, Code = Code,
+            Values = new Dictionary<string, string>(Values),
+        };
+
+        /// <summary>
+        /// A key row's name read back as Assembly Code and code: "A-WN 205" or "A-WN 1XX". Null for a
+        /// row of any other name, which the tool leaves alone.
+        /// </summary>
+        public static (string AssemblyCode, string Code)? ParseName(string name)
+        {
+            var n = (name ?? "").Trim();
+            int i = n.LastIndexOf(' ');
+            if (i <= 0) return null;
+            var code = n.Substring(i + 1);
+            bool ok = DetailRules.IsModel(code)
+                      || (code.Length >= 2 && code.Length <= 3 && char.IsDigit(code[0]) && code.Substring(1).All(c => c == 'X'));
+            return ok ? (n.Substring(0, i).Trim(), code) : ((string, string)?)null;
+        }
+    }
+
+    /// <summary>The project as the window shows and edits it.</summary>
+    public sealed class DetailProject
+    {
+        public List<DetailType> Types { get; set; } = new List<DetailType>();
+        public List<DetailKey> Keys { get; set; } = new List<DetailKey>();
+
+        public DetailProject Copy() => new DetailProject
+        {
+            Types = Types.Select(t => new DetailType
+            {
+                Id = t.Id, Category = t.Category, Name = t.Name, AssemblyCode = t.AssemblyCode, Model = t.Model, Placed = t.Placed,
+            }).ToList(),
+            Keys = Keys.Select(k => k.Copy()).ToList(),
+        };
+    }
+}

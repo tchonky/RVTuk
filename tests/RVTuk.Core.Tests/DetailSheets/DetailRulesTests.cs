@@ -1,0 +1,142 @@
+using System.Collections.Generic;
+using System.Linq;
+using RVTuk.Core.DetailSheets;
+using Xunit;
+
+namespace RVTuk.Core.Tests.DetailSheets;
+
+public class DetailRulesTests
+{
+    private static DetailType T(long id, string ac, string m) => new() { Id = id, Category = "Windows", Name = "T" + id, AssemblyCode = ac, Model = m };
+    private static DetailKey K(long id, string ac, string code, string desc = "") =>
+        new() { Id = id, Category = "Windows", AssemblyCode = ac, Code = code, Values = new Dictionary<string, string> { ["desc"] = desc } };
+
+    // The mock's A-WN: series 1XX (101, 102, 102 again, 103), 205 on its own.
+    private static DetailProject Windows() => new()
+    {
+        Types = { T(1, "A-WN", "101"), T(2, "A-WN", "102"), T(3, "A-WN", "102"), T(4, "A-WN", "103"), T(5, "A-WN", "205"), T(6, "A-WN", "") },
+        Keys = { K(10, "A-WN", "1XX", "DK"), K(11, "A-WN", "205", "Slide") },
+    };
+
+    [Fact]
+    public void TheLaterOfTwoTypesWithOneModelIsTheDuplicate()
+    {
+        var p = Windows();
+        Assert.Null(DetailRules.DuplicateOf(p, p.Types[1]));
+        Assert.Same(p.Types[1], DetailRules.DuplicateOf(p, p.Types[2]));
+    }
+
+    [Fact]
+    public void AnOwnItemInsideASeriesHundredClashes()
+    {
+        var p = Windows();
+        p.Keys.Add(K(12, "A-WN", "152"));
+        Assert.Equal("A-WN 1XX", DetailRules.ClashWith(p, p.Keys[2])!.Name);
+        Assert.Null(DetailRules.ClashWith(p, p.Keys[1]));
+
+        var small = new DetailProject { Keys = { K(1, "E-SI", "5X"), K(2, "E-SI", "52") } };
+        Assert.Same(small.Keys[0], DetailRules.ClashWith(small, small.Keys[1]));
+    }
+
+    [Fact]
+    public void ATypeTakesItsSeriesRowElseItsOwn()
+    {
+        var p = Windows();
+        Assert.Equal("A-WN 1XX", DetailRules.KeyFor(p, p.Types[0])!.Name);
+        Assert.Equal("A-WN 205", DetailRules.KeyFor(p, p.Types[4])!.Name);
+        Assert.Null(DetailRules.KeyFor(p, p.Types[5]));
+        Assert.Equal(4, DetailRules.Members(p, p.Keys[0]).Count);
+    }
+
+    [Fact]
+    public void FreeModelsOfferANewHundredFirstThenTheNextInEachHundred()
+    {
+        var p = Windows();
+        var free = DetailRules.FreeModels(p, "A-WN");
+        Assert.Equal(new[] { "301", "104", "201" }, free.Select(f => f.Model));
+        Assert.Contains("1XX", free[1].Note);
+
+        var small = new DetailProject { Types = { T(1, "E-SI", "52") }, Keys = { K(1, "E-SI", "52") } };
+        Assert.Equal(new[] { "11", "51" }, DetailRules.FreeModels(small, "E-SI").Select(f => f.Model));
+        Assert.Equal("101", DetailRules.FreeModels(new DetailProject(), "W-CT").Single().Model);
+    }
+
+    [Fact]
+    public void ATypedModelThatExistsOrIsNotDigitsIsRefused()
+    {
+        var p = Windows();
+        Assert.Equal("A-WN 102 already exists: T2.", DetailRules.ModelProblem(p, p.Types[0], "102"));
+        Assert.NotNull(DetailRules.ModelProblem(p, p.Types[0], "7"));
+        Assert.NotNull(DetailRules.ModelProblem(p, p.Types[0], "1a2"));
+        Assert.Null(DetailRules.ModelProblem(p, p.Types[0], "150"));
+    }
+
+    [Fact]
+    public void ASoleItemChangingModelRenamesItsRowSoTheInstancesStay()
+    {
+        var p = Windows();
+        var k = DetailRules.SetModel(p, p.Types[4], "301");
+        Assert.Equal(11, k!.Id);
+        Assert.Equal("A-WN 301", k.Name);
+        Assert.Equal("Slide", k.Value("desc"));
+    }
+
+    [Fact]
+    public void AModelInsideASeriesHundredJoinsItAndAnEmptiedRowGoes()
+    {
+        var p = Windows();
+        Assert.Same(p.Keys[0], DetailRules.SetModel(p, p.Types[4], "150"));
+        Assert.DoesNotContain(p.Keys, k => k.Id == 11);
+    }
+
+    [Fact]
+    public void LeavingASeriesMakesANewRowWithTheSeriesText()
+    {
+        var p = Windows();
+        var k = DetailRules.SetModel(p, p.Types[0], "301")!;
+        Assert.Equal(0, k.Id);
+        Assert.Equal("DK", k.Value("desc"));
+        Assert.Equal(3, DetailRules.Members(p, p.Keys[0]).Count);
+    }
+
+    [Fact]
+    public void MakingASeriesRenamesTheFirstOwnRowAndDropsTheOthers()
+    {
+        var p = new DetailProject
+        {
+            Types = { T(1, "M-AD", "301"), T(2, "M-AD", "302") },
+            Keys = { K(20, "M-AD", "301", "a"), K(21, "M-AD", "302", "b") },
+        };
+        var s = DetailRules.MakeSeries(p, "M-AD", "302", new Dictionary<string, string> { ["desc"] = "b" });
+        Assert.Equal(20, s.Id);
+        Assert.Equal("M-AD 3XX", s.Name);
+        Assert.Equal("b", s.Value("desc"));
+        Assert.Single(p.Keys);
+        Assert.Equal(2, DetailRules.Members(p, s).Count);
+    }
+
+    [Fact]
+    public void AnUntouchedProjectPlansNothingAndARenameIsNotADeletion()
+    {
+        var before = Windows();
+        Assert.False(DetailPlan.Between(before, before.Copy()).ChangesRows);
+
+        var now = before.Copy();
+        DetailRules.SetModel(now, now.Types[4], "301");
+        var plan = DetailPlan.Between(before, now);
+        Assert.Equal(new[] { (11L, "A-WN 301") }, plan.Rename);
+        Assert.Empty(plan.Create);
+        Assert.Empty(plan.Delete);
+        Assert.Equal(new[] { (5L, "301") }, plan.Models);
+        Assert.Contains((5L, "Windows", "A-WN 301"), plan.Keys);
+    }
+
+    [Fact]
+    public void OnlyItemAndSeriesNamesAreRead()
+    {
+        Assert.Equal(("A-WN", "1XX"), DetailKey.ParseName("A-WN 1XX"));
+        Assert.Equal(("E-SI", "52"), DetailKey.ParseName(" E-SI 52 "));
+        Assert.Null(DetailKey.ParseName("Kitchen cabinets"));
+        Assert.Null(DetailKey.ParseName("A-WN 1X2"));
+    }
+}

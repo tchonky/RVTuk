@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace RVTuk.Core.DetailSheets
+{
+    /// <summary>A Model the window offers, and why.</summary>
+    public sealed class FreeModel
+    {
+        public string Model { get; set; } = "";
+        public string Note { get; set; } = "";
+    }
+
+    /// <summary>
+    /// The rules of items and series, as settled on the mock (2026-12-22): an item is the types of one
+    /// Assembly Code + Model; a series (1XX) is one key row for a whole hundred (a ten for two-digit
+    /// Models), its items differing only in size. Two types of one Assembly Code + Model are an error,
+    /// and so is an item of its own inside a series' hundred.
+    /// </summary>
+    public static class DetailRules
+    {
+        /// <summary>A Model is two or three digits (Daniel: not enforced to two, three at most).</summary>
+        public static bool IsModel(string? m) => m != null && m.Length >= 2 && m.Length <= 3 && m.All(c => c >= '0' && c <= '9');
+
+        /// <summary>The series a Model would belong to: 152 → 1XX, 52 → 5X.</summary>
+        public static string SeriesCode(string model) => model[0] + new string('X', model.Length - 1);
+
+        public static DetailKey? Series(DetailProject p, string ac, string model) =>
+            p.Keys.FirstOrDefault(k => k.AssemblyCode == ac && k.IsSeries && k.Code == SeriesCode(model));
+
+        /// <summary>The key row a type's instances take: its series when there is one, else its own; null without a Model.</summary>
+        public static DetailKey? KeyFor(DetailProject p, DetailType t)
+        {
+            if (!IsModel(t.Model)) return null;
+            return Series(p, t.AssemblyCode, t.Model)
+                   ?? p.Keys.FirstOrDefault(k => k.AssemblyCode == t.AssemblyCode && k.Code == t.Model);
+        }
+
+        public static List<DetailType> Members(DetailProject p, DetailKey k) =>
+            p.Types.Where(t => KeyFor(p, t) == k).OrderBy(t => t.Model, StringComparer.Ordinal).ThenBy(t => t.Id).ToList();
+
+        /// <summary>The earlier type of the same Assembly Code + Model, when this one is the later copy.</summary>
+        public static DetailType? DuplicateOf(DetailProject p, DetailType t) =>
+            !IsModel(t.Model) ? null
+            : p.Types.Where(x => x != t && x.AssemblyCode == t.AssemblyCode && x.Model == t.Model && x.Id < t.Id).OrderBy(x => x.Id).FirstOrDefault();
+
+        /// <summary>An item of its own inside a series' hundred: 205 while 2XX exists.</summary>
+        public static DetailKey? ClashWith(DetailProject p, DetailKey k) => k.IsSeries ? null : Series(p, k.AssemblyCode, k.Code);
+
+        /// <summary>One Assembly Code in two categories would be two key rows of one name with two texts.</summary>
+        public static bool InTwoCategories(DetailProject p, string ac) =>
+            p.Types.Where(t => t.AssemblyCode == ac).Select(t => t.Category).Distinct().Skip(1).Any();
+
+        /// <summary>
+        /// Free Models for a type of this code: a new hundred first (a type with no Model is taken for a
+        /// different family, Daniel), then the next free one in each hundred in use. Its own Model counts as used.
+        /// </summary>
+        public static List<FreeModel> FreeModels(DetailProject p, string ac)
+        {
+            var used = new HashSet<string>(p.Types.Where(t => t.AssemblyCode == ac && IsModel(t.Model)).Select(t => t.Model));
+            var codes = used.Concat(p.Keys.Where(k => k.AssemblyCode == ac).Select(k => k.Code)).ToList();
+            int len = codes.Count > 0 && codes.All(c => c.Length == 2) ? 2 : 3;
+            var digits = codes.Where(c => c.Length == len).Select(c => c[0]).Distinct().OrderBy(c => c).ToList();
+            var result = new List<FreeModel>();
+            foreach (var d in digits)
+            {
+                var m = FreeIn(used, d, len);
+                if (m == null) continue;
+                var s = Series(p, ac, m);
+                result.Add(new FreeModel
+                {
+                    Model = m,
+                    Note = s != null ? $"joins series {s.Name}: its text"
+                        : "beside " + string.Join(", ", used.Where(x => x.Length == len && x[0] == d).OrderBy(x => x, StringComparer.Ordinal)),
+                });
+            }
+            var next = "123456789".FirstOrDefault(c => !digits.Contains(c));
+            if (next != default)
+                result.Insert(0, new FreeModel
+                {
+                    Model = next + new string('0', len - 2) + "1",
+                    Note = digits.Count > 0 ? $"a different family: the next free {(len == 2 ? "ten" : "hundred")}" : $"the first {ac} item",
+                });
+            return result;
+        }
+
+        /// <summary>The first free Model of a hundred (or ten), never its x00.</summary>
+        public static string? FreeIn(ICollection<string> used, char digit, int len)
+        {
+            for (int n = 1; n < (len == 2 ? 10 : 100); n++)
+            {
+                var m = digit + n.ToString().PadLeft(len - 1, '0');
+                if (!used.Contains(m)) return m;
+            }
+            return null;
+        }
+
+        /// <summary>Why a typed Model cannot be given to the type, or null.</summary>
+        public static string? ModelProblem(DetailProject p, DetailType t, string m)
+        {
+            if (!IsModel(m)) return "A Model is two or three digits.";
+            if (m == t.Model) return $"It is {m} already.";
+            var other = p.Types.FirstOrDefault(x => x != t && x.AssemblyCode == t.AssemblyCode && x.Model == m);
+            return other == null ? null : $"{t.AssemblyCode} {m} already exists: {other.Name}.";
+        }
+
+        /// <summary>
+        /// Gives a type a Model. Inside a series' hundred it joins the series. Otherwise it takes the key row
+        /// of that code, or a new one with the text it had; when it was its row's only type, that row is
+        /// renamed instead, so its instances stay attached. A row left with no type goes.
+        /// </summary>
+        public static DetailKey? SetModel(DetailProject p, DetailType t, string model)
+        {
+            var old = KeyFor(p, t);
+            bool alone = old != null && !old.IsSeries && Members(p, old).Count == 1;
+            t.Model = model;
+            var target = KeyFor(p, t);
+            if (target == null && IsModel(model))
+            {
+                if (alone) old!.Code = model;
+                else p.Keys.Add(target = new DetailKey
+                {
+                    Category = t.Category, AssemblyCode = t.AssemblyCode, Code = model,
+                    Values = old != null ? new Dictionary<string, string>(old.Values) : new Dictionary<string, string>(),
+                });
+            }
+            var now = KeyFor(p, t);
+            if (old != null && old != now && Members(p, old).Count == 0) p.Keys.Remove(old);
+            return now;
+        }
+
+        /// <summary>
+        /// Makes the hundred of <paramref name="model"/> one series with the texts given: its existing
+        /// series row, else the first own row of the hundred renamed, else a new row. The own rows of the
+        /// hundred go, and their types join the series.
+        /// </summary>
+        public static DetailKey MakeSeries(DetailProject p, string ac, string model, Dictionary<string, string> values)
+        {
+            var code = SeriesCode(model);
+            var own = p.Keys.Where(k => k.AssemblyCode == ac && !k.IsSeries && k.Code.Length == model.Length && k.Code[0] == model[0])
+                .OrderBy(k => k.Code, StringComparer.Ordinal).ToList();
+            var series = p.Keys.FirstOrDefault(k => k.AssemblyCode == ac && k.Code == code);
+            if (series == null && own.Count > 0) { series = own[0]; own.RemoveAt(0); series.Code = code; }
+            if (series == null)
+            {
+                var cat = p.Types.FirstOrDefault(t => t.AssemblyCode == ac)?.Category ?? "";
+                p.Keys.Add(series = new DetailKey { Category = cat, AssemblyCode = ac, Code = code });
+            }
+            foreach (var k in own) p.Keys.Remove(k);
+            series.Values = new Dictionary<string, string>(values);
+            return series;
+        }
+    }
+}
