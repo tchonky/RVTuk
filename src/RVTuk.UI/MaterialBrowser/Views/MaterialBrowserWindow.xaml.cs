@@ -6,6 +6,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using RVTuk.Core.MaterialBrowser;
 using RVTuk.UI.MaterialBrowser.ViewModels;
+using RVTuk.Core.Shared.Graphics;
+using RVTuk.UI.Shared.Controls;
 
 namespace RVTuk.UI.MaterialBrowser.Views
 {

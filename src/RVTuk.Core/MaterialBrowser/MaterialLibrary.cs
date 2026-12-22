@@ -5,12 +5,9 @@ using System.Linq;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using RVTuk.Core.FamilyBrowser.Requests;
-
-#if NETFRAMEWORK
-using System.Runtime.Serialization.Json;
-#else
-using System.Text.Json;
-#endif
+using RVTuk.Core.Shared;
+using RVTuk.Core.Shared.Graphics;
+using RVTuk.Core.Shared.Standards;
 
 namespace RVTuk.Core.MaterialBrowser
 {
@@ -120,7 +117,7 @@ namespace RVTuk.Core.MaterialBrowser
             if (!IsAdmin || _db == null) throw new InvalidOperationException("Only the library's maintainer can change it.");
             var entry = ToLibrary(record);
             Directory.CreateDirectory(Path.GetDirectoryName(_db)!);
-            using (var c = MaterialLineStyleStore.Open(_db, SqliteOpenMode.ReadWriteCreate))
+            using (var c = StandardsDatabase.Open(_db, SqliteOpenMode.ReadWriteCreate))
             {
                 Exec(c, "PRAGMA busy_timeout=5000;");
                 Exec(c, Create);
@@ -139,7 +136,7 @@ namespace RVTuk.Core.MaterialBrowser
         public void Delete(string name)
         {
             if (!IsAdmin || _db == null) throw new InvalidOperationException("Only the library's maintainer can change it.");
-            using (var c = MaterialLineStyleStore.Open(_db, SqliteOpenMode.ReadWrite))
+            using (var c = StandardsDatabase.Open(_db, SqliteOpenMode.ReadWrite))
             {
                 Exec(c, "PRAGMA busy_timeout=5000;");
                 using var cmd = c.CreateCommand();
@@ -286,7 +283,7 @@ namespace RVTuk.Core.MaterialBrowser
             if (_db == null || !File.Exists(_db)) return result;
             try
             {
-                using var c = MaterialLineStyleStore.Open(_db, SqliteOpenMode.ReadOnly);
+                using var c = StandardsDatabase.Open(_db, SqliteOpenMode.ReadOnly);
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = "SELECT Json FROM MaterialLibrary";
                 using var r = cmd.ExecuteReader();
@@ -326,31 +323,6 @@ namespace RVTuk.Core.MaterialBrowser
             using var cmd = c.CreateCommand();
             cmd.CommandText = sql;
             cmd.ExecuteNonQuery();
-        }
-    }
-
-    /// <summary>JSON both frameworks read and write alike (DataContractJsonSerializer on net48).</summary>
-    internal static class Json
-    {
-        public static string Write<T>(T value)
-        {
-#if NETFRAMEWORK
-            using var ms = new MemoryStream();
-            new DataContractJsonSerializer(typeof(T)).WriteObject(ms, value);
-            return Encoding.UTF8.GetString(ms.ToArray());
-#else
-            return JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true });
-#endif
-        }
-
-        public static T? Read<T>(string json) where T : class
-        {
-#if NETFRAMEWORK
-            using var ms = new MemoryStream(Encoding.UTF8.GetBytes(json));
-            return (T?)new DataContractJsonSerializer(typeof(T)).ReadObject(ms);
-#else
-            return JsonSerializer.Deserialize<T>(json);
-#endif
         }
     }
 }

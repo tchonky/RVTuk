@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace RVTuk.Core.MaterialBrowser
+namespace RVTuk.Core.Shared.Graphics
 {
     /// <summary>
     /// Turns a fill pattern's grids into the line segments that show it inside a square, for the

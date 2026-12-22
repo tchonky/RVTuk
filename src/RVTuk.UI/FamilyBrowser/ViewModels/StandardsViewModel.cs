@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Windows.Input;
 using RVTuk.Core.FamilyBrowser.Standards;
+using RVTuk.Core.Shared.Standards;
 using RVTuk.UI.Shared.ViewModels;
 
 namespace RVTuk.UI.FamilyBrowser.ViewModels
@@ -139,8 +140,8 @@ namespace RVTuk.UI.FamilyBrowser.ViewModels
             _groups = groups;
             _categories = categories;
             _onChanged = onChanged;
-            SharedParameterFile = Core.FamilyBrowser.Standards.SharedParameterFile.OfficePath;
-            try { _file = Core.FamilyBrowser.Standards.SharedParameterFile.Read(SharedParameterFile); }
+            SharedParameterFile = Core.Shared.Standards.SharedParameterFile.OfficePath;
+            try { _file = Core.Shared.Standards.SharedParameterFile.Read(SharedParameterFile); }
             catch (IOException ex) { Error = ex.Message; }
 
             foreach (var rule in ParameterStandardStore.ReadAll(databasePath))

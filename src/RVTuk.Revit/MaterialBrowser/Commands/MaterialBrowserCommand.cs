@@ -11,6 +11,7 @@ using RVTuk.Core.WallFinishes;
 using RVTuk.Revit.Shared;
 using RVTuk.UI.MaterialBrowser.ViewModels;
 using RVTuk.UI.MaterialBrowser.Views;
+using RVTuk.Core.Shared.Graphics;
 
 namespace RVTuk.Revit.MaterialBrowser.Commands
 {
