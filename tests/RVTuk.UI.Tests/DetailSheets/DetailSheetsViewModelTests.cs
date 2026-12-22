@@ -121,8 +121,8 @@ namespace RVTuk.UI.Tests.DetailSheets
             vm.Filter = "No sheet";
             Assert.Equal(1, vm.NoSheetCount);
             Assert.Contains(vm.Rows, r => r.Key == key);
-            Assert.Contains("Hand made", vm.NumberProblem(key, p.Sheets[0]));
-            Assert.Null(vm.NumberProblem(key, p.Sheets[1]));
+            Assert.Contains("Hand made", vm.NumberProblem(key.Name, p.Sheets[0]));
+            Assert.Null(vm.NumberProblem(key.Name, p.Sheets[1]));
 
             vm.LinkSheet(key, p.Sheets[1]);
             Assert.Equal(0, vm.NoSheetCount);
@@ -151,6 +151,33 @@ namespace RVTuk.UI.Tests.DetailSheets
             Assert.Equal("A-WN 205 (new)", vm.Reveal(new long[] { 1 }).Single().Sheet);
             vm.RefreshSheets();
             Assert.Equal(("A-WN 205", "made on OK"), (vm.SheetRows.Single().Number, vm.SheetRows.Single().Status));
+        });
+
+        [Fact]
+        public void A_series_keeps_one_sheet_names_the_other_and_holds_one_category() => Sta.Run(() =>
+        {
+            var p = Project();
+            p.Types.Add(new DetailType { Id = 3, Category = "OST_Windows", Name = "Window : 60", AssemblyCode = "A-WN", Model = "206", Placed = 1 });
+            p.Keys.Add(new DetailKey { Id = 11, Category = "OST_Windows", AssemblyCode = "A-WN", Code = "206" });
+            p.Sheets.Add(new DetailSheet { Id = 300, Number = "A-WN 205", Name = "a", Tagged = true, Row = 10 });
+            p.Sheets.Add(new DetailSheet { Id = 301, Number = "A-WN 206", Name = "b", Tagged = true, Row = 11 });
+            DetailRules.LinkSheets(p);
+            var vm = NoLibrary(p);
+            var (all, problem) = vm.SeriesOf(vm.Project.Keys);
+            Assert.Null(problem);
+            Assert.Equal("Sheet A-WN 206 is no item's now: delete it in Revit, or link it to another item. The Sheets tab lists it.",
+                vm.SheetsLost(() => vm.MakeSeries(all[0], all)));
+            vm.RefreshSheets();
+            Assert.Equal(new[] { "A-WN 206", "A-WN 2XX" }, vm.SheetRows.Select(r => r.Number));
+            Assert.Equal("not linked: its item is gone", vm.SheetRows[0].Status);
+            Assert.Equal("renumbered on OK, was A-WN 205", vm.SheetRows[1].Status);
+
+            // Another category's item in the hundred: no series of one category could hold it.
+            var q = Project();
+            q.Types.Add(new DetailType { Id = 4, Category = "OST_Doors", Name = "Door : 90", AssemblyCode = "A-WN", Model = "250", Placed = 1 });
+            DetailRules.AddMissingKeys(q);
+            var other = NoLibrary(q);
+            Assert.Contains("another category", other.SeriesOf(new[] { other.Project.Keys[0] }).Problem);
         });
     }
 }

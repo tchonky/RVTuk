@@ -141,7 +141,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
 
         // ── Changing ────────────────────────────────────────────────────────
 
-        public List<FreeModel> FreeModels(DetailType t) => DetailRules.FreeModels(Project, t.AssemblyCode);
+        public List<FreeModel> FreeModels(DetailType t) => DetailRules.FreeModels(Project, t.AssemblyCode, t.Category);
         public string? ModelProblem(DetailType t, string m) => DetailRules.ModelProblem(Project, t, m);
 
         public void SetModel(DetailType t, string m)
@@ -161,6 +161,8 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             var code = DetailRules.SeriesCode(picked[0].Code);
             if (picked.Any(k => DetailRules.SeriesCode(k.Code) != code))
                 return (new List<DetailKey>(), "A series is one whole hundred: select the items of one hundred.");
+            if (Project.Keys.FirstOrDefault(k => k.AssemblyCode == ac && k.Category != picked[0].Category && DetailRules.SeriesCode(k.Code) == code) is { } other)
+                return (new List<DetailKey>(), $"{other.Name} is of another category in the same hundred, and a series is one category's: give it a Model outside {ac} {code} first.");
             var all = Project.Keys.Where(k => k.AssemblyCode == ac && k.Category == picked[0].Category && k.Code.Length == code.Length && k.Code[0] == code[0])
                 .OrderBy(k => k.IsSeries ? 0 : 1).ThenBy(k => k.Code, StringComparer.Ordinal).ToList();
             return (all, null);
@@ -182,7 +184,6 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             var p = new List<string>();
             if (DetailRules.Members(Project, k).Any(t => DetailRules.DuplicateOf(Project, t) != null)) p.Add("duplicate");
             if (DetailRules.ClashWith(Project, k) is { } s) p.Add("inside " + s.Name);
-            if (DetailRules.InTwoCategories(Project, k.AssemblyCode)) p.Add("code in two categories");
             if (!k.HasText) p.Add("no text");
             return string.Join(" · ", p);
         }
@@ -229,7 +230,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             var codes = Project.Types.Select(t => t.AssemblyCode).Concat(Project.Keys.Select(k => k.AssemblyCode)).Distinct()
                 .OrderBy(c => c, Comparer<string>.Create(Core.AssemblyCodeEditor.AssemblyCodeFile.CompareKeys)).ToList();
             var shown = new HashSet<string>();
-            var planned = new HashSet<DetailSheet>(Plan.Sheets.Select(x => x.Sheet));
+            var plan = Plan;
 
             foreach (var ac in codes)
             {
@@ -239,7 +240,8 @@ namespace RVTuk.UI.DetailSheets.ViewModels
                     var members = DetailRules.Members(Project, k);
                     var problems = Problems(k);
                     var sheet = SheetOf(k);
-                    var number = sheet == null ? "" : sheet.Id == 0 ? k.Name + " (new)" : planned.Contains(sheet) ? k.Name : sheet.Number;
+                    var after = sheet == null ? "" : plan.NumberAfter(sheet);
+                    var number = sheet == null ? "" : after + (sheet.Id == 0 ? " (new)" : "") + (plan.Holder(Project, after, sheet) != null ? " (number taken)" : "");
                     if (_filter == "No Model" || _filter == "Errors" && problems.Length == 0 || _filter == "No sheet" && sheet != null) continue;
                     if (!Has(string.Join(" ", new[] { k.Name, number }.Concat(members.Select(t => t.Model + " " + t.Name)).Concat(k.Values.Values)), _search)) continue;
                     bool open = unfoldAll || _open.Contains(k);

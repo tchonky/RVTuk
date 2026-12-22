@@ -130,19 +130,47 @@ public class DetailSheetTests
         var p = Windows(S(100, "A-WN 205", 11), S(200, "A-WN 1XX", -1));
         Assert.Contains("has sheet A-WN 205", DetailRules.SheetProblem(p, p.Keys[1]));
         Assert.Null(DetailRules.SheetProblem(p, p.Keys[0]));
-        Assert.Same(p.Sheets[1], DetailRules.NumberTaken(p, "A-WN 1XX"));
-        Assert.Null(DetailRules.NumberTaken(p, "A-WN 1XX", p.Sheets[1]));
+        var plan = DetailPlan.Between(p, p);
+        Assert.Same(p.Sheets[1], plan.Holder(p, "A-WN 1XX"));
+        Assert.Null(plan.Holder(p, "A-WN 1XX", p.Sheets[1]));
 
         p.Keys.Add(K(12, "A-WN", "152"));
         Assert.Contains("inside the series A-WN 1XX", DetailRules.SheetProblem(p, p.Keys[2]));
+        // The code in another category too (Daniel, 2026-12-23) is no reason to refuse.
         p.Types.Add(new DetailType { Id = 9, Category = "Doors", AssemblyCode = "A-WN", Model = "901" });
-        Assert.Contains("two categories", DetailRules.SheetProblem(p, p.Keys[0]));
+        Assert.Null(DetailRules.SheetProblem(p, p.Keys[0]));
+    }
+
+    [Fact]
+    public void TwoItemsTradeCodesAndTheirSheetsWithThemButANumberHeldElsewhereIsFlagged()
+    {
+        var before = Windows(S(100, "A-WN 205", 11), S(300, "A-WN 207", -1));
+        before.Types.Add(T(6, "A-WN", "206"));
+        before.Keys.Add(K(12, "A-WN", "206"));
+        before.Sheets.Add(S(101, "A-WN 206", 12));
+        DetailRules.LinkSheets(before);
+        var now = before.Copy();
+        DetailRules.SetModel(now, now.Types[2], "208");
+        DetailRules.SetModel(now, now.Types[3], "205");
+        DetailRules.SetModel(now, now.Types[2], "206");
+        var plan = DetailPlan.Between(before, now);
+        Assert.Equal(new[] { (100L, "A-WN 206"), (101L, "A-WN 205") }, plan.Sheets.Select(x => (x.Sheet.Id, x.Key)).OrderBy(x => x.Item1));
+        Assert.Null(plan.Holder(now, "A-WN 206", now.Sheets.Single(s => s.Id == 100)));
+        Assert.Null(plan.Holder(now, "A-WN 205", now.Sheets.Single(s => s.Id == 101)));
+
+        // 206 → 207, which an ordinary sheet has: the window says so before OK.
+        DetailRules.SetModel(now, now.Types[2], "207");
+        plan = DetailPlan.Between(before, now);
+        var mine = now.Sheets.Single(s => s.Id == 100);
+        Assert.Equal("A-WN 207", plan.NumberAfter(mine));
+        Assert.Equal(300, plan.Holder(now, "A-WN 207", mine)!.Id);
     }
 
     [Fact]
     public void ASheetNameLosesWhatRevitRefuses()
     {
         Assert.Equal("חלון ציר A", DetailRules.CleanName("חלון: ציר; [A]"));
+        Assert.Equal("חלון ציר", DetailRules.CleanName("חלון\r\nציר"));
         Assert.NotNull(DetailRules.NameProblem("a:b"));
         Assert.NotNull(DetailRules.NameProblem("  "));
         Assert.Null(DetailRules.NameProblem("חלון ציר"));

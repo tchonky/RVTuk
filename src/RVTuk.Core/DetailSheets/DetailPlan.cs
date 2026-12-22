@@ -69,5 +69,20 @@ namespace RVTuk.Core.DetailSheets
             }
             return plan;
         }
+
+        /// <summary>A sheet's number once OK is done: its item's code when OK makes or renumbers it, else its own.</summary>
+        public string NumberAfter(DetailSheet s)
+        {
+            foreach (var x in Sheets)
+                if (x.Sheet == s && (x.Renumber || s.Id == 0)) return x.Key;
+            return s.Number;
+        }
+
+        /// <summary>
+        /// The other sheet that has this number once OK is done, or null; a sheet made here whose item then went is
+        /// never made. So two items can trade codes, and their sheets with them.
+        /// </summary>
+        public DetailSheet? Holder(DetailProject now, string number, DetailSheet? except = null) =>
+            now.Sheets.FirstOrDefault(s => s != except && (s.Id != 0 || DetailRules.Linked(now, s)) && NumberAfter(s) == number);
     }
 }

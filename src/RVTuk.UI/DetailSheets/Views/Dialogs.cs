@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using RVTuk.Core.DetailSheets;
 using RVTuk.UI.DetailSheets.ViewModels;
 using RVTuk.UI.Shared.Themes;
@@ -40,12 +41,25 @@ namespace RVTuk.UI.DetailSheets.Views
             return panel;
         }
 
-        /// <summary>One line of text that wraps, never a second line of its own: the parameters take no line breaks.</summary>
+        /// <summary>Text that wraps; Enter presses the dialog's button. A field's box takes Ctrl+Enter too (<see cref="CtrlEnterNewLine"/>).</summary>
         public static TextBox Box(string text, bool rightToLeft) => new TextBox
         {
             Text = text, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false,
             FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
         };
+
+        /// <summary>
+        /// A text field's PreviewKeyDown: Ctrl+Enter starts a new line, as in Revit (Daniel, 2026-12-23), while Enter alone
+        /// still ends the edit or presses OK. The new line is Windows' own, \r\n.
+        /// </summary>
+        public static void CtrlEnterNewLine(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter || (Keyboard.Modifiers & ModifierKeys.Control) == 0 || sender is not TextBox box) return;
+            int at = box.SelectionStart;
+            box.SelectedText = "\r\n";
+            box.Select(at + 2, 0);
+            e.Handled = true;
+        }
 
         public static void Buttons(Window w, StackPanel body, TextBlock error, string ok, Func<string?> check)
         {
@@ -150,7 +164,7 @@ namespace RVTuk.UI.DetailSheets.Views
             list.Loaded += (_, __) => list.ScrollIntoView(list.SelectedItem);
             body.Children.Add(list);
             DetailSheet Chosen() => free[Math.Max(0, list.SelectedIndex)];
-            DialogParts.Buttons(w, body, error, "Link", () => vm.NumberProblem(k, Chosen()));
+            DialogParts.Buttons(w, body, error, "Link", () => vm.NumberProblem(k.Name, Chosen()));
             return w.ShowDialog() == true ? Chosen() : null;
         }
     }
@@ -187,6 +201,7 @@ namespace RVTuk.UI.DetailSheets.Views
                 var label = new TextBlock { Text = f.Hebrew + "  " + f.English, VerticalAlignment = VerticalAlignment.Center };
                 var box = boxes[f.Id] = DialogParts.Box(text.Value(f.Id), true);
                 box.Margin = new Thickness(0, 2, 0, 2);
+                box.PreviewKeyDown += DialogParts.CtrlEnterNewLine;
                 Grid.SetRow(label, grid.RowDefinitions.Count - 1);
                 Grid.SetRow(box, grid.RowDefinitions.Count - 1);
                 Grid.SetColumn(box, 1);
@@ -223,7 +238,7 @@ namespace RVTuk.UI.DetailSheets.Views
                     : "It reaches the library's maintainer as a file in DB\\Requests\\Details, to add or decline.");
             var pick = new ComboBox { ItemsSource = keys.Select(k => k.Name + " – " + k.Value("desc")).ToList() };
             var name = DialogParts.Box("", true);
-            pick.SelectionChanged += (_, __) => name.Text = pick.SelectedIndex < 0 ? "" : keys[pick.SelectedIndex].Value("desc");
+            pick.SelectionChanged += (_, __) => name.Text = pick.SelectedIndex < 0 ? "" : DetailRules.OneLine(keys[pick.SelectedIndex].Value("desc"));
             pick.SelectedIndex = Math.Max(0, chosen == null ? 0 : keys.IndexOf(chosen));
             body.Children.Add(DialogParts.Labelled("Project text", pick));
             body.Children.Add(DialogParts.Labelled("Its name in the library", name));

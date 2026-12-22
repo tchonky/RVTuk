@@ -84,6 +84,7 @@ namespace RVTuk.UI.DetailSheets.Views
                 editing.Setters.Add(new Setter(TextBox.TextWrappingProperty, TextWrapping.Wrap));
                 editing.Setters.Add(new Setter(TextBox.AcceptsReturnProperty, false));
                 editing.Setters.Add(new Setter(FlowDirectionProperty, FlowDirection.RightToLeft));
+                editing.Setters.Add(new EventSetter(PreviewKeyDownEvent, new KeyEventHandler(DialogParts.CtrlEnterNewLine)));
                 column.EditingElementStyle = editing;
             }
             return column;
@@ -187,7 +188,7 @@ namespace RVTuk.UI.DetailSheets.Views
         {
             var m = ModelDialog.Ask(this, t, _vm);
             if (m == null) return;
-            _vm.SetModel(t, m);
+            Say(_vm.SheetsLost(() => _vm.SetModel(t, m)));
             _vm.RefreshCompare();
         }
 
@@ -196,33 +197,42 @@ namespace RVTuk.UI.DetailSheets.Views
             var (all, problem) = _vm.SeriesOf(Picked.Where(r => r.Key != null).Select(r => r.Key!).Distinct().ToList());
             if (problem != null) { Say(problem); return; }
             var from = SeriesDialog.Ask(this, all);
-            if (from != null) _vm.MakeSeries(from, all);
+            if (from != null) Say(_vm.SheetsLost(() => _vm.MakeSeries(from, all)));
         }
 
         /// <summary>
         /// Create sheet: for one item or series; several items of one hundred become the series first (Daniel), with the
-        /// text chosen as Make series does. Numbered by the code, made on OK.
+        /// text chosen as Make series does. Numbered by the code, made on OK. Nothing changes until the last dialog says OK.
         /// </summary>
         private void CreateSheet_Click(object sender, RoutedEventArgs e)
         {
             var keys = PickedKeys;
             if (keys.Count == 0) return;
-            var k = keys[0];
-            if (keys.Count > 1)
+            if (keys.Count == 1)
             {
-                var (all, problem) = _vm.SeriesOf(keys);
-                if (problem != null) { Say(problem); return; }
-                var from = SeriesDialog.Ask(this, all);
-                if (from == null) return;
-                k = _vm.MakeSeries(from, all);
-                if (_vm.SheetOf(k) is { } had)
-                {
-                    Say($"{k.Name} is one series now, and takes sheet {had.Number}: it is renumbered {k.Name} on OK.");
-                    return;
-                }
+                var k = keys[0];
+                if ((_vm.SheetProblem(k) ?? _vm.NumberProblem(k.Name, null)) is { } refused) Say(refused);
+                else if (SheetDialog.Ask(this, k, _vm) is { } made) _vm.CreateSheet(k, made.Name, made.TitleBlock);
+                return;
             }
-            if ((_vm.SheetProblem(k) ?? _vm.NumberProblem(k, null)) is { } refused) { Say(refused); return; }
-            if (SheetDialog.Ask(this, k, _vm) is { } made) _vm.CreateSheet(k, made.Name, made.TitleBlock);
+            var (all, problem) = _vm.SeriesOf(keys);
+            if (problem != null) { Say(problem); return; }
+            var from = SeriesDialog.Ask(this, all);
+            if (from == null) return;
+            if (all.Any(k => _vm.SheetOf(k) != null))
+            {
+                // One of them has a sheet: the series keeps it.
+                DetailKey series = null!;
+                var lost = _vm.SheetsLost(() => series = _vm.MakeSeries(from, all));
+                var kept = _vm.SheetOf(series)!;
+                Say($"{series.Name} is one series now, and keeps sheet {kept.Number}{(kept.Number == series.Name ? "" : ", renumbered " + series.Name + " on OK")}."
+                    + (lost == null ? "" : "\n\n" + lost));
+                return;
+            }
+            // The series as it will be, for the sheet's dialog; made only once that dialog says OK.
+            var next = new DetailKey { AssemblyCode = from.AssemblyCode, Code = DetailRules.SeriesCode(all[0].Code), Values = from.Values };
+            if (_vm.NumberProblem(next.Name, null) is { } taken) { Say(taken); return; }
+            if (SheetDialog.Ask(this, next, _vm) is { } sheet) _vm.CreateSheet(_vm.MakeSeries(from, all), sheet.Name, sheet.TitleBlock);
         }
 
         /// <summary>Link to sheet: a sheet of the model that is no item's yet; it takes the item's code on OK.</summary>

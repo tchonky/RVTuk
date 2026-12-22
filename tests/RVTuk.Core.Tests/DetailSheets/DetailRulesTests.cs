@@ -221,7 +221,31 @@ public class DetailReviewTests
             Keys = { new DetailKey { Id = 10, Category = "OST_Windows", AssemblyCode = "A-X", Code = "205" }, new DetailKey { Id = 11, Category = "OST_Doors", AssemblyCode = "A-X", Code = "205" } },
         };
         Assert.Equal("OST_Doors", DetailPlan.Between(p, p.Copy()).Keys.Single(k => k.TypeId == 2).Category);
-        Assert.True(DetailRules.InTwoCategories(p, "A-X"));
+    }
+
+    [Fact]
+    public void AnAssemblyCodeServesSeveralCategoriesWithOneItemPerCodeAndASeriesOfOneCategory()
+    {
+        // Daniel, 2026-12-23: E-CA cabinets as Casework and as Furniture.
+        static DetailType Of(long id, string cat, string m) => new() { Id = id, Category = cat, Name = "T" + id, AssemblyCode = "E-CA", Model = m };
+        var p = new DetailProject
+        {
+            Types = { Of(1, "OST_Casework", "101"), Of(2, "OST_Casework", "102"), Of(3, "OST_Furniture", "205") },
+            Keys = { new DetailKey { Id = 10, Category = "OST_Casework", AssemblyCode = "E-CA", Code = "1XX" },
+                     new DetailKey { Id = 11, Category = "OST_Furniture", AssemblyCode = "E-CA", Code = "205" } },
+        };
+        Assert.Null(DetailRules.ClashWith(p, p.Keys[1]));
+        Assert.Null(DetailRules.ModelProblem(p, p.Types[2], "206"));
+        Assert.Contains("another category", DetailRules.ModelProblem(p, p.Types[2], "103"));
+        Assert.Equal("E-CA 101 already exists: T1.", DetailRules.ModelProblem(p, p.Types[2], "101"));
+        // A Furniture type is offered no Model in the Casework series' hundred, and none a Casework type has.
+        Assert.Equal(new[] { "301", "201" }, DetailRules.FreeModels(p, "E-CA", "OST_Furniture").Select(f => f.Model));
+        Assert.Equal(new[] { "301", "103", "201" }, DetailRules.FreeModels(p, "E-CA", "OST_Casework").Select(f => f.Model));
+
+        // Typed in Revit inside the Casework series' hundred, a Furniture item is inside that series.
+        p.Types.Add(Of(4, "OST_Furniture", "150"));
+        DetailRules.AddMissingKeys(p);
+        Assert.Same(p.Keys[0], DetailRules.ClashWith(p, p.Keys.Single(k => k.Code == "150")));
     }
 
     [Fact]

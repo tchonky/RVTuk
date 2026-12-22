@@ -57,11 +57,25 @@ namespace RVTuk.UI.DetailSheets.ViewModels
         /// <summary>A new sheet's name: the item's Description, as Revit takes it, else its code.</summary>
         public static string NameFor(DetailKey k) => DetailRules.CleanName(k.Value("desc")) is { Length: > 0 } d ? d : k.Name;
 
-        /// <summary>Why this number can't be the item's sheet's, or null.</summary>
-        public string? NumberProblem(DetailKey k, DetailSheet? except) =>
-            DetailRules.NumberTaken(Project, k.Name, except) is { } s
-                ? $"{k.Name} is the number of sheet \"{s.Name}\" already. {(s.Key == null ? "Link that one instead, or renumber it in Revit first." : "Renumber it in Revit first.")}"
+        /// <summary>Why this number can't be a sheet's once OK is done, or null: another sheet has it then.</summary>
+        public string? NumberProblem(string number, DetailSheet? except) =>
+            Plan.Holder(Project, number, except) is { } s
+                ? $"{number} is the number of sheet \"{s.Name}\". {(DetailRules.Linked(Project, s) ? "Renumber it in Revit first." : "Link that one instead, or renumber it in Revit first.")}"
                 : null;
+
+        /// <summary>
+        /// Carries out a change to the items and says which of the model's sheets it left with no item (a series keeps
+        /// one sheet), or null.
+        /// </summary>
+        public string? SheetsLost(Action change)
+        {
+            var had = Project.Sheets.Where(s => s.Id != 0 && DetailRules.Linked(Project, s)).ToList();
+            change();
+            var lost = had.Where(s => !DetailRules.Linked(Project, s)).Select(s => s.Number).ToList();
+            return lost.Count == 0 ? null
+                : $"Sheet{(lost.Count > 1 ? "s" : "")} {string.Join(", ", lost)} {(lost.Count > 1 ? "are" : "is")} no item's now: delete "
+                  + $"{(lost.Count > 1 ? "them" : "it")} in Revit, or link {(lost.Count > 1 ? "them" : "it")} to another item. The Sheets tab lists {(lost.Count > 1 ? "them" : "it")}.";
+        }
 
         /// <summary>The model's sheets an item can be linked to: those of no item, by number.</summary>
         public List<DetailSheet> FreeSheets() =>
@@ -88,29 +102,37 @@ namespace RVTuk.UI.DetailSheets.ViewModels
         public void RefreshSheets()
         {
             SheetRows.Clear();
-            var planned = new HashSet<DetailSheet>(Plan.Sheets.Select(x => x.Sheet));
+            var plan = Plan;
+            var planned = new HashSet<DetailSheet>(plan.Sheets.Select(x => x.Sheet));
             var rows = new List<SheetRow>();
-            foreach (var s in Project.Sheets.Where(s => s.Tagged || DetailRules.Linked(Project, s)))
+            // A sheet made here whose item then went is never made, so it isn't listed.
+            foreach (var s in Project.Sheets.Where(s => DetailRules.Linked(Project, s) || s.Id != 0 && s.Tagged))
             {
                 bool linked = DetailRules.Linked(Project, s);
                 var k = linked ? s.Key! : null;
                 var members = k == null ? new List<DetailType>() : DetailRules.Members(Project, k);
                 int placed = members.Sum(t => t.Placed);
+                var number = plan.NumberAfter(s);
+                var holder = plan.Holder(Project, number, s);
                 var status = new List<string>();
-                if (k == null) status.Add("not linked: its item is gone");
+                if (k == null)
+                    status.Add(Project.Keys.FirstOrDefault(x => x.Id != 0 && x.Id == s.Row) is { } its && SheetOf(its) is { } copy
+                        ? $"not linked: a copy, {its.Name}'s sheet is {plan.NumberAfter(copy)}"
+                        : "not linked: its item is gone");
                 else if (s.Id == 0) status.Add("made on OK");
                 else if (planned.Contains(s)) status.Add(s.Number == k.Name ? "linked on OK" : "renumbered on OK, was " + s.Number);
                 else if (s.Number != k.Name) status.Add("numbered by hand");
+                if (holder != null) status.Add($"sheet \"{holder.Name}\" has this number too: renumber one in Revit");
                 if (k != null && placed == 0) status.Add("nothing placed");
                 rows.Add(new SheetRow(s)
                 {
-                    Number = k != null && (s.Id == 0 || planned.Contains(s)) ? k.Name : s.Number,
+                    Number = number,
                     Name = s.Name,
                     Item = k?.Name ?? "—",
                     Types = string.Join(", ", members.Select(t => k!.IsSeries ? t.Model : t.Name)),
                     Placed = k == null ? "" : placed.ToString(),
                     Status = status.Count == 0 ? "ok" : string.Join(" · ", status),
-                    IsWarning = k == null || placed == 0,
+                    IsWarning = k == null || placed == 0 || holder != null,
                 });
             }
             foreach (var r in rows.OrderBy(r => r.Number, StringComparer.OrdinalIgnoreCase)) SheetRows.Add(r);

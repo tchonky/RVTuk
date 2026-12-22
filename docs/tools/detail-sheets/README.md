@@ -15,7 +15,11 @@ Design: the HTML mock in the Claude project (`/mnt/project-files/detail-sheets/m
   Structural Framing and Walls: the categories the office binds the texts to.
 - A **series** (`A-WN 1XX`) is one text for a whole hundred (a ten for two-digit Models); its items
   differ only in size. An own item inside a series' hundred is an error, and so are two types with one
-  Assembly Code + Model, and one Assembly Code in two categories.
+  Assembly Code + Model.
+- An Assembly Code may be used in several categories (Daniel, 2026-12-23: cabinets as Casework and as
+  Furniture), each in its own key schedule. A code is still one item whatever its category, so free Models
+  count every category's, and a series is one category's: a Model in another category's series' hundred is
+  refused, and Make series refuses a hundred that holds another category's items.
 - The rules live in `RVTuk.Core/DetailSheets/DetailRules.cs`, with tests.
 
 ## Where the texts live
@@ -34,7 +38,8 @@ Modal, four tabs. Edits to the model wait for OK; the office library changes at 
 
 - **My Model**: the items by the office assembly code tree (`KK_AssemblyCodes.txt`), every group folded,
   a shade per base category (A blue, E green, M yellow, W brown), filters All / Errors / No Model / No sheet,
-  search, and each item's sheet. Double-click a text to edit; right-click for Give / Change Model (suggested
+  search, and each item's sheet. Double-click a text to edit (Ctrl+Enter starts a new line, as in Revit; Daniel,
+  2026-12-23; the line break is `\r\n`, not yet checked in Revit's tags and schedules); right-click for Give / Change Model (suggested
   free Models or a typed one), Make series, Create sheet and Link to sheet. What was selected in Revit opens selected. **⌖ Pick** closes the window for one click
   on a placed item, then the command opens it again where it was, on the same unsaved edits, with that
   item's row selected (Esc, a view Revit can't pick in, or a type with no Assembly Code bring it back as
@@ -73,11 +78,18 @@ v1 makes, links and tracks the sheets; the texts' table is drawn on them in v2.
   Model on a sole item; a series made of items, which keeps the sheet of the row it grows from, else the
   first sheet of the rows that go). Never otherwise: a number changed by hand in Revit stays, shown as
   "numbered by hand" (Fable's advice, 2026-12-23).
-- Refused before OK: a second sheet for an item, a sheet for an item inside a series' hundred or whose code is
-  used in two categories, and a number another sheet holds. On OK, a sheet Revit refuses (number taken by a
-  placeholder, sheet borrowed by someone else) is listed and left as it was. Renumbering passes through a
-  temporary number, `RVTuk tmp <id>`, as the rows' renames now do too (`~` is one of the characters Revit
-  refuses in a name).
+- Refused before OK: a second sheet for an item, a sheet for an item inside a series' hundred, and a number
+  another sheet will have once OK is done (`DetailPlan.Holder`, so two items can trade codes). A renumber that
+  Change Model or Make series plans onto a taken number is shown as such (Sheet column, Sheets tab). Several
+  items picked for Create sheet become a series only once the sheet's dialog says OK; a sheet that Make series
+  or Change Model leaves with no item is named in a message (Fable's review, 2026-12-23).
+- On OK, a sheet Revit refuses (a placeholder has its number) is listed and keeps its number. Renumbering passes
+  through a temporary number, `RVTuk tmp <id>`, as the rows' renames now do too (`~` is one of the characters
+  Revit refuses in a name); a sheet that can't have its old number back says which it kept.
+- In a workshared model, an element a colleague is editing (by Revit's local copy of who borrowed what) is listed
+  and left alone, so one borrowed sheet, row, type or instance no longer undoes the whole OK. When Revit undoes
+  it anyway at Commit (a borrow since the last sync, an element changed in the central model), the window says
+  nothing was written.
 - A copied sheet carries the tag: on reading, the one numbered as the item wins, else the oldest, and the
   rest show as not linked. A tag whose row is gone (deleted, and made again by the window) takes the item
   numbered as the sheet, and is written again on OK.
