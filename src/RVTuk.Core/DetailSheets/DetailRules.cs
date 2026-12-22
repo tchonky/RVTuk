@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace RVTuk.Core.DetailSheets
 {
@@ -15,7 +16,9 @@ namespace RVTuk.Core.DetailSheets
     /// The rules of items and series, as settled on the mock (2026-12-22): an item is the types of one
     /// Assembly Code + Model; a series (1XX) is one key row for a whole hundred (a ten for two-digit
     /// Models), its items differing only in size. Two types of one Assembly Code + Model are an error,
-    /// and so is an item of its own inside a series' hundred.
+    /// and so is an item of its own inside a series' hundred. An Assembly Code may be used in several
+    /// categories (Daniel, 2026-12-23), each with its own key schedule: a code (A-WN 205, A-WN 1XX) is still
+    /// one item, and a series is one category's.
     /// </summary>
     public static class DetailRules
     {
@@ -68,18 +71,15 @@ namespace RVTuk.Core.DetailSheets
             !IsModel(t.Model) ? null
             : p.Types.Where(x => x != t && x.AssemblyCode == t.AssemblyCode && x.Model == t.Model && x.Id < t.Id).OrderBy(x => x.Id).FirstOrDefault();
 
-        /// <summary>An item of its own inside a series' hundred: 205 while 2XX exists.</summary>
-        public static DetailKey? ClashWith(DetailProject p, DetailKey k) => k.IsSeries ? null : Series(p, k.AssemblyCode, k.Code, k.Category);
-
-        /// <summary>One Assembly Code in two categories would be two key rows of one name with two texts.</summary>
-        public static bool InTwoCategories(DetailProject p, string ac) =>
-            p.Types.Where(t => t.AssemblyCode == ac).Select(t => t.Category).Distinct().Skip(1).Any();
+        /// <summary>An item of its own inside a series' hundred: 205 while 2XX exists, whichever category's the series is.</summary>
+        public static DetailKey? ClashWith(DetailProject p, DetailKey k) => k.IsSeries ? null : Series(p, k.AssemblyCode, k.Code);
 
         /// <summary>
         /// Free Models for a type of this code: a new hundred first (a type with no Model is taken for a
-        /// different family, Daniel), then the next free one in each hundred in use. Its own Model counts as used.
+        /// different family, Daniel), then the next free one in each hundred in use. Its own Model counts as used,
+        /// and so do the code's Models in every category; a hundred that is another category's series is skipped.
         /// </summary>
-        public static List<FreeModel> FreeModels(DetailProject p, string ac)
+        public static List<FreeModel> FreeModels(DetailProject p, string ac, string? category = null)
         {
             var used = new HashSet<string>(p.Types.Where(t => t.AssemblyCode == ac && IsModel(t.Model)).Select(t => t.Model));
             var codes = used.Concat(p.Keys.Where(k => k.AssemblyCode == ac).Select(k => k.Code)).ToList();
@@ -90,7 +90,8 @@ namespace RVTuk.Core.DetailSheets
             {
                 var m = FreeIn(used, d, len);
                 if (m == null) continue;
-                var s = Series(p, ac, m);
+                var s = (category == null ? null : Series(p, ac, m, category)) ?? Series(p, ac, m);
+                if (s != null && category != null && s.Category != category) continue;
                 result.Add(new FreeModel
                 {
                     Model = m,
@@ -125,7 +126,10 @@ namespace RVTuk.Core.DetailSheets
             if (!IsModel(m)) return "A Model is two or three digits.";
             if (m == t.Model) return $"It is {m} already.";
             var other = p.Types.FirstOrDefault(x => x != t && x.AssemblyCode == t.AssemblyCode && x.Model == m);
-            return other == null ? null : $"{t.AssemblyCode} {m} already exists: {other.Name}.";
+            if (other != null) return $"{t.AssemblyCode} {m} already exists: {other.Name}.";
+            return Series(p, t.AssemblyCode, m, t.Category) == null && Series(p, t.AssemblyCode, m) is { } s
+                ? $"{s.Name} is a series of another category, which this type can't join: give it a Model outside that hundred."
+                : null;
         }
 
         /// <summary>
@@ -143,7 +147,7 @@ namespace RVTuk.Core.DetailSheets
             {
                 // A row of that code with no type left (its types were deleted in Revit): the item brings its own text,
                 // and keeps its own row when it was its only type, so its instances stay attached.
-                if (alone) { p.Keys.Remove(target); old!.Code = model; }
+                if (alone) { TakeSheet(p, target, old!); p.Keys.Remove(target); old!.Code = model; }
                 else if (old != null) target.Values = new Dictionary<string, string>(old.Values);
             }
             else if (target == null && IsModel(model))
@@ -157,7 +161,11 @@ namespace RVTuk.Core.DetailSheets
                 });
             }
             var now = KeyFor(p, t);
-            if (old != null && old != now && Members(p, old).Count == 0) p.Keys.Remove(old);
+            if (old != null && old != now && Members(p, old).Count == 0)
+            {
+                if (now != null) TakeSheet(p, old, now);
+                p.Keys.Remove(old);
+            }
             return now;
         }
 
@@ -175,10 +183,65 @@ namespace RVTuk.Core.DetailSheets
             var series = mine.FirstOrDefault(k => k.Code == code);
             if (series == null && own.Count > 0) { series = own[0]; own.RemoveAt(0); series.Code = code; }
             if (series == null) p.Keys.Add(series = new DetailKey { Category = category, AssemblyCode = ac, Code = code });
-            foreach (var k in own) p.Keys.Remove(k);
+            foreach (var k in own) { TakeSheet(p, k, series); p.Keys.Remove(k); }
             series.Values = new Dictionary<string, string>(values);
             return series;
         }
+
+        // ── Sheets ──────────────────────────────────────────────────────────
+
+        /// <summary>The characters Revit refuses in a name or a sheet number.</summary>
+        public const string Forbidden = "\\:{}[]|;<>?`~";
+
+        /// <summary>The sheet of an item or series, if it has one.</summary>
+        public static DetailSheet? SheetOf(DetailProject p, DetailKey k) => p.Sheets.FirstOrDefault(s => s.Key == k);
+
+        /// <summary>Linked to an item still in the project; a sheet whose row went (it joined a series) is not.</summary>
+        public static bool Linked(DetailProject p, DetailSheet s) => s.Key != null && p.Keys.Contains(s.Key);
+
+        /// <summary>A row that goes hands its sheet to the row its types join, unless that one has a sheet of its own.</summary>
+        private static void TakeSheet(DetailProject p, DetailKey from, DetailKey to)
+        {
+            if (SheetOf(p, to) == null && SheetOf(p, from) is { } s) s.Key = to;
+        }
+
+        /// <summary>
+        /// On reading: each tagged sheet to the key row its tag names. A copied sheet carries the tag too, so a row can
+        /// come back with several: the one numbered as the row wins, else the oldest, and the rest are not linked. A tag
+        /// whose row is gone (deleted, and made again by the window) takes the item numbered as the sheet, if it has no sheet.
+        /// </summary>
+        public static void LinkSheets(DetailProject p)
+        {
+            foreach (var g in p.Sheets.Where(s => s.Tagged && s.Row != 0).GroupBy(s => s.Row))
+                if (p.Keys.FirstOrDefault(k => k.Id == g.Key) is { } key)
+                    g.OrderBy(s => s.Number == key.Name ? 0 : 1).ThenBy(s => s.Id).First().Key = key;
+            foreach (var s in p.Sheets.Where(s => s.Tagged && s.Key == null && p.Keys.All(k => k.Id != s.Row)).OrderBy(s => s.Id))
+                if (p.Keys.FirstOrDefault(k => k.Name == s.Number && SheetOf(p, k) == null) is { } key) s.Key = key;
+        }
+
+        /// <summary>Why an item can't take a sheet now, or null: one sheet each, and its number must be its own.</summary>
+        public static string? SheetProblem(DetailProject p, DetailKey k)
+        {
+            if (SheetOf(p, k) is { } s) return $"{k.Name} has sheet {s.Number} already.";
+            if (ClashWith(p, k) is { } series)
+                return series.Category == k.Category
+                    ? $"{k.Name} is inside the series {series.Name}, which has the sheet for the whole hundred. Make it part of the series (right-click › Make series), or give it a Model outside that hundred."
+                    : $"{k.Name} is inside {series.Name}, a series of another category, which has the sheet for the whole hundred: give it a Model outside that hundred.";
+            return null;
+        }
+
+        /// <summary>Text on one line, its line breaks and runs of spaces made one space.</summary>
+        public static string OneLine(string? text) => Regex.Replace(text ?? "", @"\s+", " ").Trim();
+
+        /// <summary>Text as Revit takes it for a sheet's name: on one line, without the characters it refuses.</summary>
+        public static string CleanName(string text) =>
+            OneLine(new string((text ?? "").Where(c => Forbidden.IndexOf(c) < 0 && (char.IsWhiteSpace(c) || !char.IsControl(c))).ToArray()));
+
+        /// <summary>Why Revit would refuse this sheet name, or null.</summary>
+        public static string? NameProblem(string name) =>
+            name.Trim().Length == 0 ? "A sheet needs a name."
+            : name.Any(c => Forbidden.IndexOf(c) >= 0 || char.IsControl(c)) ? "Revit refuses these in a name: \\ : { } [ ] | ; < > ? ` ~, and line breaks"
+            : null;
 
         /// <summary>The fields whose texts differ between an item and a library text, trimmed as OK writes them. Compare and Apply count with this.</summary>
         public static List<DetailField> Differences(DetailKey k, DetailText l) =>

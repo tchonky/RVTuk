@@ -27,6 +27,8 @@ namespace RVTuk.UI.DetailSheets.ViewModels
         public string Code { get; internal set; } = "";
         public string Sub { get; internal set; } = "";
         public string Types { get; internal set; } = "";
+        /// <summary>An item's sheet, numbered as OK leaves it; empty for none.</summary>
+        public string Sheet { get; internal set; } = "";
         public string Problems { get; internal set; } = "";
         public double Indent { get; internal set; }
         /// <summary>The code cell's indent.</summary>
@@ -56,9 +58,10 @@ namespace RVTuk.UI.DetailSheets.ViewModels
     }
 
     /// <summary>
-    /// The Detail Sheets window: the model's items by the office assembly code tree (My Model), and the office
-    /// library beside them (Compare, Library; <c>DetailSheetsViewModel.Library.cs</c>). The model's changes wait
-    /// for OK, which carries out <see cref="Plan"/> as one undo step; the library's maintainer saves at once.
+    /// The Detail Sheets window: the model's items by the office assembly code tree (My Model), the office
+    /// library beside them (Compare, Library; <c>DetailSheetsViewModel.Library.cs</c>), and their sheets (Sheets;
+    /// <c>DetailSheetsViewModel.Sheets.cs</c>). The model's changes wait for OK, which carries out <see cref="Plan"/>
+    /// as one undo step; the library's maintainer saves at once.
     /// Every group starts folded (Daniel); a search or a filter shows its matches unfolded.
     /// </summary>
     public sealed partial class DetailSheetsViewModel : ViewModelBase
@@ -95,7 +98,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
         public DetailPlan Plan => DetailPlan.Between(_before, Project);
 
         public string Search { get => _search; set { SetProperty(ref _search, value ?? ""); Refresh(); } }
-        /// <summary>All, Errors or No Model.</summary>
+        /// <summary>All, Errors, No Model or No sheet.</summary>
         public string Filter { get => _filter; set { SetProperty(ref _filter, value); Refresh(); } }
 
         public int ErrorCount => Project.Keys.Count(k => Problems(k).Length > 0) + Project.Types.Count(t => !DetailRules.IsModel(t.Model));
@@ -105,7 +108,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             get
             {
                 var p = Plan;
-                int n = p.Create.Count + p.Rename.Count + p.Delete.Count + p.Models.Count + p.Write.Select(w => w.Id).Distinct().Count();
+                int n = p.Create.Count + p.Rename.Count + p.Delete.Count + p.Models.Count + p.Write.Select(w => w.Id).Distinct().Count() + p.Sheets.Count;
                 return n == 0 ? "" : $"{n} change{(n > 1 ? "s" : "")} to apply";
             }
         }
@@ -138,7 +141,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
 
         // ── Changing ────────────────────────────────────────────────────────
 
-        public List<FreeModel> FreeModels(DetailType t) => DetailRules.FreeModels(Project, t.AssemblyCode);
+        public List<FreeModel> FreeModels(DetailType t) => DetailRules.FreeModels(Project, t.AssemblyCode, t.Category);
         public string? ModelProblem(DetailType t, string m) => DetailRules.ModelProblem(Project, t, m);
 
         public void SetModel(DetailType t, string m)
@@ -158,17 +161,22 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             var code = DetailRules.SeriesCode(picked[0].Code);
             if (picked.Any(k => DetailRules.SeriesCode(k.Code) != code))
                 return (new List<DetailKey>(), "A series is one whole hundred: select the items of one hundred.");
+            if (Project.Keys.FirstOrDefault(k => k.AssemblyCode == ac && k.Category != picked[0].Category && DetailRules.SeriesCode(k.Code) == code) is { } other)
+                return (new List<DetailKey>(), other.IsSeries
+                    ? $"{other.Name} is a series of another category, and a series is one category's: give these items Models outside that hundred."
+                    : $"{other.Name}, of another category, is in the same hundred, and a series is one category's: give it a Model outside {ac} {code} first.");
             var all = Project.Keys.Where(k => k.AssemblyCode == ac && k.Category == picked[0].Category && k.Code.Length == code.Length && k.Code[0] == code[0])
                 .OrderBy(k => k.IsSeries ? 0 : 1).ThenBy(k => k.Code, StringComparer.Ordinal).ToList();
             return (all, null);
         }
 
-        public void MakeSeries(DetailKey textFrom, IReadOnlyList<DetailKey> all)
+        public DetailKey MakeSeries(DetailKey textFrom, IReadOnlyList<DetailKey> all)
         {
             var model = all[0].Code.Replace('X', '1');
             var s = DetailRules.MakeSeries(Project, textFrom.AssemblyCode, model, new Dictionary<string, string>(textFrom.Values), textFrom.Category);
             _open.Add(s);
             Refresh();
+            return s;
         }
 
         // ── The table ───────────────────────────────────────────────────────
@@ -178,7 +186,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             var p = new List<string>();
             if (DetailRules.Members(Project, k).Any(t => DetailRules.DuplicateOf(Project, t) != null)) p.Add("duplicate");
             if (DetailRules.ClashWith(Project, k) is { } s) p.Add("inside " + s.Name);
-            if (DetailRules.InTwoCategories(Project, k.AssemblyCode)) p.Add("code in two categories");
+            if (Project.Keys.Any(o => o.Category != k.Category && o.Name == k.Name)) p.Add("code in another category too");
             if (!k.HasText) p.Add("no text");
             return string.Join(" · ", p);
         }
@@ -225,6 +233,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             var codes = Project.Types.Select(t => t.AssemblyCode).Concat(Project.Keys.Select(k => k.AssemblyCode)).Distinct()
                 .OrderBy(c => c, Comparer<string>.Create(Core.AssemblyCodeEditor.AssemblyCodeFile.CompareKeys)).ToList();
             var shown = new HashSet<string>();
+            var plan = Plan;
 
             foreach (var ac in codes)
             {
@@ -233,13 +242,16 @@ namespace RVTuk.UI.DetailSheets.ViewModels
                 {
                     var members = DetailRules.Members(Project, k);
                     var problems = Problems(k);
-                    if (_filter == "No Model" || _filter == "Errors" && problems.Length == 0) continue;
-                    if (!Has(string.Join(" ", new[] { k.Name }.Concat(members.Select(t => t.Model + " " + t.Name)).Concat(k.Values.Values)), _search)) continue;
+                    var sheet = SheetOf(k);
+                    var after = sheet == null ? "" : plan.NumberAfter(sheet);
+                    var number = sheet == null ? "" : after + (sheet.Id == 0 ? " (new)" : "") + (plan.Holder(Project, after, sheet) != null ? " (number taken)" : "");
+                    if (_filter == "No Model" || _filter == "Errors" && problems.Length == 0 || _filter == "No sheet" && sheet != null) continue;
+                    if (!Has(string.Join(" ", new[] { k.Name, number }.Concat(members.Select(t => t.Model + " " + t.Name)).Concat(k.Values.Values)), _search)) continue;
                     bool open = unfoldAll || _open.Contains(k);
                     int placed = members.Sum(t => t.Placed);
                     rows.Add(new DetailRow(this, DetailRowKind.Key)
                     {
-                        Key = k, Code = k.Name, Problems = problems, Indent = 2,
+                        Key = k, Code = k.Name, Problems = problems, Indent = 2, Sheet = number,
                         Sub = k.IsSeries ? $"{members.Count} items" : "",
                         Fold = k.IsSeries ? (open ? "▾" : "▸") : "",
                         Types = (k.IsSeries ? $"{members.Count} types" : string.Join(", ", members.Select(t => t.Name))) + $"  ×{placed}",
@@ -257,7 +269,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
                 }
                 foreach (var t in bare[ac])
                     {
-                        if (!Has(t.AssemblyCode + " " + t.Name, _search)) continue;
+                        if (_filter == "No sheet" || !Has(t.AssemblyCode + " " + t.Name, _search)) continue;
                         rows.Add(new DetailRow(this, DetailRowKind.NoModel)
                         {
                             Type = t, Code = ac + " ?", Indent = 2, Types = t.Name + "  ×" + t.Placed, Problems = "no Model",
@@ -286,6 +298,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             }
             OnPropertyChanged(nameof(ErrorCount));
             OnPropertyChanged(nameof(NoModelCount));
+            OnPropertyChanged(nameof(NoSheetCount));
             OnPropertyChanged(nameof(ChangesLabel));
         }
     }

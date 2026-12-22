@@ -107,5 +107,83 @@ namespace RVTuk.UI.Tests.DetailSheets
             Assert.Equal("Fire rated", key.Value("remarks"));
             Assert.Empty(DetailRules.Differences(key, daniel.LibraryRows[1].Text!));
         });
+
+        private static DetailSheetsViewModel NoLibrary(DetailProject p) => new DetailSheetsViewModel(p, new Dictionary<string, (string, string)>(), null);
+
+        [Fact]
+        public void A_sheet_linked_here_takes_its_items_number_on_OK_unless_another_sheet_holds_it() => Sta.Run(() =>
+        {
+            var p = Project();
+            p.Sheets.Add(new DetailSheet { Id = 300, Number = "DT-12", Name = "Old details" });
+            p.Sheets.Add(new DetailSheet { Id = 301, Number = "A-WN 205", Name = "Hand made" });
+            var vm = NoLibrary(p);
+            var key = vm.Project.Keys[0];
+            vm.Filter = "No sheet";
+            Assert.Equal(1, vm.NoSheetCount);
+            Assert.Contains(vm.Rows, r => r.Key == key);
+            Assert.Contains("Hand made", vm.NumberProblem(key.Name, p.Sheets[0]));
+            Assert.Null(vm.NumberProblem(key.Name, p.Sheets[1]));
+
+            vm.LinkSheet(key, p.Sheets[1]);
+            Assert.Equal(0, vm.NoSheetCount);
+            Assert.Empty(vm.Rows);
+            vm.Filter = "All";
+            Assert.Equal("A-WN 205", vm.Reveal(new long[] { 1 }).Single().Sheet);
+            vm.RefreshSheets();
+            Assert.Equal("linked on OK", vm.SheetRows.Single().Status);
+            Assert.Equal("1 change to apply", vm.ChangesLabel);
+            Assert.Equal(new[] { "DT-12" }, vm.FreeSheets().Select(s => s.Number));
+        });
+
+        [Fact]
+        public void Create_sheet_starts_on_the_newest_detail_sheets_title_block_then_on_the_last_chosen() => Sta.Run(() =>
+        {
+            var p = Project();
+            p.DefaultTitleBlock = 5;
+            var vm = NoLibrary(p);
+            Assert.Equal(5, vm.TitleBlockToStart);
+            Assert.Equal("Old", DetailSheetsViewModel.NameFor(vm.Project.Keys[0]));
+
+            vm.CreateSheet(vm.Project.Keys[0], "Old", 7);
+            Assert.Equal(7, vm.TitleBlockToStart);
+            var x = vm.Plan.Sheets.Single();
+            Assert.Equal((0L, "A-WN 205", 7L), (x.Sheet.Id, x.Key, x.Sheet.TitleBlock));
+            Assert.Equal("A-WN 205 (new)", vm.Reveal(new long[] { 1 }).Single().Sheet);
+            vm.RefreshSheets();
+            Assert.Equal(("A-WN 205", "made on OK"), (vm.SheetRows.Single().Number, vm.SheetRows.Single().Status));
+        });
+
+        [Fact]
+        public void A_series_keeps_one_sheet_names_the_other_and_holds_one_category() => Sta.Run(() =>
+        {
+            var p = Project();
+            p.Types.Add(new DetailType { Id = 3, Category = "OST_Windows", Name = "Window : 60", AssemblyCode = "A-WN", Model = "206", Placed = 1 });
+            p.Keys.Add(new DetailKey { Id = 11, Category = "OST_Windows", AssemblyCode = "A-WN", Code = "206" });
+            p.Sheets.Add(new DetailSheet { Id = 300, Number = "A-WN 205", Name = "a", Tagged = true, Row = 10 });
+            p.Sheets.Add(new DetailSheet { Id = 301, Number = "A-WN 206", Name = "b", Tagged = true, Row = 11 });
+            DetailRules.LinkSheets(p);
+            var vm = NoLibrary(p);
+            var (all, problem) = vm.SeriesOf(vm.Project.Keys);
+            Assert.Null(problem);
+            Assert.Equal("Sheet A-WN 206 is no item's now: delete it in Revit, or link it to another item. The Sheets tab lists it.",
+                vm.SheetsLost(() => vm.MakeSeries(all[0], all)));
+            vm.RefreshSheets();
+            Assert.Equal(new[] { "A-WN 206", "A-WN 2XX" }, vm.SheetRows.Select(r => r.Number));
+            Assert.Equal("not linked: its item is gone", vm.SheetRows[0].Status);
+            Assert.Equal("renumbered on OK, was A-WN 205", vm.SheetRows[1].Status);
+
+            // Another category's item in the hundred: no series of one category could hold it.
+            var q = Project();
+            q.Types.Add(new DetailType { Id = 4, Category = "OST_Doors", Name = "Door : 90", AssemblyCode = "A-WN", Model = "250", Placed = 1 });
+            DetailRules.AddMissingKeys(q);
+            var other = NoLibrary(q);
+            Assert.Contains("another category", other.SeriesOf(new[] { other.Project.Keys[0] }).Problem);
+
+            // One code in two categories is one item too many.
+            q.Types.Add(new DetailType { Id = 5, Category = "OST_Doors", Name = "Door : 80", AssemblyCode = "A-WN", Model = "205", Placed = 1 });
+            DetailRules.AddMissingKeys(q);
+            var both = NoLibrary(q);
+            Assert.Equal("code in another category too", both.Problems(both.Project.Keys[0]));
+        });
     }
 }

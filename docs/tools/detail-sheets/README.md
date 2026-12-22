@@ -15,7 +15,11 @@ Design: the HTML mock in the Claude project (`/mnt/project-files/detail-sheets/m
   Structural Framing and Walls: the categories the office binds the texts to.
 - A **series** (`A-WN 1XX`) is one text for a whole hundred (a ten for two-digit Models); its items
   differ only in size. An own item inside a series' hundred is an error, and so are two types with one
-  Assembly Code + Model, and one Assembly Code in two categories.
+  Assembly Code + Model.
+- An Assembly Code may be used in several categories (Daniel, 2026-12-23: cabinets as Casework and as
+  Furniture), each in its own key schedule. A code is still one item whatever its category, so free Models
+  count every category's, and a series is one category's: a Model in another category's series' hundred is
+  refused, and Make series refuses a hundred that holds another category's items.
 - The rules live in `RVTuk.Core/DetailSheets/DetailRules.cs`, with tests.
 
 ## Where the texts live
@@ -30,12 +34,13 @@ Design: the HTML mock in the Claude project (`/mnt/project-files/detail-sheets/m
 
 ## The window
 
-Modal, three tabs. Edits to the model wait for OK; the office library changes at once, OK or Cancel.
+Modal, four tabs. Edits to the model wait for OK; the office library changes at once, OK or Cancel.
 
 - **My Model**: the items by the office assembly code tree (`KK_AssemblyCodes.txt`), every group folded,
-  a shade per base category (A blue, E green, M yellow, W brown), filters All / Errors / No Model, search.
-  Double-click a text to edit; right-click for Give / Change Model (suggested free Models or a typed one)
-  and Make series. What was selected in Revit opens selected. **⌖ Pick** closes the window for one click
+  a shade per base category (A blue, E green, M yellow, W brown), filters All / Errors / No Model / No sheet,
+  search, and each item's sheet. Double-click a text to edit (Ctrl+Enter or Shift+Enter starts a new line, as in Revit; Daniel,
+  2026-12-23; Ctrl and Shift are read from Windows, since WPF's `Keyboard.Modifiers` let a Ctrl+Enter through as Shift+Enter in Revit; the line break is `\r\n`, not yet checked in Revit's tags and schedules); right-click for Give / Change Model (suggested
+  free Models or a typed one), Make series, Create sheet and Link to sheet. What was selected in Revit opens selected. **⌖ Pick** closes the window for one click
   on a placed item, then the command opens it again where it was, on the same unsaved edits, with that
   item's row selected (Esc, a view Revit can't pick in, or a type with no Assembly Code bring it back as
   it was). A WPF modal can't hide and come back inside one `ShowDialog`, hence the close and reopen.
@@ -47,11 +52,51 @@ Modal, three tabs. Edits to the model wait for OK; the office library changes at
 - **Library**: the office library's texts by Assembly Code, searchable. **Apply to item…** copies the
   selected text into one of this model's items of its code, each listed with the fields that differ and,
   when Description is one, how many types it rewrites.
+- **Sheets**: every detail sheet as OK will leave it: its item, the item's types, how many are placed, and
+  what to look at (nothing placed; not linked, its item gone; numbered by hand). **OK and open sheet** applies
+  the edits as OK does, then opens the sheet in Revit.
 
 OK (`DetailPlan`) binds the parameters (new ones under Data, Daniel 2026-12-22; ones already bound stay
 where they are), makes the schedules and rows, renames (a sole item changing Model keeps its row), deletes
-emptied rows, writes Models and Descriptions, and points every placed instance at its row, as one undo step.
-Nothing is written on opening (Daniel): the window says how many instances are out of step.
+emptied rows, writes Models and Descriptions, points every placed instance at its row, and makes, tags and
+renumbers the sheets, as one undo step. Nothing is written on opening (Daniel): the window says how many
+instances are out of step.
+
+## Sheets
+
+v1 makes, links and tracks the sheets; the texts' table is drawn on them in v2.
+
+- One item or series, one sheet, **numbered by its code** (`A-WN 1XX`; no prefix for now, Daniel). A sheet
+  is an item's by a tag (`DetailSheetStore`: the key row's UniqueId, Extensible Storage on the sheet), so
+  renumbering or renaming it in Revit keeps the link, and so does renaming the row.
+- **Create sheet** (right-click on My Model): its name starts as the item's Description, without the
+  characters Revit refuses in a name; its title block is one of the project's, starting on the newest detail
+  sheet's (Daniel chose this on 2026-12-23: no A4/A3 choice, the title block sets the size). Several items of
+  one hundred become the series first, with Make series' choice of text, then get its one sheet (Daniel).
+- **Link to sheet**: one of the model's sheets that is no item's; it takes the item's code on OK.
+- A sheet takes its item's code when it is made or linked, or when the item's code changes here (Change
+  Model on a sole item; a series made of items, which keeps the sheet of the row it grows from, else the
+  first sheet of the rows that go). Never otherwise: a number changed by hand in Revit stays, shown as
+  "numbered by hand" (Fable's advice, 2026-12-23).
+- Refused before OK: a second sheet for an item, a sheet for an item inside a series' hundred, and a number
+  another sheet will have once OK is done (`DetailPlan.Holder`, so two items can trade codes). A renumber that
+  Change Model or Make series plans onto a taken number is shown as such (Sheet column, Sheets tab). Several
+  items picked for Create sheet become a series only once the sheet's dialog says OK; a sheet that Make series
+  or Change Model leaves with no item is named in a message (Fable's review, 2026-12-23).
+- On OK, a sheet Revit refuses (a placeholder has its number) is listed and keeps its number. Renumbering passes
+  through a temporary number, `RVTuk tmp <id>`, as the rows' renames now do too (`~` is one of the characters
+  Revit refuses in a name); a sheet that can't have its old number back says which it kept.
+- In a workshared model, OK first looks at the key rows it renames or deletes, the types it gives a Model and the
+  schedules it adds rows to: when a colleague is editing one (by Revit's local copy of who borrowed what), changing
+  the rest would part an item from its row, so the window comes back with its edits kept and says who. A text, a
+  Description, an instance or a sheet a colleague is editing is listed and left alone, so it no longer undoes the
+  whole OK. When Revit undoes it anyway at Commit (a borrow since the last sync, an element changed in the central
+  model), the window says nothing was written. A code in two categories (two key rows of one name) is an error.
+- A copied sheet carries the tag: on reading, the one numbered as the item wins, else the oldest, and the
+  rest show as not linked. A tag whose row is gone (deleted, and made again by the window) takes the item
+  numbered as the sheet, and is written again on OK.
+- **No sheet** is a filter of its own, not an error, so a project that has not started on sheets is not
+  all orange (Fable; the mock counted it with the errors).
 
 ## The office library
 
@@ -69,7 +114,8 @@ lists are flat under their code headings, with no folding.
 
 ## Next
 
-- PR 3: Sheets (create/link/track, number = the code, A4 portrait or A3 landscape; title blocks open).
+- v2: the texts' table drawn on each sheet (A4 portrait full width, A3 landscape half width, read from the
+  title block's size), drawings from an office .rvt, curtain walls.
 - To check in Revit first: which of the twelve categories take a key schedule (one that doesn't is
-  reported on OK and left out), keys on instances inside groups. A stacked wall is one item; its own
-  walls are skipped.
+  reported on OK and left out), keys on instances inside groups, and that a sheet's tag survives Sync with
+  Central and a copy of the sheet. A stacked wall is one item; its own walls are skipped.

@@ -22,10 +22,11 @@ namespace RVTuk.Revit.DetailSheets.Commands
     /// <summary>
     /// Detail Sheets: the model's items (types of the detail categories by Assembly Code + Model) and their
     /// texts, kept in one key schedule per category, a key row per item or series (A-WN 205, A-WN 1XX), beside
-    /// the office library's texts. A modal window: OK makes, renames, fills and deletes the key rows, writes the
-    /// Models and Descriptions, and points every placed instance at its type's row, as one undo step. Nothing
-    /// is written when the window opens (Daniel, 2026-12-22): the window only says how many instances are out
-    /// of step. ⌖ Pick closes the window for one click in the model and opens it again on the same edits.
+    /// the office library's texts, and a sheet per item numbered by its code. A modal window: OK makes, renames,
+    /// fills and deletes the key rows, writes the Models and Descriptions, points every placed instance at its
+    /// type's row, and makes, tags and renumbers the sheets, as one undo step. Nothing is written when the window
+    /// opens (Daniel, 2026-12-22): the window only says how many instances are out of step. ⌖ Pick closes the
+    /// window for one click in the model and opens it again on the same edits.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class DetailSheetsCommand : IExternalCommand
@@ -86,18 +87,39 @@ namespace RVTuk.Revit.DetailSheets.Commands
                     var window = new DetailSheetsWindow(vm, selected);
                     new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
                     ok = window.ShowDialog() == true;
-                    if (!vm.PickRequested) break;
-                    vm.PickRequested = false;
-                    selected = Pick(uidoc, vm);
+                    if (vm.PickRequested)
+                    {
+                        vm.PickRequested = false;
+                        selected = Pick(uidoc, vm);
+                        continue;
+                    }
+                    // A row or type a colleague is editing would part an item from its row: back to the window, edits kept.
+                    if (!ok || Blocked(doc, vm.Plan) is not { Count: > 0 } blocked) break;
+                    TaskDialog.Show(Title, "OK would part items from their key rows, since a colleague is editing these. Ask them to "
+                        + "sync, then press OK again; your edits are kept:\n\n" + string.Join("\n", blocked.Take(30))
+                        + (blocked.Count > 30 ? $"\n… and {blocked.Count - 30} more." : ""));
+                    vm.OpenSheet = null;
                 }
                 if (!ok) return Result.Cancelled;
 
                 var plan = vm.Plan;
-                if (!plan.ChangesRows && outOfStep == 0) return Result.Succeeded;
-                var failed = Apply(doc, plan);
-                if (failed.Count > 0)
-                    TaskDialog.Show(Title, "Done, but these could not be changed:\n\n" + string.Join("\n", failed.Take(30))
-                        + (failed.Count > 30 ? $"\n… and {failed.Count - 30} more." : ""));
+                if (plan.ChangesRows || outOfStep > 0)
+                {
+                    var failed = Apply(doc, plan);
+                    if (failed == null)
+                    {
+                        TaskDialog.Show(Title, "Revit undid the change, so nothing was written. If a colleague is editing one of these elements, "
+                            + "or it changed in the central model, Reload Latest and press OK again.");
+                        return Result.Cancelled;
+                    }
+                    if (failed.Count > 0)
+                        TaskDialog.Show(Title, "Done, but these could not be changed:\n\n" + string.Join("\n", failed.Take(30))
+                            + (failed.Count > 30 ? $"\n… and {failed.Count - 30} more." : ""));
+                }
+                // "OK and open sheet": once the transaction is closed.
+                if (vm.OpenSheet is long open && doc.GetElement(new ElementId(open)) is ViewSheet sheet)
+                    try { uidoc.ActiveView = sheet; }
+                    catch (Exception ex) { TaskDialog.Show(Title, $"Revit couldn't open sheet {sheet.SheetNumber}: {ex.Message}"); }
                 return Result.Succeeded;
             }
             catch (Exception ex)
@@ -199,6 +221,7 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 k.Values["desc"] = DetailRules.Members(project, k).Select(t => t.Description.Trim()).FirstOrDefault(d => d.Length > 0) ?? "";
             // Items with no row yet (every item before the first OK): OK makes them.
             DetailRules.AddMissingKeys(project);
+            ReadSheets(doc, project);
 
             // Instances whose key row isn't their type's.
             var want = project.Types.Where(t => DetailRules.KeyFor(project, t) != null).ToDictionary(t => t.Id, t => DetailRules.KeyFor(project, t)!.Id);
@@ -212,6 +235,32 @@ namespace RVTuk.Revit.DetailSheets.Commands
                         && (keyName == null || i.LookupParameter(keyName)?.AsElementId()?.Value != row)) outOfStep++;
             }
             return project;
+        }
+
+        /// <summary>
+        /// Every sheet but placeholders, the detail sheets by their tag; the project's title blocks, and the one the
+        /// newest detail sheet uses, where Create sheet starts.
+        /// </summary>
+        private static void ReadSheets(Document doc, DetailProject project)
+        {
+            var blockOf = new Dictionary<long, long>();
+            foreach (var b in new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks).WhereElementIsNotElementType())
+                blockOf[b.OwnerViewId.Value] = b.GetTypeId().Value;
+            foreach (var vs in new FilteredElementCollector(doc).OfClass(typeof(ViewSheet)).Cast<ViewSheet>().Where(v => !v.IsPlaceholder))
+            {
+                var uid = DetailSheetStore.Read(vs);
+                project.Sheets.Add(new DetailSheet
+                {
+                    Id = vs.Id.Value, Number = vs.SheetNumber, Name = vs.Name, Tagged = uid != null,
+                    Row = uid == null ? 0 : doc.GetElement(uid)?.Id.Value ?? 0,
+                });
+            }
+            project.TitleBlocks = new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks).WhereElementIsElementType()
+                .OfType<FamilySymbol>().Select(t => (t.Id.Value, t.FamilyName + " : " + t.Name))
+                .OrderBy(t => t.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+            project.DefaultTitleBlock = project.Sheets.Where(s => s.Tagged).OrderByDescending(s => s.Id)
+                .Select(s => blockOf.TryGetValue(s.Id, out var tb) ? tb : 0).FirstOrDefault(tb => tb != 0);
+            DetailRules.LinkSheets(project);
         }
 
         /// <summary>The office assembly code file as code → (description, parent); empty when it isn't on this PC.</summary>
@@ -233,11 +282,56 @@ namespace RVTuk.Revit.DetailSheets.Commands
 
         // ── Writing ─────────────────────────────────────────────────────────
 
-        private static List<string> Apply(Document doc, DetailPlan plan)
+        /// <summary>
+        /// Why OK can't change this element of a workshared model, or null: a colleague is editing it. Changing it anyway
+        /// would fail only at Commit, undoing the whole OK. The status is Revit's local copy, so a borrow made since this
+        /// model last synced still undoes it; <see cref="Apply"/> then says nothing was written.
+        /// </summary>
+        private static string? Locked(Document doc, ElementId id) =>
+            doc.IsWorkshared && WorksharingUtils.GetCheckoutStatus(doc, id, out var owner) == CheckoutStatus.OwnedByOtherUser
+                ? "being edited by " + owner : null;
+
+        /// <summary>
+        /// The rows, types and schedules OK must change together, since an item is its types' Assembly Code + Model and its
+        /// row's name, that a colleague is editing: skipping one of them would part an item from its row and its texts.
+        /// </summary>
+        private static List<string> Blocked(Document doc, DetailPlan plan)
+        {
+            var blocked = new List<string>();
+            if (!doc.IsWorkshared) return blocked;
+            var schedules = plan.Create.Select(k => k.Category).Distinct()
+                .Select(c => Enum.TryParse<BuiltInCategory>(c, out var bic) ? Category.GetCategory(doc, bic) : null)
+                .Where(c => c != null).Select(c => Schedule(doc, c!)).OfType<ViewSchedule>().Select(v => v.Id.Value);
+            var ids = plan.Rename.Select(r => r.Id).Concat(plan.Delete).Concat(plan.Models.Select(m => m.Id)).Concat(schedules).Distinct();
+            foreach (var id in ids)
+                if (Locked(doc, new ElementId(id)) is { } why && doc.GetElement(new ElementId(id)) is { } e)
+                    blocked.Add($"{(e is ElementType t ? t.FamilyName + " : " + t.Name : e is ViewSchedule ? e.Name : UsageKeyScheduleBuilder.KeyRowName(e))}: {why}");
+            return blocked;
+        }
+
+        /// <summary>
+        /// What could not be changed; null when Revit undid the whole transaction at Commit. <see cref="Blocked"/> has let
+        /// it through, so a text, a Description, an instance or a sheet a colleague is editing is listed and left alone.
+        /// </summary>
+        private static List<string>? Apply(Document doc, DetailPlan plan)
         {
             var failed = new List<string>();
             using var tx = new Transaction(doc, "RVTuk — Detail Sheets");
             tx.Start();
+
+            // An element a colleague is editing is listed once and left alone.
+            var lockedWhy = new Dictionary<long, string?>();
+            bool Free(long id, string label)
+            {
+                if (!lockedWhy.TryGetValue(id, out var why))
+                {
+                    lockedWhy[id] = why = Locked(doc, new ElementId(id));
+                    if (why != null) failed.Add($"{label}: {why}");
+                }
+                return why == null;
+            }
+            string RowName(long id) => doc.GetElement(new ElementId(id)) is { } e ? UsageKeyScheduleBuilder.KeyRowName(e) : id.ToString();
+            string TypeName(long id) => doc.GetElement(new ElementId(id))?.Name ?? id.ToString();
 
             var byCategory = Categories.ToDictionary(b => b.ToString(), b => Category.GetCategory(doc, b));
             var used = new HashSet<string>(plan.Keys.Select(k => k.Category).Concat(plan.Create.Select(k => k.Category)));
@@ -259,15 +353,16 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 if (s == null && !used.Contains(category)) continue;
                 try { s ??= NewSchedule(doc, cat); }
                 catch (InvalidOperationException ex) { failed.Add(ex.Message); continue; }
+                schedules[category] = s;
                 foreach (var f in DetailField.All.Where(f => f.Parameter != null))
                     if (!UsageKeyScheduleBuilder.TryAddFieldIfMissing(doc, s, f.Parameter, null))
                         failed.Add($"{f.Parameter} can't be shown in {s.Name}, so its texts aren't kept for {cat.Name}.");
-                schedules[category] = s;
             }
 
             if (plan.Delete.Count > 0) doc.Delete(plan.Delete.Select(id => new ElementId(id)).ToList());
-            // Two passes, so a chain of renames (205 → 206 while 206 → 207) never holds one name twice.
-            foreach (var (id, _) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), "~" + id);
+            // Two passes, so a chain of renames (205 → 206 while 206 → 207) never holds one name twice. The passing name
+            // keeps to characters Revit takes in any name (~ is not one).
+            foreach (var (id, _) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), "RVTuk tmp " + id);
             foreach (var (id, name) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), name);
 
             void SetText(Element row, DetailField f, string value, string key)
@@ -290,12 +385,13 @@ namespace RVTuk.Revit.DetailSheets.Commands
             foreach (var (id, field, value) in plan.Write)
             {
                 var f = DetailField.All.First(x => x.Id == field);
-                if (f.Parameter != null && doc.GetElement(new ElementId(id)) is { } row) SetText(row, f, value, UsageKeyScheduleBuilder.KeyRowName(row));
+                if (f.Parameter != null && doc.GetElement(new ElementId(id)) is { } row && Free(id, RowName(id)))
+                    SetText(row, f, value, UsageKeyScheduleBuilder.KeyRowName(row));
             }
             foreach (var (id, model) in plan.Models)
                 if (doc.GetElement(new ElementId(id))?.get_Parameter(BuiltInParameter.ALL_MODEL_MODEL) is { IsReadOnly: false } p) p.Set(model);
-                else failed.Add($"Model of {doc.GetElement(new ElementId(id))?.Name}");
-            foreach (var (id, text) in plan.Descriptions)
+                else failed.Add($"Model of {TypeName(id)}");
+            foreach (var (id, text) in plan.Descriptions.Where(d => Free(d.Id, TypeName(d.Id))))
                 doc.GetElement(new ElementId(id))?.get_Parameter(BuiltInParameter.ALL_MODEL_DESCRIPTION)?.Set(text);
 
             // Every placed instance to its type's row, found by name now that every row exists, once Revit has
@@ -313,15 +409,66 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 {
                     if (!typesOf.TryGetValue(i.GetTypeId().Value, out var k) || !rows.TryGetValue((k.Category, k.Key), out var rowId)) continue;
                     var p = i.LookupParameter(schedule.KeyScheduleParameterName);
-                    if (p != null && p.AsElementId() == rowId) continue;
-                    // ponytail: an instance in a group or borrowed by someone else is listed, not forced.
+                    if (p != null && p.AsElementId() == rowId || !Free(i.Id.Value, $"{i.Name} ({i.Id.Value})")) continue;
+                    // ponytail: an instance in a group is listed, not forced.
                     try { if (p == null || p.IsReadOnly || !p.Set(rowId)) failed.Add($"{i.Name} ({i.Id.Value})"); }
                     catch (Exception ex) { failed.Add($"{i.Name} ({i.Id.Value}): {ex.Message}"); }
                 }
             }
 
-            tx.Commit();
-            return failed;
+            ApplySheets(doc, plan, rows, failed, Free);
+            return tx.Commit() == TransactionStatus.Committed ? failed : null;
+        }
+
+        /// <summary>
+        /// The sheets, once every row exists: a renumbered one passes through a temporary number first, as the rows'
+        /// renames do, so two sheets can trade numbers; then each is numbered and tagged with its row, and the new ones
+        /// made. A sheet Revit refuses (its number taken) or a colleague is editing is listed and left as it was: its old
+        /// number goes back once the others have theirs, and a sheet that can't have it back says which number it kept.
+        /// </summary>
+        private static void ApplySheets(Document doc, DetailPlan plan, Dictionary<(string, string), ElementId> rows, List<string> failed,
+            Func<long, string, bool> free)
+        {
+            var sheets = new List<(DetailSheet Sheet, string Category, string Key, bool Renumber)>();
+            foreach (var x in plan.Sheets)
+                if (!rows.ContainsKey((x.Category, x.Key))) failed.Add($"Sheet {x.Key}: its item has no key row to link it to");
+                else if (x.Sheet.Id == 0 || free(x.Sheet.Id, "Sheet " + x.Sheet.Number)) sheets.Add(x);
+            foreach (var x in sheets.Where(x => x.Renumber))
+                try { ((ViewSheet)doc.GetElement(new ElementId(x.Sheet.Id))).SheetNumber = "RVTuk tmp " + x.Sheet.Id; }
+                catch (Exception) { /* the final number below fails too, and says why */ }
+
+            var restore = new List<(ViewSheet Sheet, string Number)>();
+            foreach (var x in sheets)
+            {
+                ViewSheet? vs = null;
+                try
+                {
+                    if (x.Sheet.Id == 0)
+                    {
+                        vs = ViewSheet.Create(doc, x.Sheet.TitleBlock == 0 ? ElementId.InvalidElementId : new ElementId(x.Sheet.TitleBlock));
+                        vs.SheetNumber = x.Key;
+                        try { vs.Name = x.Sheet.Name; }
+                        catch (Autodesk.Revit.Exceptions.ArgumentException) { vs.Name = x.Key; }
+                    }
+                    else
+                    {
+                        vs = (ViewSheet)doc.GetElement(new ElementId(x.Sheet.Id));
+                        if (x.Renumber) vs.SheetNumber = x.Key;
+                    }
+                    DetailSheetStore.Write(vs, doc.GetElement(rows[(x.Category, x.Key)]));
+                }
+                catch (Exception ex)
+                {
+                    failed.Add($"Sheet {x.Key}: {ex.Message}");
+                    if (x.Sheet.Id == 0)
+                        try { if (vs != null) doc.Delete(vs.Id); }
+                        catch (Exception) { /* listed above */ }
+                    else if (x.Renumber && vs != null) restore.Add((vs, x.Sheet.Number));
+                }
+            }
+            foreach (var (vs, number) in restore)
+                try { vs.SheetNumber = number; }
+                catch (Exception) { failed.Add($"Sheet {number}: left numbered \"{vs.SheetNumber}\", since another sheet has {number} now: renumber it by hand"); }
         }
 
         private static ViewSchedule NewSchedule(Document doc, Category cat)

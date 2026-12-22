@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using RVTuk.Core.DetailSheets;
 using RVTuk.UI.DetailSheets.ViewModels;
 using RVTuk.UI.Shared.Themes;
@@ -40,12 +42,33 @@ namespace RVTuk.UI.DetailSheets.Views
             return panel;
         }
 
-        /// <summary>One line of text that wraps, never a second line of its own: the parameters take no line breaks.</summary>
+        /// <summary>Text that wraps; Enter presses the dialog's button. A field's box takes Ctrl+Enter or Shift+Enter too (<see cref="CtrlEnterNewLine"/>).</summary>
         public static TextBox Box(string text, bool rightToLeft) => new TextBox
         {
             Text = text, TextWrapping = TextWrapping.Wrap, AcceptsReturn = false,
             FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
         };
+
+        /// <summary>
+        /// A text field's PreviewKeyDown: Ctrl+Enter starts a new line, as in Revit (Daniel, 2026-12-23), and so does
+        /// Shift+Enter, while Enter alone still ends the edit or presses OK. The new line is Windows' own, \r\n.
+        /// </summary>
+        public static void CtrlEnterNewLine(object sender, KeyEventArgs e)
+        {
+            var key = e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+            if (key != Key.Enter || sender is not TextBox box || !Held(VkControl) && !Held(VkShift)) return;
+            int at = box.SelectionStart;
+            box.SelectedText = "\r\n";
+            box.Select(at + 2, 0);
+            e.Handled = true;
+        }
+
+        // Ctrl or Shift, either side, as Windows had them when the key went down, not WPF's Keyboard.Modifiers, which asks
+        // for the left and the right key apart. In Revit a Ctrl+Enter got past the Ctrl-only test of 0530a3c and moved the
+        // grid up a row, which is the grid's Shift+Enter (Daniel, 2026-12-23); why WPF saw it so is not known.
+        private const int VkShift = 0x10, VkControl = 0x11;
+        private static bool Held(int key) => (GetKeyState(key) & 0x8000) != 0;
+        [DllImport("user32.dll")] private static extern short GetKeyState(int key);
 
         public static void Buttons(Window w, StackPanel body, TextBlock error, string ok, Func<string?> check)
         {
@@ -119,6 +142,42 @@ namespace RVTuk.UI.DetailSheets.Views
         }
     }
 
+    /// <summary>Create sheet: its name, the item's Description to start with, and its title block (Daniel, 2026-12-23).</summary>
+    internal static class SheetDialog
+    {
+        public static (string Name, long TitleBlock)? Ask(Window owner, DetailKey k, DetailSheetsViewModel vm)
+        {
+            var (w, body, error) = DialogParts.Make(owner, "Create sheet " + k.Name,
+                $"Its number is the item's code, {k.Name}. It is made on OK, with the rest; its texts' table comes in a later version.");
+            var start = DetailSheetsViewModel.NameFor(k);
+            var name = DialogParts.Box(start, start.Any(c => c >= '\u0590' && c <= '\u05FF'));
+            body.Children.Add(DialogParts.Labelled("Name", name));
+            var blocks = vm.Project.TitleBlocks;
+            var block = new ComboBox { ItemsSource = blocks.Select(b => b.Name).ToList(), IsEnabled = blocks.Count > 0 };
+            block.SelectedIndex = blocks.Count == 0 ? -1 : Math.Max(0, blocks.FindIndex(b => b.Id == vm.TitleBlockToStart));
+            body.Children.Add(DialogParts.Labelled(blocks.Count == 0 ? "Title block: none is loaded in the project, so the sheet has none" : "Title block", block));
+            DialogParts.Buttons(w, body, error, "Create sheet", () => DetailRules.NameProblem(name.Text));
+            return w.ShowDialog() == true ? (name.Text.Trim(), blocks.Count == 0 ? 0 : blocks[block.SelectedIndex].Id) : null;
+        }
+    }
+
+    /// <summary>Link to sheet: the model's sheets that are no item's, by number; the chosen one takes the item's code on OK.</summary>
+    internal static class LinkDialog
+    {
+        public static DetailSheet? Ask(Window owner, DetailKey k, IReadOnlyList<DetailSheet> free, DetailSheetsViewModel vm)
+        {
+            var (w, body, error) = DialogParts.Make(owner, "Link to sheet: " + k.Name,
+                $"The sheet you choose becomes {k.Name}'s, and is renumbered {k.Name} on OK. RVTuk finds it by a tag after that, whatever it is numbered.");
+            var list = new ListBox { Height = 300, ItemsSource = free.Select(s => s.Number + "   " + s.Name).ToList() };
+            list.SelectedIndex = Math.Max(0, free.ToList().FindIndex(s => s.Number == k.Name));
+            list.Loaded += (_, __) => list.ScrollIntoView(list.SelectedItem);
+            body.Children.Add(list);
+            DetailSheet Chosen() => free[Math.Max(0, list.SelectedIndex)];
+            DialogParts.Buttons(w, body, error, "Link", () => vm.NumberProblem(k.Name, Chosen()));
+            return w.ShowDialog() == true ? Chosen() : null;
+        }
+    }
+
     /// <summary>
     /// A library text's name and fields: the maintainer's Add and Edit, and a suggestion before it is added.
     /// <paramref name="save"/> saves at once and says why it could not; the dialog stays open on a refusal.
@@ -151,6 +210,7 @@ namespace RVTuk.UI.DetailSheets.Views
                 var label = new TextBlock { Text = f.Hebrew + "  " + f.English, VerticalAlignment = VerticalAlignment.Center };
                 var box = boxes[f.Id] = DialogParts.Box(text.Value(f.Id), true);
                 box.Margin = new Thickness(0, 2, 0, 2);
+                box.PreviewKeyDown += DialogParts.CtrlEnterNewLine;
                 Grid.SetRow(label, grid.RowDefinitions.Count - 1);
                 Grid.SetRow(box, grid.RowDefinitions.Count - 1);
                 Grid.SetColumn(box, 1);
@@ -187,7 +247,7 @@ namespace RVTuk.UI.DetailSheets.Views
                     : "It reaches the library's maintainer as a file in DB\\Requests\\Details, to add or decline.");
             var pick = new ComboBox { ItemsSource = keys.Select(k => k.Name + " – " + k.Value("desc")).ToList() };
             var name = DialogParts.Box("", true);
-            pick.SelectionChanged += (_, __) => name.Text = pick.SelectedIndex < 0 ? "" : keys[pick.SelectedIndex].Value("desc");
+            pick.SelectionChanged += (_, __) => name.Text = pick.SelectedIndex < 0 ? "" : DetailRules.OneLine(keys[pick.SelectedIndex].Value("desc"));
             pick.SelectedIndex = Math.Max(0, chosen == null ? 0 : keys.IndexOf(chosen));
             body.Children.Add(DialogParts.Labelled("Project text", pick));
             body.Children.Add(DialogParts.Labelled("Its name in the library", name));
