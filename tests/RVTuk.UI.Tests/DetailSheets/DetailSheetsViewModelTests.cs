@@ -60,8 +60,8 @@ namespace RVTuk.UI.Tests.DetailSheets
             vm.CopyField(null);
             Assert.Equal("same text", vm.CompareTexts.Single().Sub);
             Assert.Equal("", vm.CompareKey.Value("glazing"));
-            // Waits for OK like every other edit: the row's fields and the type's Description.
-            Assert.Equal(new[] { "glazing", "hardware" }, vm.Plan.Write.Where(w => w.Id == 10).Select(w => w.Field).OrderBy(f => f));
+            // Waits for OK like every other edit. The row's Description is planned too; OK writes it on the types.
+            Assert.Equal(new[] { "desc", "glazing", "hardware" }, vm.Plan.Write.Where(w => w.Id == 10).Select(w => w.Field).OrderBy(f => f));
             Assert.Contains((1L, "Sliding window"), vm.Plan.Descriptions);
         });
 
