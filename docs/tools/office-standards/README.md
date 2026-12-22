@@ -21,9 +21,14 @@ their shared parameters from the office's shared parameter file in `Template`
 (`SharedParameterFile.OfficePath`). **Get** adds the office's from that file, so only a shared one can
 be got: Revit's API cannot make a plain project parameter. **Sync** moves the group and adds the
 office's categories; it keeps a category the office's is not on and an instance/type binding that
-differs, since Revit would lose those values, and says so. A parameter whose GUID or data type
-differs from the office's is another parameter of the same name: no Sync, only by hand (or Replace,
-when it comes). "Uses" is whether any element or type holds a value: the first found ends the search.
+differs, since Revit would lose those values, and says so. Sync goes through `ReInsert` (a group set
+on the definition alone is dropped on save), counts the elements holding a value before and after,
+and leaves the parameter as it was if any lost theirs; a parameter whose values can vary by group
+instance is left for by hand, since `ReInsert` turns that off and Revit then makes the groups' copies
+alike. A parameter whose GUID differs from the office's is another parameter of the same name, as is
+a plain one whose data type differs: no Sync, only by hand (or Replace, when it comes). The same
+shared parameter is never told apart by its data type's label, which each Revit language writes
+its own way. "Uses" is whether any element or type holds a value: the first found ends the search.
 
 **The rows.** Each kind lists this project's types beside the office library's, matched by name
 (case and outer spaces ignored), each in one of four states, as in the Material Browser:

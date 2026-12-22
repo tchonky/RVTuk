@@ -52,6 +52,14 @@ public class StandardsComparerTests
     }
 
     [Fact]
+    public void One_shared_parameter_is_the_same_whatever_its_data_type_is_called()
+    {
+        var project = Types.Param("KK_Code");
+        project.Set("Data type", "Texte");
+        Assert.Equal(RowState.Same, Param(project, Types.Param("KK_Code")).State);
+    }
+
+    [Fact]
     public void Another_parameter_of_the_same_name_cannot_be_synced()
     {
         var row = Param(Types.Param("KK_Code", guid: "6f1c2a3b-0000-4000-8000-0000000000ff"), Types.Param("KK_Code"));

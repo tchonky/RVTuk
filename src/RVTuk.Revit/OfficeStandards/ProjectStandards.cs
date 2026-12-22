@@ -171,22 +171,25 @@ namespace RVTuk.Revit.OfficeStandards
 
         /// <summary>1 when an element or type of the parameter's categories holds a value for it, else 0: the first found
         /// ends the search, as counting them all would cost a pass over the model for every parameter.</summary>
+        // ponytail: a parameter nothing holds still costs a pass over its categories' elements. If a big model
+        // opens slowly, count only the parameters the office lacks, the only ones hidden when unused.
         private int Holding(ElementId parameter, CategorySet categories)
         {
             var ids = categories.Cast<Category>().Select(c => c.Id).ToList();
             if (ids.Count == 0) return 0;
             try
             {
-                var first = new FilteredElementCollector(_doc).WherePasses(new ElementMulticategoryFilter(ids))
-                    .WherePasses(new ElementParameterFilter(ParameterFilterRuleFactory.CreateHasValueParameterRule(parameter)))
-                    .FirstElementId();
-                return first == ElementId.InvalidElementId ? 0 : 1;
+                return HoldingValue(parameter, ids).FirstElementId() == ElementId.InvalidElementId ? 0 : 1;
             }
             catch
             {
                 return 1; // not countable: never hidden as unused
             }
         }
+
+        private FilteredElementCollector HoldingValue(ElementId parameter, ICollection<ElementId> categories) =>
+            new FilteredElementCollector(_doc).WherePasses(new ElementMulticategoryFilter(categories))
+                .WherePasses(new ElementParameterFilter(ParameterFilterRuleFactory.CreateHasValueParameterRule(parameter)));
 
         // ── Writing ─────────────────────────────────────────────────────────
 
@@ -226,11 +229,19 @@ namespace RVTuk.Revit.OfficeStandards
         public string? Try(StandardType type, StandardsLibrary library)
         {
             var kind = StandardKind.Find(type.Kind)!;
+            if (kind == StandardKind.ProjectParameters)
+            {
+                // What an edit can get wrong is a group or a category Revit does not know; the rest is fixed or a choice.
+                try
+                {
+                    GroupId(type.Get("Group"));
+                    Categories(FieldRules.Categories(type.Get("Categories")));
+                    return null;
+                }
+                catch (InvalidOperationException e) { return "Revit refuses it: " + e.Message; }
+            }
             var mine = _read != null && _read.TryGetValue(type.Kind, out var list)
                 ? list.FirstOrDefault(p => StandardsComparer.Key(p.Type.Name) == StandardsComparer.Key(type.Name)) : null;
-            // Another parameter of the same name here: nothing in this project can test the office's.
-            if (mine != null && new StandardRow(kind, mine, type, StandardsComparer.Differences(kind, mine.Type, type), false).Blocked != null)
-                return null;
             try
             {
                 using var t = new Transaction(_doc, "RVTuk — check an office type");
@@ -318,7 +329,12 @@ namespace RVTuk.Revit.OfficeStandards
             }
         }
 
-        /// <summary>Sync: the office's group, and its categories added to this project's; what would lose values stays (<see cref="StandardRow.SyncLeaves"/>).</summary>
+        /// <summary>
+        /// Sync: the office's group, and its categories added to this project's; what would lose values
+        /// stays (<see cref="StandardRow.SyncLeaves"/>). Both through ReInsert, since a group set on the
+        /// definition alone is dropped when the model is saved; and refused when the parameter holds
+        /// fewer values after it than before, as Revit has been seen to lose them there.
+        /// </summary>
         private string? SyncParameter(ProjectType mine, StandardType o)
         {
             var row = new StandardRow(StandardKind.ProjectParameters, mine, o, StandardsComparer.Differences(StandardKind.ProjectParameters, mine.Type, o), false);
@@ -327,10 +343,19 @@ namespace RVTuk.Revit.OfficeStandards
             while (it.MoveNext())
             {
                 if (!(it.Key is InternalDefinition d) || d.Id.Value != mine.Id || !(it.Current is ElementBinding b)) continue;
+                // ReInsert turns "values can vary by group instance" off, and Revit then makes every group's copies alike.
+                if (d.VariesAcrossGroups)
+                    return "its values can vary by group instance, which Revit's API turns off when it changes a parameter: change it by hand in Project Parameters.";
+                var mineOn = b.Categories.Cast<Category>().Select(c => c.Id).ToList();
+                var held = mineOn.Count == 0 ? 0 : HoldingValue(d.Id, mineOn).GetElementCount();
                 var set = Categories(FieldRules.Categories(o.Get("Categories")));
                 foreach (Category c in b.Categories) set.Insert(c);
                 ElementBinding binding = b is TypeBinding ? _doc.Application.Create.NewTypeBinding(set) : _doc.Application.Create.NewInstanceBinding(set);
-                return _doc.ParameterBindings.ReInsert(d, binding, GroupId(o.Get("Group"))) ? null : "Revit refused the change.";
+                if (!_doc.ParameterBindings.ReInsert(d, binding, GroupId(o.Get("Group")))) return "Revit refused the change.";
+                if (held == 0) return null;
+                _doc.Regenerate();
+                return HoldingValue(d.Id, mineOn).GetElementCount() < held
+                    ? "Revit would lose values it holds: change it by hand in Project Parameters." : null;
             }
             return "it is no longer in this project.";
         }

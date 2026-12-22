@@ -112,7 +112,15 @@ namespace RVTuk.Core.OfficeStandards
         }
 
         public static List<string> Differences(StandardKind kind, StandardType a, StandardType b) =>
-            kind.Fields.Where(f => FieldRules.Normalize(f, a.Get(f.Name)) != FieldRules.Normalize(f, b.Get(f.Name)))
+            kind.Fields.Where(f => FieldRules.Normalize(f, a.Get(f.Name)) != FieldRules.Normalize(f, b.Get(f.Name))
+                                   && !(f.Name == "Data type" && SameShared(a, b)))
                 .Select(f => f.Name).ToList();
+
+        // One shared parameter, by its GUID: its data type is the same, whatever label each Revit gave it.
+        private static bool SameShared(StandardType a, StandardType b)
+        {
+            var g = a.Get("GUID").Trim();
+            return g.Length > 0 && string.Equals(g, b.Get("GUID").Trim(), StringComparison.OrdinalIgnoreCase);
+        }
     }
 }
