@@ -18,10 +18,15 @@ namespace RVTuk.Core.DetailSheets
         public List<long> Delete { get; } = new List<long>();
         /// <summary>Types whose Model to write: (type, Model).</summary>
         public List<(long Id, string Model)> Models { get; } = new List<(long, string)>();
+        /// <summary>
+        /// Types whose Description to write: (type, text). The item's Description goes on every type of it, unless
+        /// it is empty and was not emptied here, so a family's own Description is not wiped for nothing.
+        /// </summary>
+        public List<(long Id, string Text)> Descriptions { get; } = new List<(long, string)>();
         /// <summary>Every type with a key row: (type, category, row name). Its instances are set to that row.</summary>
         public List<(long TypeId, string Category, string Key)> Keys { get; } = new List<(long, string, string)>();
 
-        public bool ChangesRows => Create.Count + Rename.Count + Write.Count + Delete.Count + Models.Count > 0;
+        public bool ChangesRows => Create.Count + Rename.Count + Write.Count + Delete.Count + Models.Count + Descriptions.Count > 0;
 
         public static DetailPlan Between(DetailProject before, DetailProject now)
         {
@@ -41,7 +46,11 @@ namespace RVTuk.Core.DetailSheets
             foreach (var t in now.Types)
             {
                 if (models.TryGetValue(t.Id, out var m) && m != t.Model) plan.Models.Add((t.Id, t.Model));
-                if (DetailRules.KeyFor(now, t) is { } key) plan.Keys.Add((t.Id, key.Category, key.Name));
+                if (DetailRules.KeyFor(now, t) is not { } key) continue;
+                plan.Keys.Add((t.Id, key.Category, key.Name));
+                var text = key.Value("desc");
+                bool emptied = key.Id == 0 || was.TryGetValue(key.Id, out var b) && b.Value("desc") != text;
+                if (text != t.Description.Trim() && (text.Length > 0 || emptied)) plan.Descriptions.Add((t.Id, text));
             }
             return plan;
         }

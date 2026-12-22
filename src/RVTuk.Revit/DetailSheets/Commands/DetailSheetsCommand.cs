@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Autodesk.Revit.Attributes;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Architecture;
+using Autodesk.Revit.UI;
+using RVTuk.Core.AssemblyCodeEditor;
+using RVTuk.Core.DetailSheets;
+using RVTuk.Core.FamilyBrowser.Standards;
+using RVTuk.Revit.RishuiZamin;
+using RVTuk.UI.DetailSheets.ViewModels;
+using RVTuk.UI.DetailSheets.Views;
+
+namespace RVTuk.Revit.DetailSheets.Commands
+{
+    /// <summary>
+    /// Detail Sheets, PR 1: the model's items (types of the detail categories by Assembly Code + Model) and their
+    /// texts, kept in one key schedule per category, a key row per item or series (A-WN 205, A-WN 1XX). A modal
+    /// window: OK makes, renames, fills and deletes the key rows, writes the Models and Descriptions, and points
+    /// every placed instance at its type's row, as one undo step. Nothing is written when the window opens
+    /// (Daniel, 2026-12-22): the window only says how many instances are out of step.
+    /// </summary>
+    [Transaction(TransactionMode.Manual)]
+    public class DetailSheetsCommand : IExternalCommand
+    {
+        private const string Title = "RVTuk – Detail Sheets";
+        /// <summary>The instance parameter each key schedule makes, to pick the row in Properties.</summary>
+        private const string KeyParameter = "KK Detail";
+
+        private static readonly BuiltInCategory[] Categories =
+        {
+            BuiltInCategory.OST_Windows, BuiltInCategory.OST_Doors, BuiltInCategory.OST_StairsRailing,
+            BuiltInCategory.OST_Casework, BuiltInCategory.OST_SpecialityEquipment, BuiltInCategory.OST_GenericModel,
+        };
+
+#if REVIT2026 || REVIT2027
+        private const BuiltInParameter CodeParameter = BuiltInParameter.ASSEMBLY_CODE;
+#else
+        private const BuiltInParameter CodeParameter = BuiltInParameter.UNIFORMAT_CODE;
+#endif
+
+        private static string ScheduleName(Category c) => "KK Details – " + c.Name;
+
+        public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
+        {
+            if (System.Windows.Application.Current == null)
+                new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
+
+            var uidoc = commandData.Application.ActiveUIDocument;
+            var doc = uidoc.Document;
+            if (doc.IsFamilyDocument)
+            {
+                TaskDialog.Show(Title, "Detail Sheets works in a project, not a family.");
+                return Result.Cancelled;
+            }
+
+            try
+            {
+                var project = Read(doc, out int outOfStep);
+                var notes = new List<string>();
+                if (outOfStep > 0)
+                    notes.Add($"{outOfStep} placed instance{(outOfStep > 1 ? "s don't" : " doesn't")} show their item's texts yet. OK sets them.");
+                if (MissingFromOfficeFile() is { } missing) notes.Add(missing);
+
+                var selected = new HashSet<long>(uidoc.Selection.GetElementIds().Select(doc.GetElement).Where(e => e != null)
+                    .Select(e => e is ElementType ? e.Id.Value : e.GetTypeId().Value));
+                var vm = new DetailSheetsViewModel(project, ReadCodeTree(), notes.Count == 0 ? null : string.Join("\n", notes));
+                var window = new DetailSheetsWindow(vm, selected);
+                new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
+                if (window.ShowDialog() != true) return Result.Cancelled;
+
+                var plan = vm.Plan;
+                if (!plan.ChangesRows && outOfStep == 0) return Result.Succeeded;
+                var failed = Apply(doc, plan);
+                if (failed.Count > 0)
+                    TaskDialog.Show(Title, "Done, but these could not be changed:\n\n" + string.Join("\n", failed.Take(30))
+                        + (failed.Count > 30 ? $"\n… and {failed.Count - 30} more." : ""));
+                return Result.Succeeded;
+            }
+            catch (Exception ex)
+            {
+                TaskDialog.Show(Title, "Nothing was changed:\n\n" + ex.GetType().Name + ": " + ex.Message);
+                return Result.Failed;
+            }
+        }
+
+        // ── Reading ─────────────────────────────────────────────────────────
+
+        private static IEnumerable<Element> Instances(Document doc, BuiltInCategory bic) =>
+            new FilteredElementCollector(doc).OfCategory(bic).WhereElementIsNotElementType()
+                .Where(e => e is FamilyInstance || e is Railing);
+
+        private static ViewSchedule? Schedule(Document doc, Category c) =>
+            new FilteredElementCollector(doc).OfClass(typeof(ViewSchedule)).Cast<ViewSchedule>()
+                .FirstOrDefault(v => v.Definition.IsKeySchedule && v.Definition.CategoryId == c.Id && v.Name == ScheduleName(c));
+
+        private static DetailProject Read(Document doc, out int outOfStep)
+        {
+            var project = new DetailProject();
+            outOfStep = 0;
+            foreach (var bic in Categories)
+            {
+                var cat = Category.GetCategory(doc, bic);
+                if (cat == null) continue;
+                var placed = Instances(doc, bic).GroupBy(e => e.GetTypeId().Value).ToDictionary(g => g.Key, g => g.Count());
+                foreach (var e in new FilteredElementCollector(doc).OfCategory(bic).WhereElementIsElementType().OfType<ElementType>())
+                {
+                    var ac = (e.get_Parameter(CodeParameter)?.AsString() ?? "").Trim();
+                    if (ac.Length == 0) continue;
+                    project.Types.Add(new DetailType
+                    {
+                        Id = e.Id.Value,
+                        Category = bic.ToString(),
+                        Name = e.FamilyName + " : " + e.Name,
+                        AssemblyCode = ac,
+                        Model = (e.get_Parameter(BuiltInParameter.ALL_MODEL_MODEL)?.AsString() ?? "").Trim(),
+                        Description = e.get_Parameter(BuiltInParameter.ALL_MODEL_DESCRIPTION)?.AsString() ?? "",
+                        Placed = placed.TryGetValue(e.Id.Value, out var n) ? n : 0,
+                    });
+                }
+
+                var schedule = Schedule(doc, cat);
+                if (schedule == null) continue;
+                foreach (var row in new FilteredElementCollector(doc, schedule.Id).ToElements())
+                {
+                    if (DetailKey.ParseName(UsageKeyScheduleBuilder.KeyRowName(row)) is not { } name) continue;
+                    var key = new DetailKey { Id = row.Id.Value, Category = bic.ToString(), AssemblyCode = name.AssemblyCode, Code = name.Code };
+                    foreach (var f in DetailField.All.Where(f => f.Parameter != null))
+                        key.Values[f.Id] = row.LookupParameter(f.Parameter)?.AsString() ?? "";
+                    project.Keys.Add(key);
+                }
+            }
+
+            // The item's Description is its types': the first one that has any.
+            foreach (var k in project.Keys)
+                k.Values["desc"] = DetailRules.Members(project, k).Select(t => t.Description.Trim()).FirstOrDefault(d => d.Length > 0) ?? "";
+
+            // Instances whose key row isn't their type's.
+            var want = project.Types.Where(t => DetailRules.KeyFor(project, t) != null).ToDictionary(t => t.Id, t => DetailRules.KeyFor(project, t)!.Id);
+            foreach (var bic in Categories)
+            {
+                var cat = Category.GetCategory(doc, bic);
+                var keyName = cat == null ? null : Schedule(doc, cat)?.KeyScheduleParameterName;
+                foreach (var i in Instances(doc, bic))
+                    if (want.TryGetValue(i.GetTypeId().Value, out var row)
+                        && (keyName == null || i.LookupParameter(keyName)?.AsElementId()?.Value != row)) outOfStep++;
+            }
+            return project;
+        }
+
+        /// <summary>The office assembly code file as code → (description, parent); empty when it isn't on this PC.</summary>
+        private static Dictionary<string, (string Text, string Parent)> ReadCodeTree()
+        {
+            var path = Path.Combine(AssemblyCodeFile.Folder, AssemblyCodeFile.FileName);
+            if (!File.Exists(path)) return new Dictionary<string, (string, string)>();
+            return AssemblyCodeFile.Read(path).Codes.GroupBy(c => c.Key).ToDictionary(g => g.Key, g => (g.First().Text, g.First().Parent));
+        }
+
+        private static string? MissingFromOfficeFile()
+        {
+            var path = SharedParameterFile.OfficePath;
+            if (!File.Exists(path)) return "The office shared parameter file isn't on this PC, so OK can't add the text parameters to a project that lacks them:\n" + path;
+            var names = new HashSet<string>(SharedParameterFile.Read(path).Select(d => d.Name), StringComparer.Ordinal);
+            var missing = DetailField.All.Where(f => f.Parameter != null && !names.Contains(f.Parameter)).Select(f => f.Parameter).ToList();
+            return missing.Count == 0 ? null : "The office shared parameter file lacks " + string.Join(", ", missing) + ".";
+        }
+
+        // ── Writing ─────────────────────────────────────────────────────────
+
+        private static List<string> Apply(Document doc, DetailPlan plan)
+        {
+            var failed = new List<string>();
+            using var tx = new Transaction(doc, "RVTuk — Detail Sheets");
+            tx.Start();
+
+            var byCategory = Categories.ToDictionary(b => b.ToString(), b => Category.GetCategory(doc, b));
+            var used = new HashSet<string>(plan.Keys.Select(k => k.Category).Concat(plan.Create.Select(k => k.Category)));
+            if (plan.Create.Count + plan.Write.Count > 0 || used.Count > 0)
+            {
+                failed.AddRange(BindTexts(doc, Categories.Select(b => byCategory[b.ToString()]).Where(c => c != null).ToList()));
+                doc.Regenerate();
+            }
+
+            var schedules = new Dictionary<string, ViewSchedule>();
+            ViewSchedule ScheduleOf(string category)
+            {
+                if (schedules.TryGetValue(category, out var s)) return s;
+                var cat = byCategory[category];
+                s = Schedule(doc, cat) ?? NewSchedule(doc, cat);
+                foreach (var f in DetailField.All.Where(f => f.Parameter != null))
+                    UsageKeyScheduleBuilder.TryAddFieldIfMissing(doc, s, f.Parameter, null);
+                return schedules[category] = s;
+            }
+
+            if (plan.Delete.Count > 0) doc.Delete(plan.Delete.Select(id => new ElementId(id)).ToList());
+            foreach (var (id, name) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), name);
+            foreach (var k in plan.Create)
+            {
+                var s = ScheduleOf(k.Category);
+                var before = new HashSet<ElementId>(new FilteredElementCollector(doc, s.Id).ToElementIds());
+                var body = s.GetTableData().GetSectionData(SectionType.Body);
+                body.InsertRow(body.FirstRowNumber);
+                var row = new FilteredElementCollector(doc, s.Id).ToElements().FirstOrDefault(e => !before.Contains(e.Id))
+                          ?? throw new InvalidOperationException("Could not make the key row " + k.Name + ".");
+                UsageKeyScheduleBuilder.SetKeyRowName(row, k.Name);
+                foreach (var f in DetailField.All.Where(f => f.Parameter != null))
+                    row.LookupParameter(f.Parameter)?.Set(k.Value(f.Id));
+            }
+            foreach (var (id, field, value) in plan.Write)
+            {
+                var f = DetailField.All.First(x => x.Id == field);
+                if (f.Parameter != null) doc.GetElement(new ElementId(id))?.LookupParameter(f.Parameter)?.Set(value);
+            }
+            foreach (var (id, model) in plan.Models)
+                if (doc.GetElement(new ElementId(id))?.get_Parameter(BuiltInParameter.ALL_MODEL_MODEL) is { IsReadOnly: false } p) p.Set(model);
+                else failed.Add($"Model of {doc.GetElement(new ElementId(id))?.Name}");
+            foreach (var (id, text) in plan.Descriptions)
+                doc.GetElement(new ElementId(id))?.get_Parameter(BuiltInParameter.ALL_MODEL_DESCRIPTION)?.Set(text);
+
+            // Every placed instance to its type's row, found by name now that every row exists.
+            var rows = new Dictionary<(string, string), ElementId>();
+            foreach (var category in plan.Keys.Select(k => k.Category).Distinct())
+                foreach (var row in new FilteredElementCollector(doc, ScheduleOf(category).Id).ToElements())
+                    rows[(category, UsageKeyScheduleBuilder.KeyRowName(row))] = row.Id;
+            var typesOf = plan.Keys.ToDictionary(k => k.TypeId);
+            foreach (var bic in Categories)
+                foreach (var i in Instances(doc, bic))
+                {
+                    if (!typesOf.TryGetValue(i.GetTypeId().Value, out var k) || !rows.TryGetValue((k.Category, k.Key), out var rowId)) continue;
+                    var p = i.LookupParameter(schedules[k.Category].KeyScheduleParameterName);
+                    if (p == null || p.AsElementId() == rowId) continue;
+                    // ponytail: an instance in a group or borrowed by someone else is listed, not forced.
+                    try { if (p.IsReadOnly || !p.Set(rowId)) failed.Add($"{i.Name} ({i.Id.Value})"); }
+                    catch (Exception ex) { failed.Add($"{i.Name} ({i.Id.Value}): {ex.Message}"); }
+                }
+
+            tx.Commit();
+            return failed;
+        }
+
+        private static ViewSchedule NewSchedule(Document doc, Category cat)
+        {
+            if (!ViewSchedule.IsValidCategoryForKeySchedule(cat.Id))
+                throw new InvalidOperationException($"Revit has no key schedule for {cat.Name}, so its items can't carry texts.");
+            var s = ViewSchedule.CreateKeySchedule(doc, cat.Id);
+            s.Name = ScheduleName(cat);
+            // One name for all six if Revit takes it, else the category's own.
+            try { s.KeyScheduleParameterName = KeyParameter; }
+            catch (Autodesk.Revit.Exceptions.ApplicationException) { s.KeyScheduleParameterName = KeyParameter + " " + cat.Name; }
+            return s;
+        }
+
+        /// <summary>
+        /// Binds the text parameters to the detail categories as instance parameters, from the office shared
+        /// parameter file, adding a category one lacks. A text bound to the types can't be driven by a key: listed.
+        /// </summary>
+        private static List<string> BindTexts(Document doc, List<Category> cats)
+        {
+            var problems = new List<string>();
+            var app = doc.Application;
+            var bound = new Dictionary<string, (Definition Def, ElementBinding Binding)>(StringComparer.Ordinal);
+            var it = doc.ParameterBindings.ForwardIterator();
+            while (it.MoveNext())
+                if (it.Key is Definition d && it.Current is ElementBinding b) bound[d.Name] = (d, b);
+
+            DefinitionFile? file = null;
+            var original = app.SharedParametersFilename;
+            try
+            {
+                foreach (var f in DetailField.All.Where(f => f.Parameter != null))
+                {
+                    var name = f.Parameter!;
+                    if (bound.TryGetValue(name, out var have))
+                    {
+                        if (have.Binding is TypeBinding) { problems.Add($"{name} is a type parameter in this project, so a key can't drive it."); continue; }
+                        var lacking = cats.Where(c => !have.Binding.Categories.Contains(c)).ToList();
+                        if (lacking.Count == 0) continue;
+                        foreach (var c in lacking) have.Binding.Categories.Insert(c);
+                        doc.ParameterBindings.ReInsert(have.Def, have.Binding);
+                        continue;
+                    }
+                    if (file == null)
+                    {
+                        app.SharedParametersFilename = SharedParameterFile.OfficePath;
+                        file = app.OpenSharedParameterFile();
+                        if (file == null) { problems.Add("The office shared parameter file couldn't be opened, so the texts weren't added."); return problems; }
+                    }
+                    var def = file.Groups.SelectMany(g => g.Definitions.Cast<Definition>()).OfType<ExternalDefinition>().FirstOrDefault(x => x.Name == name);
+                    if (def == null) { problems.Add($"{name} isn't in the office shared parameter file."); continue; }
+                    var set = app.Create.NewCategorySet();
+                    foreach (var c in cats) set.Insert(c);
+                    doc.ParameterBindings.Insert(def, app.Create.NewInstanceBinding(set), GroupTypeId.IdentityData);
+                }
+            }
+            finally
+            {
+                try { app.SharedParametersFilename = original; } catch { }
+            }
+            return problems;
+        }
+    }
+}

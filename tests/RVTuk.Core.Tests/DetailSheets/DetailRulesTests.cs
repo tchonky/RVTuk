@@ -12,11 +12,11 @@ public class DetailRulesTests
         new() { Id = id, Category = "Windows", AssemblyCode = ac, Code = code, Values = new Dictionary<string, string> { ["desc"] = desc } };
 
     // The mock's A-WN: series 1XX (101, 102, 102 again, 103), 205 on its own.
-    private static DetailProject Windows() => new()
+    private static DetailProject Windows() => new DetailProject()
     {
         Types = { T(1, "A-WN", "101"), T(2, "A-WN", "102"), T(3, "A-WN", "102"), T(4, "A-WN", "103"), T(5, "A-WN", "205"), T(6, "A-WN", "") },
         Keys = { K(10, "A-WN", "1XX", "DK"), K(11, "A-WN", "205", "Slide") },
-    };
+    }.WithDescriptions();
 
     [Fact]
     public void TheLaterOfTwoTypesWithOneModelIsTheDuplicate()
@@ -138,5 +138,45 @@ public class DetailRulesTests
         Assert.Equal(("E-SI", "52"), DetailKey.ParseName(" E-SI 52 "));
         Assert.Null(DetailKey.ParseName("Kitchen cabinets"));
         Assert.Null(DetailKey.ParseName("A-WN 1X2"));
+    }
+}
+
+internal static class Fixtures
+{
+    /// <summary>Each type's Description as its item's, as a model in step has them.</summary>
+    public static DetailProject WithDescriptions(this DetailProject p)
+    {
+        foreach (var t in p.Types) t.Description = DetailRules.KeyFor(p, t)?.Value("desc") ?? "";
+        return p;
+    }
+}
+
+public class DetailDescriptionTests
+{
+    [Fact]
+    public void TheItemsDescriptionGoesOnEveryTypeButAnEmptyOneWipesNothing()
+    {
+        var before = new DetailProject
+        {
+            Types =
+            {
+                new DetailType { Id = 1, AssemblyCode = "A-WN", Model = "101", Description = "DK" },
+                new DetailType { Id = 2, AssemblyCode = "A-WN", Model = "102", Description = "old" },
+                new DetailType { Id = 3, AssemblyCode = "A-WN", Model = "205", Description = "maker's text" },
+            },
+            Keys =
+            {
+                new DetailKey { Id = 10, AssemblyCode = "A-WN", Code = "1XX", Values = { ["desc"] = "DK" } },
+                new DetailKey { Id = 11, AssemblyCode = "A-WN", Code = "205" },
+            },
+        };
+        Assert.Equal(new[] { (2L, "DK") }, DetailPlan.Between(before, before.Copy()).Descriptions);
+
+        var now = before.Copy();
+        now.Keys[1].Values["desc"] = "Slide";
+        now.Keys[0].Values["desc"] = "";
+        var plan = DetailPlan.Between(before, now);
+        Assert.Contains((3L, "Slide"), plan.Descriptions);
+        Assert.Contains((1L, ""), plan.Descriptions);
     }
 }

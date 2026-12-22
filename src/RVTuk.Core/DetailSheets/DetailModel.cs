@@ -5,12 +5,12 @@ using System.Linq;
 namespace RVTuk.Core.DetailSheets
 {
     /// <summary>
-    /// The texts a detail sheet lists, each an instance shared parameter of the office file that a
-    /// key schedule drives. Empty ones are allowed and left off the sheet.
+    /// The texts a detail sheet lists: instance shared parameters of the office file that a key
+    /// schedule drives, and the type's Description. Empty ones are allowed and left off the sheet.
     /// </summary>
     public sealed class DetailField
     {
-        public DetailField(string id, string hebrew, string english, string parameter)
+        public DetailField(string id, string hebrew, string english, string? parameter)
         {
             Id = id; Hebrew = hebrew; English = english; Parameter = parameter;
         }
@@ -18,23 +18,27 @@ namespace RVTuk.Core.DetailSheets
         public string Id { get; }
         public string Hebrew { get; }
         public string English { get; }
-        /// <summary>The shared parameter's name in the office file.</summary>
-        public string Parameter { get; }
+        /// <summary>The shared parameter's name in the office file; null for Revit's own type Description.</summary>
+        public string? Parameter { get; }
 
-        // ponytail: the parameter names are a guess until Daniel names them as the office file has them.
+        /// <summary>
+        /// The office file's names (Daniel, 2026-12-22, group .KKarc). Description is Revit's own type
+        /// parameter (<see cref="Parameter"/> null): a key cannot drive a type parameter, so OK writes it
+        /// on every type of the item instead.
+        /// </summary>
         public static readonly IReadOnlyList<DetailField> All = new[]
         {
-            new DetailField("desc", "תיאור", "Description", "KK_Description"),
-            new DetailField("series", "סדרה", "Series", "KK_Series"),
-            new DetailField("opening", "פתיחה", "Opening", "KK_Opening"),
-            new DetailField("wing", "כנף", "Wing", "KK_Wing"),
-            new DetailField("frame", "משקוף", "Frame", "KK_Frame"),
+            new DetailField("desc", "תיאור", "Description", null),
+            new DetailField("series", "סדרה", "Series", "Series"),
+            new DetailField("opening", "פתיחה", "Opening", "Opening"),
+            new DetailField("wing", "כנף", "Wing", "Wing"),
+            new DetailField("frame", "משקוף", "Frame", "Frame"),
             new DetailField("finish", "גמר", "Finish", "Finishing"),
             new DetailField("colour", "גוון", "Colour", "Color"),
-            new DetailField("hardware", "פרזול", "Hardware", "KK_Hardware"),
-            new DetailField("glazing", "זיגוג", "Glazing", "KK_Glazing"),
-            new DetailField("details", "פרטים", "Details", "KK_Details"),
-            new DetailField("remarks", "הערות", "Remarks", "KK_Remarks"),
+            new DetailField("hardware", "פרזול", "Hardware", "Hardware"),
+            new DetailField("glazing", "זיגוג", "Glazing", "Glazing"),
+            new DetailField("details", "פרטים", "Details", "Details"),
+            new DetailField("remarks", "הערות", "Remarks", "Remarks"),
         };
     }
 
@@ -49,6 +53,8 @@ namespace RVTuk.Core.DetailSheets
         public string AssemblyCode { get; set; } = "";
         /// <summary>The type's Model as typed; it counts only when <see cref="DetailRules.IsModel"/>.</summary>
         public string Model { get; set; } = "";
+        /// <summary>Its built-in Description, the one field kept on the type.</summary>
+        public string Description { get; set; } = "";
         /// <summary>How many instances of it are placed.</summary>
         public int Placed { get; set; }
     }
@@ -106,7 +112,7 @@ namespace RVTuk.Core.DetailSheets
         {
             Types = Types.Select(t => new DetailType
             {
-                Id = t.Id, Category = t.Category, Name = t.Name, AssemblyCode = t.AssemblyCode, Model = t.Model, Placed = t.Placed,
+                Id = t.Id, Category = t.Category, Name = t.Name, AssemblyCode = t.AssemblyCode, Model = t.Model, Placed = t.Placed, Description = t.Description,
             }).ToList(),
             Keys = Keys.Select(k => k.Copy()).ToList(),
         };

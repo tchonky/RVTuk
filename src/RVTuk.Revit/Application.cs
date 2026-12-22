@@ -30,6 +30,7 @@ using RVTuk.Revit.RoomFloors.Commands;
 using RVTuk.Revit.RoofHeights;
 using RVTuk.Revit.WallFinishes.Commands;
 using RVTuk.Revit.AssemblyCodeEditor.Commands;
+using RVTuk.Revit.DetailSheets.Commands;
 using RVTuk.Revit.MaterialBrowser.Commands;
 
 namespace RVTuk.Revit
@@ -118,6 +119,12 @@ namespace RVTuk.Revit
         /// the project's types use that it lacks. In the Setup panel's slide-out until checked in Revit.
         /// </summary>
         private static readonly bool RegisterAssemblyCodeEditor = true;
+
+        /// <summary>
+        /// Detail Sheets: the model's windows, doors, railings and metalwork items (Assembly Code + Model) and their
+        /// texts, kept in key schedules. In the Setup panel's slide-out until checked in Revit.
+        /// </summary>
+        private static readonly bool RegisterDetailSheets = true;
 
         /// <summary>
         /// Material Legend: the "4-TE_1WP – Walls"… legend views, a block per KK_ material the model
@@ -623,7 +630,7 @@ namespace RVTuk.Revit
                 setupPanel.AddItem(legendBtn);
             }
 
-            // The slide-out, as on the RVTuk panel: the Assembly Code Editor until it is checked in Revit.
+            // The slide-out, as on the RVTuk panel: the Assembly Code Editor and Detail Sheets until they are checked in Revit.
             setupPanel.AddSlideOut();
 
             if (RegisterAssemblyCodeEditor)
@@ -640,6 +647,22 @@ namespace RVTuk.Revit
                 codeBtn.Image      = CreateAssemblyCodeEditorIcon(16);
 
                 setupPanel.AddItem(codeBtn);
+            }
+
+            if (RegisterDetailSheets)
+            {
+                var detailBtn = new PushButtonData(
+                    "DetailSheets",
+                    "Detail\nSheets",
+                    assemblyPath,
+                    typeof(DetailSheetsCommand).FullName!)
+                {
+                    ToolTip = "The model's items by Assembly Code + Model (A-WN 205, series A-WN 1XX) and their texts, kept in key schedules."
+                };
+                detailBtn.LargeImage = CreateDetailSheetsIcon(32);
+                detailBtn.Image      = CreateDetailSheetsIcon(16);
+
+                setupPanel.AddItem(detailBtn);
             }
 
             if (!RegisterNeoProperties) return;
@@ -747,6 +770,31 @@ namespace RVTuk.Revit
                 blue.Freeze();
                 ctx.DrawLine(orange, new WpfPoint(s * 0.14, s * 0.27), new WpfPoint(s * 0.86, s * 0.27));
                 ctx.DrawLine(blue, new WpfPoint(s * 0.14, s * 0.73), new WpfPoint(s * 0.86, s * 0.73));
+            }
+            var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        private static BitmapSource CreateDetailSheetsIcon(int size)
+        {
+            var dv = new DrawingVisual();
+            using (var ctx = dv.RenderOpen())
+            {
+                double s = size;
+                ctx.DrawRectangle(new SolidColorBrush(WpfColor.FromRgb(0x25, 0x25, 0x26)), null, new Rect(0, 0, s, s));
+
+                // A sheet: a window drawn on its left, a label/value table on its right.
+                var white = new Pen(new SolidColorBrush(WpfColor.FromRgb(0xF0, 0xF0, 0xF0)), Math.Max(1, s * 0.05));
+                white.Freeze();
+                var blue = new Pen(new SolidColorBrush(WpfColor.FromRgb(0x3C, 0x9C, 0xFF)), Math.Max(1, s * 0.06));
+                blue.Freeze();
+                ctx.DrawRectangle(null, white, new Rect(s * 0.08, s * 0.12, s * 0.84, s * 0.76));
+                ctx.DrawRectangle(null, blue, new Rect(s * 0.17, s * 0.24, s * 0.30, s * 0.52));
+                ctx.DrawLine(blue, new WpfPoint(s * 0.32, s * 0.24), new WpfPoint(s * 0.32, s * 0.76));
+                foreach (var y in new[] { 0.30, 0.45, 0.60, 0.75 })
+                    ctx.DrawLine(white, new WpfPoint(s * 0.56, s * y), new WpfPoint(s * 0.84, s * y));
             }
             var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(dv);

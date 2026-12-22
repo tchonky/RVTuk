@@ -261,7 +261,7 @@ namespace RVTuk.Revit.RishuiZamin
         /// elements whose <c>Element.Name</c> setter throws ("This element does not support
         /// assignment of a user-specified name"), so the parameter is the only reliable path;
         /// the property setter stays as fallback for categories where the parameter is absent.</summary>
-        private static void SetKeyRowName(Element keyRow, string keyName)
+        internal static void SetKeyRowName(Element keyRow, string keyName)
         {
             var p = keyRow.get_Parameter(BuiltInParameter.REF_TABLE_ELEM_NAME);
             if (p != null && !p.IsReadOnly)
@@ -284,7 +284,7 @@ namespace RVTuk.Revit.RishuiZamin
 
         /// <summary>Adds a schedule field by shared-parameter name or by built-in parameter id.
         /// Matching built-ins by id (not display name) keeps this working on localized Revit.</summary>
-        private static bool TryAddFieldIfMissing(Document doc, ViewSchedule schedule, string? parameterName, BuiltInParameter? builtIn)
+        internal static bool TryAddFieldIfMissing(Document doc, ViewSchedule schedule, string? parameterName, BuiltInParameter? builtIn)
         {
             var definition = schedule.Definition;
             var builtInId = builtIn == null ? null : new ElementId(builtIn.Value);
