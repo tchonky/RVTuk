@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.Data.Sqlite;
 using RVTuk.Core.MaterialBrowser;
+using RVTuk.Core.Shared.Standards;
 
 namespace RVTuk.Core.FamilyBrowser.Standards
 {
@@ -33,7 +34,7 @@ namespace RVTuk.Core.FamilyBrowser.Standards
             if (!File.Exists(databasePath)) return result;
             try
             {
-                using var c = MaterialLineStyleStore.Open(databasePath, SqliteOpenMode.ReadOnly);
+                using var c = StandardsDatabase.Open(databasePath, SqliteOpenMode.ReadOnly);
                 using var cmd = c.CreateCommand();
                 cmd.CommandText = "SELECT Guid, Name, DataType, GroupTypeId, IsInstance, Categories FROM ParameterStandard ORDER BY SortOrder";
                 using var r = cmd.ExecuteReader();
@@ -59,7 +60,7 @@ namespace RVTuk.Core.FamilyBrowser.Standards
         /// <summary>Replaces the whole standard, in one transaction. Throws when the database cannot be written.</summary>
         public static void Save(string databasePath, IReadOnlyList<ParameterRule> rules)
         {
-            using var c = MaterialLineStyleStore.Open(databasePath, SqliteOpenMode.ReadWriteCreate);
+            using var c = StandardsDatabase.Open(databasePath, SqliteOpenMode.ReadWriteCreate);
             using (var cmd = c.CreateCommand())
             {
                 cmd.CommandText = "PRAGMA busy_timeout=5000;";

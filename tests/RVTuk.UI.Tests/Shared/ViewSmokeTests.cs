@@ -12,6 +12,9 @@ using RVTuk.Core.AssemblyCodeEditor;
 using RVTuk.Core.DetailSheets;
 using RVTuk.UI.DetailSheets.ViewModels;
 using RVTuk.UI.DetailSheets.Views;
+using RVTuk.Core.OfficeStandards;
+using RVTuk.UI.OfficeStandards.ViewModels;
+using RVTuk.UI.OfficeStandards.Views;
 using RVTuk.UI.AssemblyCodeEditor.Views;
 using RVTuk.UI.AssemblyCodeEditor.ViewModels;
 using RVTuk.UI.MaterialBrowser.Views;
@@ -27,6 +30,7 @@ using RVTuk.UI.RishuiZamin.ViewModels;
 using RVTuk.UI.RishuiZamin.Views;
 using RVTuk.UI.Shared.Themes;
 using Xunit;
+using RVTuk.Core.Shared.Graphics;
 
 namespace RVTuk.UI.Tests.Shared
 {
@@ -43,9 +47,9 @@ namespace RVTuk.UI.Tests.Shared
             // 10 since the Topo Tools pane gave way to the ribbon edit session; 11 with the Area
             // Calc usage picker; 12 with the Area Calc table; 13 with the Family Browser's
             // request window; 18 with the Material Browser and Keynote Editor windows; 19 with the Material Legend window (the count
-            // was not raised when they came, so this failed on master from December 2026); 20 with
-            // the Detail Sheets window.
-            Assert.Equal(20, views.Count);
+            // was not raised when they came, so this failed on master from December 2026); 20 with Office Standards;
+            // 21 with the Detail Sheets window.
+            Assert.Equal(21, views.Count);
 
             var folder = Path.Combine(Path.GetTempPath(), "rvtuk_smoke_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
@@ -78,6 +82,24 @@ namespace RVTuk.UI.Tests.Shared
                     [typeof(DetailSheetsWindow)] = () => new DetailSheetsWindow(new DetailSheetsViewModel(
                         new DetailProject(), new Dictionary<string, (string, string)>(), null), new long[0]),
                     [typeof(RequestWindow)] = () => new RequestWindow(new RequestDialogInput { IsFix = true, FamilyName = "A" }),
+                    // One project-only line pattern, so a row and the detail are drawn too.
+                    [typeof(OfficeStandardsWindow)] = () => new OfficeStandardsWindow(new OfficeStandardsViewModel("t",
+                        new Dictionary<string, List<ProjectType>>
+                        {
+                            [StandardKind.LinePatternKey] = new List<ProjectType>
+                            {
+                                new ProjectType
+                                {
+                                    Id = 1, Uses = 1,
+                                    Type = new StandardType
+                                    {
+                                        Kind = StandardKind.LinePatternKey, Name = "Dash",
+                                        Fields = { new StandardField { Name = "Segments", Value = "Dash 3, Space 1.5" } },
+                                    },
+                                },
+                            },
+                        },
+                        new StandardsLibrary(null, null, false, "u"), null)),
                     [typeof(InstructionsEditorWindow)] = () => new InstructionsEditorWindow(
                         new FamilyBrowserItemViewModel(new FamilyBrowserItem { Id = id, FileName = "A.rfa" }),
                         Path.Combine(folder, "A.rfa"), repo),

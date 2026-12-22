@@ -4,6 +4,7 @@ using RVTuk.Core.MaterialBrowser;
 using RVTuk.Core.Shared.Config;
 using RVTuk.Core.Shared.Standards;
 using RVTuk.Core.WallFinishes;
+using RVTuk.Core.Shared.Graphics;
 
 namespace RVTuk.Revit.Shared
 {

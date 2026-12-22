@@ -31,6 +31,7 @@ using RVTuk.Revit.RoofHeights;
 using RVTuk.Revit.WallFinishes.Commands;
 using RVTuk.Revit.AssemblyCodeEditor.Commands;
 using RVTuk.Revit.DetailSheets.Commands;
+using RVTuk.Revit.OfficeStandards.Commands;
 using RVTuk.Revit.MaterialBrowser.Commands;
 
 namespace RVTuk.Revit
@@ -131,6 +132,12 @@ namespace RVTuk.Revit
         /// uses.
         /// </summary>
         private static readonly bool RegisterMaterialLegend = true;
+
+        /// <summary>
+        /// Office Standards: line and fill patterns, line styles and filled region types against the
+        /// office library, with Sync, Get and Suggest. In the Setup panel's slide-out until checked in Revit.
+        /// </summary>
+        private static readonly bool RegisterOfficeStandards = true;
 
         /// <summary>
         /// Neo Properties is still unreleased: no ribbon panel, no dockable pane, no selection
@@ -630,7 +637,7 @@ namespace RVTuk.Revit
                 setupPanel.AddItem(legendBtn);
             }
 
-            // The slide-out, as on the RVTuk panel: the Assembly Code Editor and Detail Sheets until they are checked in Revit.
+            // The slide-out, as on the RVTuk panel: the Assembly Code Editor, Office Standards and Detail Sheets until they are checked in Revit.
             setupPanel.AddSlideOut();
 
             if (RegisterAssemblyCodeEditor)
@@ -647,6 +654,22 @@ namespace RVTuk.Revit
                 codeBtn.Image      = CreateAssemblyCodeEditorIcon(16);
 
                 setupPanel.AddItem(codeBtn);
+            }
+
+            if (RegisterOfficeStandards)
+            {
+                var standardsBtn = new PushButtonData(
+                    "OfficeStandards",
+                    "Office\nStandards",
+                    assemblyPath,
+                    typeof(OfficeStandardsCommand).FullName!)
+                {
+                    ToolTip = "This project's line and fill patterns, line styles and filled region types against the office library: sync, get and suggest them."
+                };
+                standardsBtn.LargeImage = CreateOfficeStandardsIcon(32);
+                standardsBtn.Image      = CreateOfficeStandardsIcon(16);
+
+                setupPanel.AddItem(standardsBtn);
             }
 
             if (RegisterDetailSheets)
@@ -820,6 +843,39 @@ namespace RVTuk.Revit
                 ctx.DrawLine(blue, new WpfPoint(s * 0.50, s * 0.25), new WpfPoint(s * 0.88, s * 0.25));
                 foreach (var y in new[] { 0.58, 0.72, 0.86 })
                     ctx.DrawLine(white, new WpfPoint(s * 0.12, s * y), new WpfPoint(s * (y > 0.8 ? 0.62 : 0.88), s * y));
+            }
+            var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            bmp.Freeze();
+            return bmp;
+        }
+
+        private static BitmapSource CreateOfficeStandardsIcon(int size)
+        {
+            var dv = new DrawingVisual();
+            using (var ctx = dv.RenderOpen())
+            {
+                double s = size;
+                ctx.DrawRectangle(new SolidColorBrush(WpfColor.FromRgb(0x25, 0x25, 0x26)), null, new Rect(0, 0, s, s));
+
+                // A hatched square above three lines, solid, dashed and dotted: patterns and line styles.
+                var blue = new Pen(new SolidColorBrush(WpfColor.FromRgb(0x3C, 0x9C, 0xFF)), Math.Max(1, s * 0.06));
+                blue.Freeze();
+                var box = new Rect(s * 0.10, s * 0.08, s * 0.44, s * 0.44);
+                ctx.PushClip(new RectangleGeometry(box));
+                for (double d = -0.44; d < 0.44; d += 0.14)
+                    ctx.DrawLine(blue, new WpfPoint(box.Left + s * d, box.Bottom), new WpfPoint(box.Left + s * (d + 0.44), box.Top));
+                ctx.Pop();
+                ctx.DrawRectangle(null, blue, box);
+                var weight = Math.Max(1, s * 0.07);
+                foreach (var (y, dash) in new[] { (0.66, (double[]?)null), (0.80, new[] { 2.0, 1.2 }), (0.94, new[] { 0.01, 1.4 }) })
+                {
+                    var pen = new Pen(new SolidColorBrush(WpfColor.FromRgb(0xF0, 0xF0, 0xF0)), weight);
+                    if (dash != null) pen.DashStyle = new DashStyle(dash, 0);
+                    pen.DashCap = PenLineCap.Round;
+                    pen.Freeze();
+                    ctx.DrawLine(pen, new WpfPoint(s * 0.10, s * y), new WpfPoint(s * 0.90, s * y));
+                }
             }
             var bmp = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
             bmp.Render(dv);

@@ -1,11 +1,19 @@
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
-using RVTuk.Core.MaterialBrowser;
-using RVTuk.UI.MaterialBrowser.ViewModels;
+using RVTuk.Core.Shared.Graphics;
 
-namespace RVTuk.UI.MaterialBrowser.Views
+namespace RVTuk.UI.Shared.Controls
 {
+    /// <summary>What a swatch draws: a foreground pattern over a background one, on white.</summary>
+    public sealed class SwatchLook
+    {
+        public FillPatternInfo? Foreground { get; set; }
+        public Rgb? ForegroundColour { get; set; }
+        public FillPatternInfo? Background { get; set; }
+        public Rgb? BackgroundColour { get; set; }
+    }
+
     /// <summary>A material's cut or surface look drawn from its patterns' grids: background, then foreground, on white, as Revit draws it.</summary>
     public sealed class PatternSwatch : FrameworkElement
     {

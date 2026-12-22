@@ -6,6 +6,7 @@ using System.Text.Json;
 using RVTuk.Core.RishuiZamin;
 using RVTuk.Core.Shared.Config;
 using Xunit;
+using RVTuk.Core.Shared.Graphics;
 
 namespace RVTuk.Core.Tests.Shared;
 

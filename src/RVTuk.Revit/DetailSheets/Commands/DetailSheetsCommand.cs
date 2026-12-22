@@ -8,7 +8,7 @@ using Autodesk.Revit.DB.Architecture;
 using Autodesk.Revit.UI;
 using RVTuk.Core.AssemblyCodeEditor;
 using RVTuk.Core.DetailSheets;
-using RVTuk.Core.FamilyBrowser.Standards;
+using RVTuk.Core.Shared.Standards;
 using RVTuk.Revit.RishuiZamin;
 using RVTuk.UI.DetailSheets.ViewModels;
 using RVTuk.UI.DetailSheets.Views;
