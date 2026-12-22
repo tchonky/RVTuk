@@ -78,7 +78,7 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
         public bool HasChoices => IsEditing && Choices != null;
         public bool HasBox => IsEditing && Choices == null;
         public bool ShowsText => !IsEditing;
-        public bool IsMultiline => Spec.Kind == FieldKind.Grids;
+        public bool IsMultiline => Spec.Kind == FieldKind.Grids || Spec.Kind == FieldKind.Categories;
     }
 
     /// <summary>A pattern a type draws with, and what becomes of it.</summary>
@@ -155,7 +155,7 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
         public string Chip => SuggestedOn != null ? "Suggested" : "";
         public bool HasChip => SuggestedOn != null;
         public bool IsOn => _action != RowAction.None;
-        public bool HasButton => State == RowState.Differs || State == RowState.OnlyInOffice
+        public bool HasButton => ((State == RowState.Differs || State == RowState.OnlyInOffice) && Row.Blocked == null)
                                  || (State == RowState.OnlyInProject && (_owner.IsMaintainer || SuggestedOn == null));
         public string ButtonText =>
             State == RowState.Differs ? (IsOn ? "✓ Sync" : "⟲ Sync")
@@ -222,9 +222,13 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
                     case RowState.Differs:
                         text = R.Differences.Count > 0 ? "Differs from the office library." : "Its values are the office's.";
                         if (o!.Note.Length > 0) text += " The office's last change" + (saved.Length > 0 ? ", " + saved : "") + ": " + o.Note;
+                        if ((R.Blocked ?? R.SyncLeaves) != null) text += " " + (R.Blocked ?? R.SyncLeaves);
                         break;
                     case RowState.OnlyInProject: text = "Only in this project: the office library has no " + Row.Kind.Noun + " of this name."; break;
-                    default: text = "In the office library" + (saved.Length > 0 ? " (" + saved + ")" : "") + ", not in this project yet."; break;
+                    default:
+                        text = "In the office library" + (saved.Length > 0 ? " (" + saved + ")" : "") + ", not in this project yet.";
+                        if (R.Blocked != null) text += " " + R.Blocked;
+                        break;
                 }
                 if (R.Renamed)
                     text += " The office calls it " + o!.Name + " now" + (Row.Kind.CanRename ? "; Sync renames it." : "; Revit cannot rename a line style, so it keeps this name.");
@@ -235,18 +239,18 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
 
         public string ProjectLabel => R.State == RowState.Same ? "This project, same as the office library" : "This project";
         public Preview? ProjectPreview => R.Project == null ? null : _owner.Look(R.Project.Type, true);
-        public bool HasProjectPreview => R.Project != null;
+        public bool HasProjectPreview => ProjectPreview != null;
         public string OfficeLabel => IsEditing ? "Office library, as edited" : "Office library" + (R.Office == null ? "" : ", " + OfficeStandardsViewModel.Saved(R.Office));
         public Preview? OfficePreview => IsEditing ? _owner.Look(_draft, false) : R.Office == null ? null : _owner.Look(R.Office, false);
-        public bool HasOfficePreview => IsEditing || (R.Office != null && R.State != RowState.Same);
+        public bool HasOfficePreview => OfficePreview != null && (IsEditing || R.State != RowState.Same);
 
         public List<FieldRow> Fields { get; private set; }
         public List<NeedRow> Needs { get; }
         public bool HasNeeds => Needs.Count > 0;
 
-        public bool ShowsSync => R.State == RowState.Differs && !IsEditing;
+        public bool ShowsSync => R.State == RowState.Differs && R.Blocked == null && !IsEditing;
         public string SyncText => Row.Action == RowAction.Sync ? "✓ Syncs on OK" : "⟲ Sync to the office's";
-        public bool ShowsGet => R.State == RowState.OnlyInOffice && !IsEditing;
+        public bool ShowsGet => R.State == RowState.OnlyInOffice && R.Blocked == null && !IsEditing;
         public string GetText => Row.Action == RowAction.Get ? "✓ Comes in on OK" : "⬇ Get";
         public bool ShowsUpdate => Maint && R.State == RowState.Differs && !IsEditing;
         public bool ShowsAdd => Maint && R.State == RowState.OnlyInProject;
@@ -450,7 +454,7 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
 
         // ── The list's own buttons ──────────────────────────────────────────
 
-        private List<RowViewModel> VisibleDiffering => Rows.Where(r => r.State == RowState.Differs).ToList();
+        private List<RowViewModel> VisibleDiffering => Rows.Where(r => r.State == RowState.Differs && r.Row.Blocked == null).ToList();
         public bool ShowsSyncAll => !_picking && VisibleDiffering.Count > 1;
         public string SyncAllText
         {
@@ -543,7 +547,7 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
                 })
                 .ToList();
             foreach (var r in _all)
-                if (actions.TryGetValue(r.Key, out var a)
+                if (actions.TryGetValue(r.Key, out var a) && r.Row.Blocked == null
                     && ((a == RowAction.Sync && r.State == RowState.Differs) || (a == RowAction.Get && r.State == RowState.OnlyInOffice)))
                     r.Action = a;
             foreach (var r in _all)
@@ -620,7 +624,7 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
         internal List<FieldRow> FieldsOf(StandardKind kind, StandardType? left, StandardType? office, IReadOnlyList<string> differences, Action? changed) =>
             kind.Fields.Select(f => new FieldRow(f, left == null ? "—" : left.Get(f.Name), office == null ? "—" : office.Get(f.Name),
                 differences.Contains(f.Name), changed == null ? null : ChoicesFor(f, office!.Get(f.Name)),
-                changed == null ? (Action<string>?)null : v => { office!.Set(f.Name, v); changed(); })).ToList();
+                changed == null || f.Kind == FieldKind.Fixed ? (Action<string>?)null : v => { office!.Set(f.Name, v); changed(); })).ToList();
 
         private IReadOnlyList<string>? ChoicesFor(FieldSpec f, string current)
         {
@@ -757,8 +761,8 @@ namespace RVTuk.UI.OfficeStandards.ViewModels
             Selected = row;
             switch (row.State)
             {
-                case RowState.Differs: row.Action = row.Action == RowAction.Sync ? RowAction.None : RowAction.Sync; break;
-                case RowState.OnlyInOffice: row.Action = row.Action == RowAction.Get ? RowAction.None : RowAction.Get; break;
+                case RowState.Differs when row.Row.Blocked == null: row.Action = row.Action == RowAction.Sync ? RowAction.None : RowAction.Sync; break;
+                case RowState.OnlyInOffice when row.Row.Blocked == null: row.Action = row.Action == RowAction.Get ? RowAction.None : RowAction.Get; break;
                 case RowState.OnlyInProject:
                     if (IsMaintainer) Add(row);
                     else Suggest(row);

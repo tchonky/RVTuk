@@ -23,6 +23,10 @@ internal static class Types
         Make(StandardKind.FilledRegionKey, name, ("Foreground pattern", foreground), ("Foreground colour", "#808080"),
             ("Background pattern", background), ("Background colour", "#FFFFFF"), ("Line weight", "1"), ("Masking", "Yes"));
 
+    public static StandardType Param(string name, string guid = "6f1c2a3b-0000-4000-8000-000000000001", string group = "Identity Data",
+        string binding = "Instance", string categories = "Doors\nWalls") =>
+        Make(StandardKind.ProjectParameterKey, name, ("GUID", guid), ("Data type", "Text"), ("Group", group), ("Binding", binding), ("Categories", categories));
+
     public static StandardType Make(string kind, string name, params (string Field, string Value)[] fields)
     {
         var t = new StandardType { Kind = kind, Name = name };
@@ -37,6 +41,45 @@ public class StandardsComparerTests
 {
     private static List<StandardRow> Compare(StandardKind kind, IEnumerable<StandardType> project, params StandardType[] office) =>
         StandardsComparer.Compare(kind, project.Select(t => Types.InProject(t)), office);
+
+    private static StandardRow Param(StandardType project, StandardType office) =>
+        Assert.Single(Compare(StandardKind.ProjectParameters, new[] { project }, office));
+
+    [Fact]
+    public void A_parameter_s_categories_compare_in_any_order_and_case()
+    {
+        Assert.Equal(RowState.Same, Param(Types.Param("KK_Code", categories: "walls\nDoors"), Types.Param("KK_Code")).State);
+    }
+
+    [Fact]
+    public void Another_parameter_of_the_same_name_cannot_be_synced()
+    {
+        var row = Param(Types.Param("KK_Code", guid: "6f1c2a3b-0000-4000-8000-0000000000ff"), Types.Param("KK_Code"));
+        Assert.Equal(RowState.Differs, row.State);
+        Assert.Contains("GUID", row.Blocked);
+    }
+
+    [Fact]
+    public void Sync_adds_categories_and_moves_the_group_but_keeps_what_would_lose_values()
+    {
+        // The office's group, and Doors, Sync can do; Windows and the type binding stay as this project has them.
+        var row = Param(Types.Param("KK_Code", group: "Other", binding: "Type", categories: "Walls\nWindows"), Types.Param("KK_Code"));
+        Assert.Null(row.Blocked);
+        Assert.Contains("Windows", row.SyncLeaves);
+        Assert.Contains("a type parameter", row.SyncLeaves);
+
+        // With only those left, Sync has nothing to do.
+        row = Param(Types.Param("KK_Code", categories: "Doors\nWalls\nWindows"), Types.Param("KK_Code"));
+        Assert.Contains("Windows", row.Blocked);
+    }
+
+    [Fact]
+    public void A_plain_project_parameter_cannot_be_got()
+    {
+        var row = Assert.Single(Compare(StandardKind.ProjectParameters, new StandardType[0], Types.Param("KK_Note", guid: "")));
+        Assert.Equal(RowState.OnlyInOffice, row.State);
+        Assert.Contains("shared", row.Blocked);
+    }
 
     [Fact]
     public void Each_pair_gets_its_state()
@@ -232,6 +275,12 @@ public class StandardsLibraryTests : IDisposable
         var error = Admin().Save(new[] { New(Types.Style("KK_Hidden", pattern: "KK_Dash")) });
         Assert.Contains("KK_Dash", error);
         Assert.Empty(Staff().Types);
+    }
+
+    [Fact]
+    public void A_parameter_needs_a_category()
+    {
+        Assert.Contains("Categories", Admin().Save(new[] { New(Types.Param("KK_Code", categories: " \n ")) }));
     }
 
     [Fact]

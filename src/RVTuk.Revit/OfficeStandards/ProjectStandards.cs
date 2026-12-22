@@ -5,6 +5,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using RVTuk.Core.OfficeStandards;
 using RVTuk.Core.Shared.Graphics;
+using RVTuk.Core.Shared.Standards;
 
 namespace RVTuk.Revit.OfficeStandards
 {
@@ -41,6 +42,7 @@ namespace RVTuk.Revit.OfficeStandards
                 case StandardKind.ModelPatternKey: return FillPatterns(FillPatternTarget.Model);
                 case StandardKind.LineStyleKey: return LineStyles();
                 case StandardKind.FilledRegionKey: return FilledRegions();
+                case StandardKind.ProjectParameterKey: return ProjectParameters();
                 default: return new List<ProjectType>();
             }
         }
@@ -145,6 +147,47 @@ namespace RVTuk.Revit.OfficeStandards
                 .ToList();
         }
 
+        private List<ProjectType> ProjectParameters()
+        {
+            var result = new List<ProjectType>();
+            var it = _doc.ParameterBindings.ForwardIterator();
+            while (it.MoveNext())
+            {
+                if (!(it.Key is InternalDefinition d) || !(it.Current is ElementBinding b)) continue;
+                result.Add(new ProjectType
+                {
+                    Id = d.Id.Value,
+                    Uses = Holding(d.Id, b.Categories),
+                    Type = Make(StandardKind.ProjectParameterKey, d.Name,
+                        ("GUID", (_doc.GetElement(d.Id) as SharedParameterElement)?.GuidValue.ToString() ?? ""),
+                        ("Data type", SpecLabel(d.GetDataType())),
+                        ("Group", GroupLabel(d.GetGroupTypeId())),
+                        ("Binding", b is TypeBinding ? "Type" : "Instance"),
+                        ("Categories", string.Join("\n", b.Categories.Cast<Category>().Select(c => c.Name)))),
+                });
+            }
+            return result;
+        }
+
+        /// <summary>1 when an element or type of the parameter's categories holds a value for it, else 0: the first found
+        /// ends the search, as counting them all would cost a pass over the model for every parameter.</summary>
+        private int Holding(ElementId parameter, CategorySet categories)
+        {
+            var ids = categories.Cast<Category>().Select(c => c.Id).ToList();
+            if (ids.Count == 0) return 0;
+            try
+            {
+                var first = new FilteredElementCollector(_doc).WherePasses(new ElementMulticategoryFilter(ids))
+                    .WherePasses(new ElementParameterFilter(ParameterFilterRuleFactory.CreateHasValueParameterRule(parameter)))
+                    .FirstElementId();
+                return first == ElementId.InvalidElementId ? 0 : 1;
+            }
+            catch
+            {
+                return 1; // not countable: never hidden as unused
+            }
+        }
+
         // ── Writing ─────────────────────────────────────────────────────────
 
         /// <summary>
@@ -158,9 +201,11 @@ namespace RVTuk.Revit.OfficeStandards
             {
                 foreach (var change in changes.Where(c => c.Kind == kind))
                 {
-                    string? error;
-                    using (var sub = new SubTransaction(_doc))
+                    string? error = change.Project != null && _doc.IsWorkshared && OwnedByOther(new ElementId(change.Project.Id))
+                        ? "another user is editing it; sync with central and try again." : null;
+                    if (error == null)
                     {
+                        using var sub = new SubTransaction(_doc);
                         sub.Start();
                         try { error = Write(change, library); }
                         catch (Exception e) { error = e.Message; }
@@ -174,21 +219,23 @@ namespace RVTuk.Revit.OfficeStandards
         }
 
         /// <summary>
-        /// The maintainer's Save: the edited type made in this project, then rolled back, so one
-        /// Revit refuses never reaches the library. Under its own name, so a name Revit refuses is
-        /// caught too, unless the project has that name already. Why, or null.
+        /// The maintainer's Save: the edited type applied to this project as OK would apply it, over
+        /// this project's own of its name, else as a new one, so a name Revit refuses is caught too;
+        /// then rolled back, so one Revit refuses never reaches the library. Why, or null.
         /// </summary>
         public string? Try(StandardType type, StandardsLibrary library)
         {
-            var probe = type.Copy();
-            if (_read != null && _read.TryGetValue(type.Kind, out var mine)
-                && mine.Any(p => StandardsComparer.Key(p.Type.Name) == StandardsComparer.Key(type.Name)))
-                probe.Name = "RVTuk check " + Guid.NewGuid().ToString("N").Substring(0, 8);
+            var kind = StandardKind.Find(type.Kind)!;
+            var mine = _read != null && _read.TryGetValue(type.Kind, out var list)
+                ? list.FirstOrDefault(p => StandardsComparer.Key(p.Type.Name) == StandardsComparer.Key(type.Name)) : null;
+            // Another parameter of the same name here: nothing in this project can test the office's.
+            if (mine != null && new StandardRow(kind, mine, type, StandardsComparer.Differences(kind, mine.Type, type), false).Blocked != null)
+                return null;
             try
             {
                 using var t = new Transaction(_doc, "RVTuk — check an office type");
                 t.Start();
-                try { return Write(new PendingChange(StandardKind.Find(type.Kind)!, probe, null), library); }
+                try { return Write(new PendingChange(kind, type, mine), library); }
                 finally { t.RollBack(); }
             }
             catch (Exception e)
@@ -201,7 +248,6 @@ namespace RVTuk.Revit.OfficeStandards
         {
             var o = change.Office;
             var id = change.Project == null ? ElementId.InvalidElementId : new ElementId(change.Project.Id);
-            if (change.Project != null && _doc.IsWorkshared && OwnedByOther(id)) return "another user is editing it; sync with central and try again.";
 
             switch (change.Kind.Key)
             {
@@ -265,9 +311,65 @@ namespace RVTuk.Revit.OfficeStandards
                     t.IsMasking = o.Get("Masking") == "Yes";
                     return null;
                 }
+                case StandardKind.ProjectParameterKey:
+                    return change.Project == null ? AddParameter(o) : SyncParameter(change.Project, o);
                 default:
                     return "this version cannot write a " + change.Kind.Label.ToLowerInvariant() + " type.";
             }
+        }
+
+        /// <summary>Sync: the office's group, and its categories added to this project's; what would lose values stays (<see cref="StandardRow.SyncLeaves"/>).</summary>
+        private string? SyncParameter(ProjectType mine, StandardType o)
+        {
+            var row = new StandardRow(StandardKind.ProjectParameters, mine, o, StandardsComparer.Differences(StandardKind.ProjectParameters, mine.Type, o), false);
+            if (row.Blocked != null) return row.Blocked;
+            var it = _doc.ParameterBindings.ForwardIterator();
+            while (it.MoveNext())
+            {
+                if (!(it.Key is InternalDefinition d) || d.Id.Value != mine.Id || !(it.Current is ElementBinding b)) continue;
+                var set = Categories(FieldRules.Categories(o.Get("Categories")));
+                foreach (Category c in b.Categories) set.Insert(c);
+                ElementBinding binding = b is TypeBinding ? _doc.Application.Create.NewTypeBinding(set) : _doc.Application.Create.NewInstanceBinding(set);
+                return _doc.ParameterBindings.ReInsert(d, binding, GroupId(o.Get("Group"))) ? null : "Revit refused the change.";
+            }
+            return "it is no longer in this project.";
+        }
+
+        /// <summary>Get: the office's shared parameter, from the office's shared parameter file, bound as the office binds it.</summary>
+        private string? AddParameter(StandardType o)
+        {
+            if (!Guid.TryParse(o.Get("GUID").Trim(), out var guid))
+                return "a plain project parameter: Revit's API adds only shared ones, so add it by hand in Project Parameters.";
+            var set = Categories(FieldRules.Categories(o.Get("Categories")));
+            var app = _doc.Application;
+            var was = app.SharedParametersFilename;
+            try
+            {
+                app.SharedParametersFilename = SharedParameterFile.OfficePath;
+                var file = app.OpenSharedParameterFile();
+                if (file == null) return "the office's shared parameter file cannot be opened: " + SharedParameterFile.OfficePath;
+                var definition = file.Groups.SelectMany(g => g.Definitions).OfType<ExternalDefinition>().FirstOrDefault(x => x.GUID == guid);
+                if (definition == null) return "the office's shared parameter file has no parameter with its GUID, " + guid + ".";
+                ElementBinding binding = o.Get("Binding").Trim() == "Type" ? app.Create.NewTypeBinding(set) : app.Create.NewInstanceBinding(set);
+                return _doc.ParameterBindings.Insert(definition, binding, GroupId(o.Get("Group"))) ? null : "Revit refused to add it.";
+            }
+            finally
+            {
+                try { app.SharedParametersFilename = was; } catch { /* the user's own file was gone already */ }
+            }
+        }
+
+        private CategorySet Categories(IEnumerable<string> names)
+        {
+            var set = _doc.Application.Create.NewCategorySet();
+            foreach (var name in names)
+            {
+                var c = _doc.Settings.Categories.Cast<Category>().FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new InvalidOperationException("Revit has no category called " + name + ".");
+                if (!c.AllowsBoundParameters) throw new InvalidOperationException(name + " cannot take a project parameter.");
+                set.Insert(c);
+            }
+            return set;
         }
 
         // ponytail: Revit's cached ownership, as of the last sync. A type somebody borrowed since makes Revit
@@ -378,6 +480,32 @@ namespace RVTuk.Revit.OfficeStandards
         {
             int i = Array.IndexOf(StandardKind.Orientations, name);
             return i == 1 ? FillPatternHostOrientation.AsText : i == 2 ? FillPatternHostOrientation.ToHost : FillPatternHostOrientation.ToView;
+        }
+
+        // Labels in Revit's language, as its Project Parameters dialog shows them. ponytail: an office running
+        // Revit in two languages would see every group differ; keep ForgeTypeId.TypeId, less its version, then.
+        private const string OtherGroup = "Other";
+
+        private static string GroupLabel(ForgeTypeId id)
+        {
+            if (id == null || id.Empty()) return OtherGroup;
+            try { return LabelUtils.GetLabelForGroup(id); }
+            catch { return id.TypeId; }
+        }
+
+        private static ForgeTypeId GroupId(string label)
+        {
+            var l = (label ?? "").Trim();
+            if (l.Length == 0 || string.Equals(l, OtherGroup, StringComparison.OrdinalIgnoreCase)) return new ForgeTypeId();
+            foreach (var id in ParameterUtils.GetAllBuiltInGroups())
+                if (string.Equals(GroupLabel(id), l, StringComparison.OrdinalIgnoreCase)) return id;
+            throw new InvalidOperationException("Revit has no parameter group called " + l + ".");
+        }
+
+        private static string SpecLabel(ForgeTypeId id)
+        {
+            try { return LabelUtils.GetLabelForSpec(id); }
+            catch { return id?.TypeId ?? ""; }
         }
 
         private static string ColourText(Color c) => c.IsValid ? FieldRules.FormatColour(c.Red, c.Green, c.Blue) : "#000000";

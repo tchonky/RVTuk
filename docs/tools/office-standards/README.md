@@ -7,11 +7,23 @@ and the report beside it in the Claude project (`system-families/reports/System 
 Materials stay in the Material Browser; both keep the office's types in the same file,
 `.DB\RVTukStandards.db` (`StandardsDatabase`).
 
-**This first slice** covers five kinds, listed down the left: **Filled regions** (Annotation), and
-**Line styles**, **Line patterns**, **Drafting patterns** and **Model patterns** (Graphics). Fill
+**This first slice** covers six kinds, listed down the left: **Filled regions** (Annotation),
+**Line styles**, **Line patterns**, **Drafting patterns** and **Model patterns** (Graphics), and
+**Project parameters** (Project, added on 2026-12-22). Fill
 patterns are two kinds because Revit keeps two lists, and one name can be in both. A fill pattern's
 grids are written as a .pat file's lines, in millimetres, except that a dash of 0 (a .pat file's dot)
 is refused: Revit draws nothing for it, so the maintainer writes a short dash instead.
+
+**Project parameters** are compared by their GUID, data type, group (by the label Revit shows),
+instance or type, and categories (in any order). They are the office's list of what a project binds,
+separate from the Family Browser's parameter standard, which says what families carry; both take
+their shared parameters from the office's shared parameter file in `Template`
+(`SharedParameterFile.OfficePath`). **Get** adds the office's from that file, so only a shared one can
+be got: Revit's API cannot make a plain project parameter. **Sync** moves the group and adds the
+office's categories; it keeps a category the office's is not on and an instance/type binding that
+differs, since Revit would lose those values, and says so. A parameter whose GUID or data type
+differs from the office's is another parameter of the same name: no Sync, only by hand (or Replace,
+when it comes). "Uses" is whether any element or type holds a value: the first found ends the search.
 
 **The rows.** Each kind lists this project's types beside the office library's, matched by name
 (case and outer spaces ignored), each in one of four states, as in the Material Browser:
@@ -63,7 +75,7 @@ Material Browser) changes the library at once, not on OK:
 
 **Not built yet**, in the order agreed on 2026-12-21: the annotation kinds (arrowheads, text,
 dimensions, spot elevations, section and callout tags, viewport types), with **Replace**, which moves
-a project duplicate's uses onto the office's type; object styles; project parameters as a kind; then
+a project duplicate's uses onto the office's type; object styles; then
 walls, floors, roofs and ceilings, curtain kinds, stairs, railings, ramps, sweeps and topo. Later: a
 Projects tab with each model's counts, a mark for a deliberate difference, and *My suggestions* (the
 person who suggested something sees the answer only in the file today). The Line Weights table
@@ -71,8 +83,9 @@ cannot be reached through the Revit API (2027 included), so it stays in the offi
 
 **Not yet checked in Revit.** It compiles for 2024 to 2027; Core's tests pass and so do the
 window's logic tests (`tests/RVTuk.UI.Tests/OfficeStandards`). To check first: a fill pattern's
-Sync, by the same name and by a former one; a filled region type's Get; and Sync in a workshared
-model whose standards someone else owns.
+Sync, by the same name and by a former one; a filled region type's Get; Sync in a workshared
+model whose standards someone else owns; and a project parameter's Sync that adds a category, which
+must keep the values already filled in, and its Get from the office's shared parameter file.
 
 **Entry point:** `src/RVTuk.Revit/OfficeStandards/Commands/OfficeStandardsCommand.cs`; reading and
 writing the project is `ProjectStandards.cs` beside it, the kinds and the library

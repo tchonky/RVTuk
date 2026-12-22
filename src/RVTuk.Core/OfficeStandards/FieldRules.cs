@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using RVTuk.Core.Shared.Graphics;
@@ -36,6 +37,8 @@ namespace RVTuk.Core.OfficeStandards
                     return PatternText.TryParseGrids(v, out _, out var e2) ? null : f.Name + ": " + e2;
                 case FieldKind.DraftingPattern:
                     return v.EndsWith(ModelSuffix, StringComparison.OrdinalIgnoreCase) ? f.Name + " must be a drafting pattern: Revit takes no model pattern there." : null;
+                case FieldKind.Categories:
+                    return Categories(v).Count > 0 ? null : f.Name + " needs at least one category, one a line.";
                 default:
                     return null;
             }
@@ -60,10 +63,18 @@ namespace RVTuk.Core.OfficeStandards
                     return PatternText.TryParseSegments(v, out var s, out _) ? PatternText.FormatSegments(s) : v;
                 case FieldKind.Grids:
                     return PatternText.TryParseGrids(v, out var g, out _) ? PatternText.FormatGrids(g) : v;
+                case FieldKind.Fixed:
+                    return v.ToUpperInvariant();
+                case FieldKind.Categories:
+                    return string.Join("\n", Categories(v).Select(c => c.ToUpperInvariant()).OrderBy(c => c, StringComparer.Ordinal));
                 default:
                     return v;
             }
         }
+
+        /// <summary>A Categories field's names: one a line, each once, case ignored.</summary>
+        public static List<string> Categories(string value) =>
+            (value ?? "").Split('\n').Select(c => c.Trim()).Where(c => c.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
         /// <summary>The type a pattern field names, as (kind, name); null for none and for Revit's own solid patterns.</summary>
         public static (string Kind, string Name)? Reference(FieldSpec f, string value)

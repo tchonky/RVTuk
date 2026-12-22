@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace RVTuk.Core.FamilyBrowser.Standards
+namespace RVTuk.Core.Shared.Standards
 {
     public sealed class SharedParameterDefinition
     {
@@ -15,7 +15,8 @@ namespace RVTuk.Core.FamilyBrowser.Standards
     }
 
     /// <summary>
-    /// Reads Revit's shared parameter file (tab-separated *META/*GROUP/*PARAM text, UTF-16 or
+    /// The office's shared parameter file, which the Family Browser's parameter standard and Office
+    /// Standards' project parameters both take their parameters from. Reads Revit's shared parameter file (tab-separated *META/*GROUP/*PARAM text, UTF-16 or
     /// UTF-8) as text, so the window can list it without Revit. The run reads it again through
     /// Revit's own API.
     /// </summary>

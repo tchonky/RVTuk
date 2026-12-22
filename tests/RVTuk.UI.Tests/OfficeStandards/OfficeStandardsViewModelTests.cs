@@ -104,6 +104,24 @@ namespace RVTuk.UI.Tests.OfficeStandards
         }
 
         [Fact]
+        public void Sync_all_leaves_a_parameter_that_is_another_one_of_the_same_name()
+        {
+            StandardType Param(string name, string guid, string group) => Make(StandardKind.ProjectParameterKey, name, ("GUID", guid),
+                ("Data type", "Text"), ("Group", group), ("Binding", "Instance"), ("Categories", "Walls"));
+            var vm = Vm(Project((Param("A", "6f1c2a3b-0000-4000-8000-0000000000ff", "Other"), 1),
+                    (Param("B", "6f1c2a3b-0000-4000-8000-000000000002", "Other"), 1),
+                    (Param("C", "6f1c2a3b-0000-4000-8000-000000000003", "Other"), 1)),
+                Library(false, Param("A", "6f1c2a3b-0000-4000-8000-000000000001", "Identity Data"),
+                    Param("B", "6f1c2a3b-0000-4000-8000-000000000002", "Identity Data"),
+                    Param("C", "6f1c2a3b-0000-4000-8000-000000000003", "Identity Data")));
+            Assert.False(vm.Rows.Single(r => r.Name == "A").HasButton);
+
+            vm.SyncAll.Execute(null);
+
+            Assert.Equal(new[] { "B", "C" }, vm.Pending.Select(p => p.Office.Name).OrderBy(n => n));
+        }
+
+        [Fact]
         public void A_type_the_office_renamed_syncs_under_its_new_name()
         {
             var vm = Vm(Project((Dashes("KK_Dash"), 1)), Library(false));

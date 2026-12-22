@@ -25,6 +25,12 @@ namespace RVTuk.Core.OfficeStandards
         Segments,
         /// <summary>A fill pattern's grids, as .pat lines (<see cref="PatternText.FormatGrids"/>).</summary>
         Grids,
+        /// <summary>Free text: a parameter's group, by the label Revit gives it.</summary>
+        Text,
+        /// <summary>Fixed when the type is made, never edited or synced: a shared parameter's GUID, its data type.</summary>
+        Fixed,
+        /// <summary>Category names, one a line, in any order.</summary>
+        Categories,
     }
 
     /// <summary>One field of a kind of type. Its value is always text, checked by <see cref="FieldRules"/>.</summary>
@@ -54,6 +60,7 @@ namespace RVTuk.Core.OfficeStandards
         public const string ModelPatternKey = "modelpattern";
         public const string LineStyleKey = "linestyle";
         public const string FilledRegionKey = "filledregion";
+        public const string ProjectParameterKey = "projectparameter";
 
         /// <summary>Revit's own orientations of a drafting pattern in a host's layers, as its Fill Patterns dialog names them.</summary>
         public static readonly string[] Orientations = { "Orient to view", "Keep readable", "Align with element" };
@@ -114,11 +121,20 @@ namespace RVTuk.Core.OfficeStandards
             "Used by 1 material or type", "Used by {0} materials or types", true,
             new FieldSpec("Grids", FieldKind.Grids));
 
+        /// <summary>A project parameter: shared ones by the GUID in the office's shared parameter file; a plain one has none.</summary>
+        public static readonly StandardKind ProjectParameters = new StandardKind(ProjectParameterKey, "Project parameters", "Project",
+            "Holds values", "Holds values", false,
+            new FieldSpec("GUID", FieldKind.Fixed),
+            new FieldSpec("Data type", FieldKind.Fixed),
+            new FieldSpec("Group", FieldKind.Text),
+            new FieldSpec("Binding", FieldKind.Choice, "Instance", "Type"),
+            new FieldSpec("Categories", FieldKind.Categories));
+
         /// <summary>Every kind, as the window lists them.</summary>
-        public static readonly IReadOnlyList<StandardKind> All = new[] { FilledRegions, LineStyles, LinePatterns, DraftingPatterns, ModelPatterns };
+        public static readonly IReadOnlyList<StandardKind> All = new[] { FilledRegions, LineStyles, LinePatterns, DraftingPatterns, ModelPatterns, ProjectParameters };
 
         /// <summary>The order OK applies them in: a pattern before what draws with it.</summary>
-        public static readonly IReadOnlyList<StandardKind> ApplyOrder = new[] { LinePatterns, DraftingPatterns, ModelPatterns, LineStyles, FilledRegions };
+        public static readonly IReadOnlyList<StandardKind> ApplyOrder = new[] { LinePatterns, DraftingPatterns, ModelPatterns, LineStyles, FilledRegions, ProjectParameters };
 
         public static StandardKind? Find(string key) => All.FirstOrDefault(k => k.Key == key);
 
