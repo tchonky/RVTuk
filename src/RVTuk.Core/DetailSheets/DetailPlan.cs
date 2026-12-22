@@ -25,8 +25,14 @@ namespace RVTuk.Core.DetailSheets
         public List<(long Id, string Text)> Descriptions { get; } = new List<(long, string)>();
         /// <summary>Every type with a key row: (type, category, row name). Its instances are set to that row.</summary>
         public List<(long TypeId, string Category, string Key)> Keys { get; } = new List<(long, string, string)>();
+        /// <summary>
+        /// Sheets to make (id 0), to tag with their item's row (linked here, or their row made again), or to renumber:
+        /// (sheet, category, row name, renumber). A sheet takes its item's code when it is made or linked, or when the
+        /// item's code changes here, never otherwise: a number changed by hand in Revit stays (Fable, 2026-12-23).
+        /// </summary>
+        public List<(DetailSheet Sheet, string Category, string Key, bool Renumber)> Sheets { get; } = new List<(DetailSheet, string, string, bool)>();
 
-        public bool ChangesRows => Create.Count + Rename.Count + Write.Count + Delete.Count + Models.Count + Descriptions.Count > 0;
+        public bool ChangesRows => Create.Count + Rename.Count + Write.Count + Delete.Count + Models.Count + Descriptions.Count + Sheets.Count > 0;
 
         public static DetailPlan Between(DetailProject before, DetailProject now)
         {
@@ -51,6 +57,15 @@ namespace RVTuk.Core.DetailSheets
                 var text = key.Value("desc");
                 bool emptied = was.TryGetValue(key.Id, out var b) && b.Value("desc") != text;
                 if (text != t.Description.Trim() && (text.Length > 0 || emptied)) plan.Descriptions.Add((t.Id, text));
+            }
+
+            var names = before.Keys.Where(k => k.Id != 0).ToDictionary(k => k.Id, k => k.Name);
+            foreach (var s in now.Sheets.Where(s => DetailRules.Linked(now, s)))
+            {
+                var k = s.Key!;
+                bool fresh = s.Id == 0 || k.Id == 0 || k.Id != s.Row;
+                bool renamed = names.TryGetValue(k.Id, out var oldName) && oldName != k.Name;
+                if (fresh || renamed) plan.Sheets.Add((s, k.Category, k.Name, s.Id != 0 && s.Number != k.Name));
             }
             return plan;
         }

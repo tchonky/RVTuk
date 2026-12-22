@@ -49,7 +49,7 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="OK" IsDefault="True" MinWidth="80" Margin="0,0,6,0" Click="Ok_Click"
-                        ToolTip="Write the key rows, the Models and the instances' keys as one undo step"/>
+                        ToolTip="Write the key rows, the Models, the instances' keys and the sheets as one undo step"/>
                 <Button Content="Cancel" IsCancel="True" MinWidth="80"
                         ToolTip="Leave the model as it was. Changes to the office library are saved already."/>
             </StackPanel>
@@ -72,11 +72,15 @@
                         <RadioButton x:Name="NoModelFilter" Style="{StaticResource FilterButton}" Checked="Filter_Checked" Tag="No Model">
                             <TextBlock><Run Text="No Model "/><Run Text="{Binding NoModelCount, Mode=OneWay}" Foreground="{StaticResource Brush.TextMuted}"/></TextBlock>
                         </RadioButton>
+                        <RadioButton x:Name="NoSheetFilter" Style="{StaticResource FilterButton}" Checked="Filter_Checked" Tag="No sheet"
+                                     ToolTip="Items with no detail sheet yet: right-click one to create or link its sheet">
+                            <TextBlock><Run Text="No sheet "/><Run Text="{Binding NoSheetCount, Mode=OneWay}" Foreground="{StaticResource Brush.TextMuted}"/></TextBlock>
+                        </RadioButton>
                         <TextBox Style="{StaticResource Search}" Margin="6,0,0,0" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}"/>
                         <Button Content="⌖ Pick" Margin="6,0,0,0" Padding="10,3" Click="Pick_Click"
                                 ToolTip="Hide the window and click an instance in the model: its item is highlighted here. On opening, the window does the same with what is selected in Revit."/>
                         <TextBlock Style="{StaticResource Hint}"
-                                   Text="Double-click a text to edit it. Right-click a row to give or change a Model, or to make a series."/>
+                                   Text="Double-click a text to edit it. Right-click a row to give or change a Model, make a series, or create or link its sheet."/>
                     </DockPanel>
 
                     <DataGrid x:Name="ModelGrid" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" CanUserAddRows="False"
@@ -93,6 +97,9 @@
                             <ContextMenu>
                                 <MenuItem x:Name="ModelItem" Header="Give Model…" Click="Model_Click"/>
                                 <MenuItem x:Name="SeriesItem" Header="Make series…" Click="Series_Click"/>
+                                <Separator/>
+                                <MenuItem x:Name="CreateSheetItem" Header="Create sheet…" Click="CreateSheet_Click"/>
+                                <MenuItem x:Name="LinkSheetItem" Header="Link to sheet…" Click="LinkSheet_Click"/>
                             </ContextMenu>
                         </DataGrid.ContextMenu>
                         <DataGrid.Columns>
@@ -125,6 +132,13 @@
                                 <DataGridTextColumn.ElementStyle>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="TextWrapping" Value="Wrap"/>
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Sheet" Width="110" IsReadOnly="True" Binding="{Binding Sheet}">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
                                         <Setter Property="VerticalAlignment" Value="Center"/>
                                     </Style>
                                 </DataGridTextColumn.ElementStyle>
@@ -223,6 +237,45 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <!-- The eleven text columns are added in code, as My Model's. -->
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="Sheets">
+                <DockPanel Margin="4">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button x:Name="OpenSheetButton" DockPanel.Dock="Right" Content="OK and open sheet" Padding="10,3" IsEnabled="False" Click="OpenSheet_Click"
+                                ToolTip="Applies your changes, as OK does, then opens the selected sheet in Revit"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0" Text="{Binding SheetsHint}"/>
+                    </DockPanel>
+                    <DataGrid x:Name="SheetsGrid" ItemsSource="{Binding SheetRows}" AutoGenerateColumns="False" IsReadOnly="True"
+                              CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" GridLinesVisibility="Horizontal"
+                              SelectionChanged="SheetsGrid_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Sheet" Width="120" Binding="{Binding Number}" FontWeight="SemiBold"/>
+                            <DataGridTextColumn Header="Name" Width="240" Binding="{Binding Name}"/>
+                            <DataGridTextColumn Header="Item" Width="110" Binding="{Binding Item}"/>
+                            <DataGridTextColumn Header="Types" Width="*" Binding="{Binding Types}">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="Placed" Width="60" Binding="{Binding Placed}"/>
+                            <DataGridTextColumn Header="Status" Width="260" Binding="{Binding Status}">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextWrapping" Value="Wrap"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsWarning}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource Brush.UpdateOrange}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </DockPanel>

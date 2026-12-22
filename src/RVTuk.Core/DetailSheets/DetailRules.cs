@@ -143,7 +143,7 @@ namespace RVTuk.Core.DetailSheets
             {
                 // A row of that code with no type left (its types were deleted in Revit): the item brings its own text,
                 // and keeps its own row when it was its only type, so its instances stay attached.
-                if (alone) { p.Keys.Remove(target); old!.Code = model; }
+                if (alone) { TakeSheet(p, target, old!); p.Keys.Remove(target); old!.Code = model; }
                 else if (old != null) target.Values = new Dictionary<string, string>(old.Values);
             }
             else if (target == null && IsModel(model))
@@ -157,7 +157,11 @@ namespace RVTuk.Core.DetailSheets
                 });
             }
             var now = KeyFor(p, t);
-            if (old != null && old != now && Members(p, old).Count == 0) p.Keys.Remove(old);
+            if (old != null && old != now && Members(p, old).Count == 0)
+            {
+                if (now != null) TakeSheet(p, old, now);
+                p.Keys.Remove(old);
+            }
             return now;
         }
 
@@ -175,10 +179,66 @@ namespace RVTuk.Core.DetailSheets
             var series = mine.FirstOrDefault(k => k.Code == code);
             if (series == null && own.Count > 0) { series = own[0]; own.RemoveAt(0); series.Code = code; }
             if (series == null) p.Keys.Add(series = new DetailKey { Category = category, AssemblyCode = ac, Code = code });
-            foreach (var k in own) p.Keys.Remove(k);
+            foreach (var k in own) { TakeSheet(p, k, series); p.Keys.Remove(k); }
             series.Values = new Dictionary<string, string>(values);
             return series;
         }
+
+        // ── Sheets ──────────────────────────────────────────────────────────
+
+        /// <summary>The characters Revit refuses in a name or a sheet number.</summary>
+        public const string Forbidden = "\\:{}[]|;<>?`~";
+
+        /// <summary>The sheet of an item or series, if it has one.</summary>
+        public static DetailSheet? SheetOf(DetailProject p, DetailKey k) => p.Sheets.FirstOrDefault(s => s.Key == k);
+
+        /// <summary>Linked to an item still in the project; a sheet whose row went (it joined a series) is not.</summary>
+        public static bool Linked(DetailProject p, DetailSheet s) => s.Key != null && p.Keys.Contains(s.Key);
+
+        /// <summary>A row that goes hands its sheet to the row its types join, unless that one has a sheet of its own.</summary>
+        private static void TakeSheet(DetailProject p, DetailKey from, DetailKey to)
+        {
+            if (SheetOf(p, to) == null && SheetOf(p, from) is { } s) s.Key = to;
+        }
+
+        /// <summary>
+        /// On reading: each tagged sheet to the key row its tag names. A copied sheet carries the tag too, so a row can
+        /// come back with several: the one numbered as the row wins, else the oldest, and the rest are not linked. A tag
+        /// whose row is gone (deleted, and made again by the window) takes the item numbered as the sheet, if it has no sheet.
+        /// </summary>
+        public static void LinkSheets(DetailProject p)
+        {
+            foreach (var g in p.Sheets.Where(s => s.Tagged && s.Row != 0).GroupBy(s => s.Row))
+                if (p.Keys.FirstOrDefault(k => k.Id == g.Key) is { } key)
+                    g.OrderBy(s => s.Number == key.Name ? 0 : 1).ThenBy(s => s.Id).First().Key = key;
+            foreach (var s in p.Sheets.Where(s => s.Tagged && s.Key == null && p.Keys.All(k => k.Id != s.Row)).OrderBy(s => s.Id))
+                if (p.Keys.FirstOrDefault(k => k.Name == s.Number && SheetOf(p, k) == null) is { } key) s.Key = key;
+        }
+
+        /// <summary>Why an item can't take a sheet now, or null: one sheet each, and its number must be its own.</summary>
+        public static string? SheetProblem(DetailProject p, DetailKey k)
+        {
+            if (SheetOf(p, k) is { } s) return $"{k.Name} has sheet {s.Number} already.";
+            if (ClashWith(p, k) is { } series)
+                return $"{k.Name} is inside the series {series.Name}, which has the sheet for the whole hundred. Make it part of the series (right-click › Make series), or give it a Model outside that hundred.";
+            if (InTwoCategories(p, k.AssemblyCode))
+                return $"{k.AssemblyCode} is used in two categories, so {k.Name} would be two items wanting one sheet number. Give one category's types another Assembly Code first.";
+            return null;
+        }
+
+        /// <summary>The sheet that has, or will have on OK, this number; null when it is free.</summary>
+        public static DetailSheet? NumberTaken(DetailProject p, string number, DetailSheet? except = null) =>
+            p.Sheets.FirstOrDefault(s => s != except && (s.Number == number && (s.Id != 0 || Linked(p, s)) || Linked(p, s) && s.Key!.Name == number));
+
+        /// <summary>Text as Revit takes it for a sheet's name: without the characters it refuses.</summary>
+        public static string CleanName(string text) =>
+            new string((text ?? "").Where(c => Forbidden.IndexOf(c) < 0 && !char.IsControl(c)).ToArray()).Trim();
+
+        /// <summary>Why Revit would refuse this sheet name, or null.</summary>
+        public static string? NameProblem(string name) =>
+            (name ?? "").Trim().Length == 0 ? "A sheet needs a name."
+            : name.Any(c => Forbidden.IndexOf(c) >= 0) ? "Revit refuses these in a name: \\ : { } [ ] | ; < > ? ` ~"
+            : null;
 
         /// <summary>The fields whose texts differ between an item and a library text, trimmed as OK writes them. Compare and Apply count with this.</summary>
         public static List<DetailField> Differences(DetailKey k, DetailText l) =>

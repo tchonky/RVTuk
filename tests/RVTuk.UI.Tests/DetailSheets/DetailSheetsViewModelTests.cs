@@ -107,5 +107,50 @@ namespace RVTuk.UI.Tests.DetailSheets
             Assert.Equal("Fire rated", key.Value("remarks"));
             Assert.Empty(DetailRules.Differences(key, daniel.LibraryRows[1].Text!));
         });
+
+        private static DetailSheetsViewModel NoLibrary(DetailProject p) => new DetailSheetsViewModel(p, new Dictionary<string, (string, string)>(), null);
+
+        [Fact]
+        public void A_sheet_linked_here_takes_its_items_number_on_OK_unless_another_sheet_holds_it() => Sta.Run(() =>
+        {
+            var p = Project();
+            p.Sheets.Add(new DetailSheet { Id = 300, Number = "DT-12", Name = "Old details" });
+            p.Sheets.Add(new DetailSheet { Id = 301, Number = "A-WN 205", Name = "Hand made" });
+            var vm = NoLibrary(p);
+            var key = vm.Project.Keys[0];
+            vm.Filter = "No sheet";
+            Assert.Equal(1, vm.NoSheetCount);
+            Assert.Contains(vm.Rows, r => r.Key == key);
+            Assert.Contains("Hand made", vm.NumberProblem(key, p.Sheets[0]));
+            Assert.Null(vm.NumberProblem(key, p.Sheets[1]));
+
+            vm.LinkSheet(key, p.Sheets[1]);
+            Assert.Equal(0, vm.NoSheetCount);
+            Assert.Empty(vm.Rows);
+            vm.Filter = "All";
+            Assert.Equal("A-WN 205", vm.Reveal(new long[] { 1 }).Single().Sheet);
+            vm.RefreshSheets();
+            Assert.Equal("linked on OK", vm.SheetRows.Single().Status);
+            Assert.Equal("1 change to apply", vm.ChangesLabel);
+            Assert.Equal(new[] { "DT-12" }, vm.FreeSheets().Select(s => s.Number));
+        });
+
+        [Fact]
+        public void Create_sheet_starts_on_the_newest_detail_sheets_title_block_then_on_the_last_chosen() => Sta.Run(() =>
+        {
+            var p = Project();
+            p.DefaultTitleBlock = 5;
+            var vm = NoLibrary(p);
+            Assert.Equal(5, vm.TitleBlockToStart);
+            Assert.Equal("Old", DetailSheetsViewModel.NameFor(vm.Project.Keys[0]));
+
+            vm.CreateSheet(vm.Project.Keys[0], "Old", 7);
+            Assert.Equal(7, vm.TitleBlockToStart);
+            var x = vm.Plan.Sheets.Single();
+            Assert.Equal((0L, "A-WN 205", 7L), (x.Sheet.Id, x.Key, x.Sheet.TitleBlock));
+            Assert.Equal("A-WN 205 (new)", vm.Reveal(new long[] { 1 }).Single().Sheet);
+            vm.RefreshSheets();
+            Assert.Equal(("A-WN 205", "made on OK"), (vm.SheetRows.Single().Number, vm.SheetRows.Single().Status));
+        });
     }
 }

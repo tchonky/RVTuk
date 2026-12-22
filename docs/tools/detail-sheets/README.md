@@ -30,12 +30,12 @@ Design: the HTML mock in the Claude project (`/mnt/project-files/detail-sheets/m
 
 ## The window
 
-Modal, three tabs. Edits to the model wait for OK; the office library changes at once, OK or Cancel.
+Modal, four tabs. Edits to the model wait for OK; the office library changes at once, OK or Cancel.
 
 - **My Model**: the items by the office assembly code tree (`KK_AssemblyCodes.txt`), every group folded,
-  a shade per base category (A blue, E green, M yellow, W brown), filters All / Errors / No Model, search.
-  Double-click a text to edit; right-click for Give / Change Model (suggested free Models or a typed one)
-  and Make series. What was selected in Revit opens selected. **⌖ Pick** closes the window for one click
+  a shade per base category (A blue, E green, M yellow, W brown), filters All / Errors / No Model / No sheet,
+  search, and each item's sheet. Double-click a text to edit; right-click for Give / Change Model (suggested
+  free Models or a typed one), Make series, Create sheet and Link to sheet. What was selected in Revit opens selected. **⌖ Pick** closes the window for one click
   on a placed item, then the command opens it again where it was, on the same unsaved edits, with that
   item's row selected (Esc, a view Revit can't pick in, or a type with no Assembly Code bring it back as
   it was). A WPF modal can't hide and come back inside one `ShowDialog`, hence the close and reopen.
@@ -47,11 +47,42 @@ Modal, three tabs. Edits to the model wait for OK; the office library changes at
 - **Library**: the office library's texts by Assembly Code, searchable. **Apply to item…** copies the
   selected text into one of this model's items of its code, each listed with the fields that differ and,
   when Description is one, how many types it rewrites.
+- **Sheets**: every detail sheet as OK will leave it: its item, the item's types, how many are placed, and
+  what to look at (nothing placed; not linked, its item gone; numbered by hand). **OK and open sheet** applies
+  the edits as OK does, then opens the sheet in Revit.
 
 OK (`DetailPlan`) binds the parameters (new ones under Data, Daniel 2026-12-22; ones already bound stay
 where they are), makes the schedules and rows, renames (a sole item changing Model keeps its row), deletes
-emptied rows, writes Models and Descriptions, and points every placed instance at its row, as one undo step.
-Nothing is written on opening (Daniel): the window says how many instances are out of step.
+emptied rows, writes Models and Descriptions, points every placed instance at its row, and makes, tags and
+renumbers the sheets, as one undo step. Nothing is written on opening (Daniel): the window says how many
+instances are out of step.
+
+## Sheets
+
+v1 makes, links and tracks the sheets; the texts' table is drawn on them in v2.
+
+- One item or series, one sheet, **numbered by its code** (`A-WN 1XX`; no prefix for now, Daniel). A sheet
+  is an item's by a tag (`DetailSheetStore`: the key row's UniqueId, Extensible Storage on the sheet), so
+  renumbering or renaming it in Revit keeps the link, and so does renaming the row.
+- **Create sheet** (right-click on My Model): its name starts as the item's Description, without the
+  characters Revit refuses in a name; its title block is one of the project's, starting on the newest detail
+  sheet's (Daniel chose this on 2026-12-23: no A4/A3 choice, the title block sets the size). Several items of
+  one hundred become the series first, with Make series' choice of text, then get its one sheet (Daniel).
+- **Link to sheet**: one of the model's sheets that is no item's; it takes the item's code on OK.
+- A sheet takes its item's code when it is made or linked, or when the item's code changes here (Change
+  Model on a sole item; a series made of items, which keeps the sheet of the row it grows from, else the
+  first sheet of the rows that go). Never otherwise: a number changed by hand in Revit stays, shown as
+  "numbered by hand" (Fable's advice, 2026-12-23).
+- Refused before OK: a second sheet for an item, a sheet for an item inside a series' hundred or whose code is
+  used in two categories, and a number another sheet holds. On OK, a sheet Revit refuses (number taken by a
+  placeholder, sheet borrowed by someone else) is listed and left as it was. Renumbering passes through a
+  temporary number, `RVTuk tmp <id>`, as the rows' renames now do too (`~` is one of the characters Revit
+  refuses in a name).
+- A copied sheet carries the tag: on reading, the one numbered as the item wins, else the oldest, and the
+  rest show as not linked. A tag whose row is gone (deleted, and made again by the window) takes the item
+  numbered as the sheet, and is written again on OK.
+- **No sheet** is a filter of its own, not an error, so a project that has not started on sheets is not
+  all orange (Fable; the mock counted it with the errors).
 
 ## The office library
 
@@ -69,7 +100,8 @@ lists are flat under their code headings, with no folding.
 
 ## Next
 
-- PR 3: Sheets (create/link/track, number = the code, A4 portrait or A3 landscape; title blocks open).
+- v2: the texts' table drawn on each sheet (A4 portrait full width, A3 landscape half width, read from the
+  title block's size), drawings from an office .rvt, curtain walls.
 - To check in Revit first: which of the twelve categories take a key schedule (one that doesn't is
-  reported on OK and left out), keys on instances inside groups. A stacked wall is one item; its own
-  walls are skipped.
+  reported on OK and left out), keys on instances inside groups, and that a sheet's tag survives Sync with
+  Central and a copy of the sheet. A stacked wall is one item; its own walls are skipped.

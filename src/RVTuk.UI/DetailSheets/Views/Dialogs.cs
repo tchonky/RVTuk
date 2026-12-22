@@ -119,6 +119,42 @@ namespace RVTuk.UI.DetailSheets.Views
         }
     }
 
+    /// <summary>Create sheet: its name, the item's Description to start with, and its title block (Daniel, 2026-12-23).</summary>
+    internal static class SheetDialog
+    {
+        public static (string Name, long TitleBlock)? Ask(Window owner, DetailKey k, DetailSheetsViewModel vm)
+        {
+            var (w, body, error) = DialogParts.Make(owner, "Create sheet " + k.Name,
+                $"Its number is the item's code, {k.Name}. It is made on OK, with the rest; its texts' table comes in a later version.");
+            var start = DetailSheetsViewModel.NameFor(k);
+            var name = DialogParts.Box(start, start.Any(c => c >= '\u0590' && c <= '\u05FF'));
+            body.Children.Add(DialogParts.Labelled("Name", name));
+            var blocks = vm.Project.TitleBlocks;
+            var block = new ComboBox { ItemsSource = blocks.Select(b => b.Name).ToList(), IsEnabled = blocks.Count > 0 };
+            block.SelectedIndex = blocks.Count == 0 ? -1 : Math.Max(0, blocks.FindIndex(b => b.Id == vm.TitleBlockToStart));
+            body.Children.Add(DialogParts.Labelled(blocks.Count == 0 ? "Title block: none is loaded in the project, so the sheet has none" : "Title block", block));
+            DialogParts.Buttons(w, body, error, "Create sheet", () => DetailRules.NameProblem(name.Text));
+            return w.ShowDialog() == true ? (name.Text.Trim(), blocks.Count == 0 ? 0 : blocks[block.SelectedIndex].Id) : null;
+        }
+    }
+
+    /// <summary>Link to sheet: the model's sheets that are no item's, by number; the chosen one takes the item's code on OK.</summary>
+    internal static class LinkDialog
+    {
+        public static DetailSheet? Ask(Window owner, DetailKey k, IReadOnlyList<DetailSheet> free, DetailSheetsViewModel vm)
+        {
+            var (w, body, error) = DialogParts.Make(owner, "Link to sheet: " + k.Name,
+                $"The sheet you choose becomes {k.Name}'s, and is renumbered {k.Name} on OK. RVTuk finds it by a tag after that, whatever it is numbered.");
+            var list = new ListBox { Height = 300, ItemsSource = free.Select(s => s.Number + "   " + s.Name).ToList() };
+            list.SelectedIndex = Math.Max(0, free.ToList().FindIndex(s => s.Number == k.Name));
+            list.Loaded += (_, __) => list.ScrollIntoView(list.SelectedItem);
+            body.Children.Add(list);
+            DetailSheet Chosen() => free[Math.Max(0, list.SelectedIndex)];
+            DialogParts.Buttons(w, body, error, "Link", () => vm.NumberProblem(k, Chosen()));
+            return w.ShowDialog() == true ? Chosen() : null;
+        }
+    }
+
     /// <summary>
     /// A library text's name and fields: the maintainer's Add and Edit, and a suggestion before it is added.
     /// <paramref name="save"/> saves at once and says why it could not; the dialog stays open on a refusal.

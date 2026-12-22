@@ -38,7 +38,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
         /// <summary>The office library; null when none could be read.</summary>
         public DetailLibrary? Library { get; }
         public bool IsMaintainer => Library?.IsAdmin == true;
-        /// <summary>The tab the window shows: 0 My Model, 1 Compare, 2 Library; kept across ⌖ Pick.</summary>
+        /// <summary>The tab the window shows: 0 My Model, 1 Compare, 2 Library, 3 Sheets; kept across ⌖ Pick.</summary>
         public int Tab { get; set; }
         /// <summary>Set by ⌖ Pick: the window closed so Revit can take a click, and opens again after it.</summary>
         public bool PickRequested { get; set; }

@@ -44,7 +44,7 @@ namespace RVTuk.UI.DetailSheets.Views
                 Left = b.Left; Top = b.Top; Width = b.Width; Height = b.Height;
             }
             if (vm.Maximized) WindowState = WindowState.Maximized;
-            foreach (var rb in new[] { AllFilter, ErrorsFilter, NoModelFilter }) rb.IsChecked = (string)rb.Tag == vm.Filter;
+            foreach (var rb in new[] { AllFilter, ErrorsFilter, NoModelFilter, NoSheetFilter }) rb.IsChecked = (string)rb.Tag == vm.Filter;
             Tabs.SelectedIndex = vm.Tab;
             Closing += (_, __) => { vm.Bounds = RestoreBounds; vm.Maximized = WindowState == WindowState.Maximized; };
 
@@ -104,6 +104,7 @@ namespace RVTuk.UI.DetailSheets.Views
             _vm.Tab = Tabs.SelectedIndex;
             if (_vm.Tab == 1) _vm.RefreshCompare();
             else if (_vm.Tab == 2) _vm.RefreshLibrary();
+            else if (_vm.Tab == 3) _vm.RefreshSheets();
         }
 
         private void Ok_Click(object sender, RoutedEventArgs e)
@@ -124,6 +125,9 @@ namespace RVTuk.UI.DetailSheets.Views
 
         private DetailRow? Current => ModelGrid.CurrentItem as DetailRow ?? ModelGrid.SelectedItem as DetailRow;
         private List<DetailRow> Picked => ModelGrid.SelectedItems.OfType<DetailRow>().ToList();
+        /// <summary>The items and series selected; a type inside a series stands for its series.</summary>
+        private List<DetailKey> PickedKeys => Picked.Select(r => r.Key ?? (r.Type == null ? null : DetailRules.KeyFor(_vm.Project, r.Type)))
+            .Where(k => k != null).Select(k => k!).Distinct().ToList();
 
         private void Filter_Checked(object sender, RoutedEventArgs e)
         {
@@ -169,6 +173,9 @@ namespace RVTuk.UI.DetailSheets.Views
             ModelItem.Header = t != null && DetailRules.IsModel(t.Model) ? "Change Model…" : "Give Model…";
             ModelItem.IsEnabled = t != null;
             SeriesItem.IsEnabled = Picked.Any(r => r.Key != null);
+            var keys = PickedKeys;
+            CreateSheetItem.IsEnabled = keys.Count > 0;
+            LinkSheetItem.IsEnabled = keys.Count == 1;
         }
 
         private void Model_Click(object sender, RoutedEventArgs e)
@@ -190,6 +197,58 @@ namespace RVTuk.UI.DetailSheets.Views
             if (problem != null) { Say(problem); return; }
             var from = SeriesDialog.Ask(this, all);
             if (from != null) _vm.MakeSeries(from, all);
+        }
+
+        /// <summary>
+        /// Create sheet: for one item or series; several items of one hundred become the series first (Daniel), with the
+        /// text chosen as Make series does. Numbered by the code, made on OK.
+        /// </summary>
+        private void CreateSheet_Click(object sender, RoutedEventArgs e)
+        {
+            var keys = PickedKeys;
+            if (keys.Count == 0) return;
+            var k = keys[0];
+            if (keys.Count > 1)
+            {
+                var (all, problem) = _vm.SeriesOf(keys);
+                if (problem != null) { Say(problem); return; }
+                var from = SeriesDialog.Ask(this, all);
+                if (from == null) return;
+                k = _vm.MakeSeries(from, all);
+                if (_vm.SheetOf(k) is { } had)
+                {
+                    Say($"{k.Name} is one series now, and takes sheet {had.Number}: it is renumbered {k.Name} on OK.");
+                    return;
+                }
+            }
+            if ((_vm.SheetProblem(k) ?? _vm.NumberProblem(k, null)) is { } refused) { Say(refused); return; }
+            if (SheetDialog.Ask(this, k, _vm) is { } made) _vm.CreateSheet(k, made.Name, made.TitleBlock);
+        }
+
+        /// <summary>Link to sheet: a sheet of the model that is no item's yet; it takes the item's code on OK.</summary>
+        private void LinkSheet_Click(object sender, RoutedEventArgs e)
+        {
+            var keys = PickedKeys;
+            if (keys.Count != 1) { Say("Select one item or series to link a sheet to."); return; }
+            var k = keys[0];
+            if (_vm.SheetProblem(k) is { } refused) { Say(refused); return; }
+            var free = _vm.FreeSheets();
+            if (free.Count == 0) { Say("Every sheet of the model is an item's already: create one instead."); return; }
+            if (LinkDialog.Ask(this, k, free, _vm) is { } s) _vm.LinkSheet(k, s);
+        }
+
+        // ── Sheets ──────────────────────────────────────────────────────────
+
+        private void SheetsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            OpenSheetButton.IsEnabled = SheetsGrid.SelectedItem is SheetRow { Sheet.Id: not 0 };
+
+        /// <summary>OK, then Revit opens the sheet: a sheet made on OK opens from the next window.</summary>
+        private void OpenSheet_Click(object sender, RoutedEventArgs e)
+        {
+            if (SheetsGrid.SelectedItem is not SheetRow { Sheet: { Id: not 0 } s }) return;
+            EndEdit();
+            _vm.OpenSheet = s.Id;
+            DialogResult = true;
         }
 
         // ── Compare ─────────────────────────────────────────────────────────

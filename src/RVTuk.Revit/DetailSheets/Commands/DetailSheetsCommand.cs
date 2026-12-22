@@ -22,10 +22,11 @@ namespace RVTuk.Revit.DetailSheets.Commands
     /// <summary>
     /// Detail Sheets: the model's items (types of the detail categories by Assembly Code + Model) and their
     /// texts, kept in one key schedule per category, a key row per item or series (A-WN 205, A-WN 1XX), beside
-    /// the office library's texts. A modal window: OK makes, renames, fills and deletes the key rows, writes the
-    /// Models and Descriptions, and points every placed instance at its type's row, as one undo step. Nothing
-    /// is written when the window opens (Daniel, 2026-12-22): the window only says how many instances are out
-    /// of step. ⌖ Pick closes the window for one click in the model and opens it again on the same edits.
+    /// the office library's texts, and a sheet per item numbered by its code. A modal window: OK makes, renames,
+    /// fills and deletes the key rows, writes the Models and Descriptions, points every placed instance at its
+    /// type's row, and makes, tags and renumbers the sheets, as one undo step. Nothing is written when the window
+    /// opens (Daniel, 2026-12-22): the window only says how many instances are out of step. ⌖ Pick closes the
+    /// window for one click in the model and opens it again on the same edits.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
     public class DetailSheetsCommand : IExternalCommand
@@ -93,11 +94,17 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 if (!ok) return Result.Cancelled;
 
                 var plan = vm.Plan;
-                if (!plan.ChangesRows && outOfStep == 0) return Result.Succeeded;
-                var failed = Apply(doc, plan);
-                if (failed.Count > 0)
-                    TaskDialog.Show(Title, "Done, but these could not be changed:\n\n" + string.Join("\n", failed.Take(30))
-                        + (failed.Count > 30 ? $"\n… and {failed.Count - 30} more." : ""));
+                if (plan.ChangesRows || outOfStep > 0)
+                {
+                    var failed = Apply(doc, plan);
+                    if (failed.Count > 0)
+                        TaskDialog.Show(Title, "Done, but these could not be changed:\n\n" + string.Join("\n", failed.Take(30))
+                            + (failed.Count > 30 ? $"\n… and {failed.Count - 30} more." : ""));
+                }
+                // "OK and open sheet": once the transaction is closed.
+                if (vm.OpenSheet is long open && doc.GetElement(new ElementId(open)) is ViewSheet sheet)
+                    try { uidoc.ActiveView = sheet; }
+                    catch (Exception ex) { TaskDialog.Show(Title, $"Revit couldn't open sheet {sheet.SheetNumber}: {ex.Message}"); }
                 return Result.Succeeded;
             }
             catch (Exception ex)
@@ -199,6 +206,7 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 k.Values["desc"] = DetailRules.Members(project, k).Select(t => t.Description.Trim()).FirstOrDefault(d => d.Length > 0) ?? "";
             // Items with no row yet (every item before the first OK): OK makes them.
             DetailRules.AddMissingKeys(project);
+            ReadSheets(doc, project);
 
             // Instances whose key row isn't their type's.
             var want = project.Types.Where(t => DetailRules.KeyFor(project, t) != null).ToDictionary(t => t.Id, t => DetailRules.KeyFor(project, t)!.Id);
@@ -212,6 +220,32 @@ namespace RVTuk.Revit.DetailSheets.Commands
                         && (keyName == null || i.LookupParameter(keyName)?.AsElementId()?.Value != row)) outOfStep++;
             }
             return project;
+        }
+
+        /// <summary>
+        /// Every sheet but placeholders, the detail sheets by their tag; the project's title blocks, and the one the
+        /// newest detail sheet uses, where Create sheet starts.
+        /// </summary>
+        private static void ReadSheets(Document doc, DetailProject project)
+        {
+            var blockOf = new Dictionary<long, long>();
+            foreach (var b in new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks).WhereElementIsNotElementType())
+                blockOf[b.OwnerViewId.Value] = b.GetTypeId().Value;
+            foreach (var vs in new FilteredElementCollector(doc).OfClass(typeof(ViewSheet)).Cast<ViewSheet>().Where(v => !v.IsPlaceholder))
+            {
+                var uid = DetailSheetStore.Read(vs);
+                project.Sheets.Add(new DetailSheet
+                {
+                    Id = vs.Id.Value, Number = vs.SheetNumber, Name = vs.Name, Tagged = uid != null,
+                    Row = uid == null ? 0 : doc.GetElement(uid)?.Id.Value ?? 0,
+                });
+            }
+            project.TitleBlocks = new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks).WhereElementIsElementType()
+                .OfType<FamilySymbol>().Select(t => (t.Id.Value, t.FamilyName + " : " + t.Name))
+                .OrderBy(t => t.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+            project.DefaultTitleBlock = project.Sheets.Where(s => s.Tagged).OrderByDescending(s => s.Id)
+                .Select(s => blockOf.TryGetValue(s.Id, out var tb) ? tb : 0).FirstOrDefault(tb => tb != 0);
+            DetailRules.LinkSheets(project);
         }
 
         /// <summary>The office assembly code file as code → (description, parent); empty when it isn't on this PC.</summary>
@@ -266,8 +300,9 @@ namespace RVTuk.Revit.DetailSheets.Commands
             }
 
             if (plan.Delete.Count > 0) doc.Delete(plan.Delete.Select(id => new ElementId(id)).ToList());
-            // Two passes, so a chain of renames (205 → 206 while 206 → 207) never holds one name twice.
-            foreach (var (id, _) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), "~" + id);
+            // Two passes, so a chain of renames (205 → 206 while 206 → 207) never holds one name twice. The passing name
+            // keeps to characters Revit takes in any name (~ is not one).
+            foreach (var (id, _) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), "RVTuk tmp " + id);
             foreach (var (id, name) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), name);
 
             void SetText(Element row, DetailField f, string value, string key)
@@ -320,8 +355,56 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 }
             }
 
+            ApplySheets(doc, plan, rows, failed);
             tx.Commit();
             return failed;
+        }
+
+        /// <summary>
+        /// The sheets, once every row exists: a renumbered one passes through a temporary number first, as the rows'
+        /// renames do, so two sheets can trade numbers; then each is numbered and tagged with its row, and the new ones
+        /// made. A sheet Revit refuses (its number taken, or borrowed by someone else) is listed and left as it was.
+        /// </summary>
+        private static void ApplySheets(Document doc, DetailPlan plan, Dictionary<(string, string), ElementId> rows, List<string> failed)
+        {
+            var sheets = new List<(DetailSheet Sheet, string Category, string Key, bool Renumber)>();
+            foreach (var x in plan.Sheets)
+                if (rows.ContainsKey((x.Category, x.Key))) sheets.Add(x);
+                else failed.Add($"Sheet {x.Key}: its item has no key row to link it to");
+            foreach (var x in sheets.Where(x => x.Renumber))
+                try { ((ViewSheet)doc.GetElement(new ElementId(x.Sheet.Id))).SheetNumber = "RVTuk tmp " + x.Sheet.Id; }
+                catch (Exception) { /* the final number below fails too, and says why */ }
+
+            foreach (var x in sheets)
+            {
+                ViewSheet? vs = null;
+                try
+                {
+                    if (x.Sheet.Id == 0)
+                    {
+                        vs = ViewSheet.Create(doc, x.Sheet.TitleBlock == 0 ? ElementId.InvalidElementId : new ElementId(x.Sheet.TitleBlock));
+                        vs.SheetNumber = x.Key;
+                        try { vs.Name = x.Sheet.Name; }
+                        catch (Autodesk.Revit.Exceptions.ArgumentException) { vs.Name = x.Key; }
+                    }
+                    else
+                    {
+                        vs = (ViewSheet)doc.GetElement(new ElementId(x.Sheet.Id));
+                        if (x.Renumber) vs.SheetNumber = x.Key;
+                    }
+                    DetailSheetStore.Write(vs, doc.GetElement(rows[(x.Category, x.Key)]));
+                }
+                catch (Exception ex)
+                {
+                    failed.Add($"Sheet {x.Key}: {ex.Message}");
+                    try
+                    {
+                        if (x.Sheet.Id == 0) { if (vs != null) doc.Delete(vs.Id); }
+                        else if (x.Renumber && vs != null) vs.SheetNumber = x.Sheet.Number;
+                    }
+                    catch (Exception) { /* listed above */ }
+                }
+            }
         }
 
         private static ViewSchedule NewSchedule(Document doc, Category cat)
