@@ -87,9 +87,18 @@ namespace RVTuk.Revit.DetailSheets.Commands
                     var window = new DetailSheetsWindow(vm, selected);
                     new System.Windows.Interop.WindowInteropHelper(window) { Owner = commandData.Application.MainWindowHandle };
                     ok = window.ShowDialog() == true;
-                    if (!vm.PickRequested) break;
-                    vm.PickRequested = false;
-                    selected = Pick(uidoc, vm);
+                    if (vm.PickRequested)
+                    {
+                        vm.PickRequested = false;
+                        selected = Pick(uidoc, vm);
+                        continue;
+                    }
+                    // A row or type a colleague is editing would part an item from its row: back to the window, edits kept.
+                    if (!ok || Blocked(doc, vm.Plan) is not { Count: > 0 } blocked) break;
+                    TaskDialog.Show(Title, "OK would part items from their key rows, since a colleague is editing these. Ask them to "
+                        + "sync, then press OK again; your edits are kept:\n\n" + string.Join("\n", blocked.Take(30))
+                        + (blocked.Count > 30 ? $"\n… and {blocked.Count - 30} more." : ""));
+                    vm.OpenSheet = null;
                 }
                 if (!ok) return Result.Cancelled;
 
@@ -282,7 +291,28 @@ namespace RVTuk.Revit.DetailSheets.Commands
             doc.IsWorkshared && WorksharingUtils.GetCheckoutStatus(doc, id, out var owner) == CheckoutStatus.OwnedByOtherUser
                 ? "being edited by " + owner : null;
 
-        /// <summary>What could not be changed; null when Revit undid the whole transaction at Commit.</summary>
+        /// <summary>
+        /// The rows, types and schedules OK must change together, since an item is its types' Assembly Code + Model and its
+        /// row's name, that a colleague is editing: skipping one of them would part an item from its row and its texts.
+        /// </summary>
+        private static List<string> Blocked(Document doc, DetailPlan plan)
+        {
+            var blocked = new List<string>();
+            if (!doc.IsWorkshared) return blocked;
+            var schedules = plan.Create.Select(k => k.Category).Distinct()
+                .Select(c => Enum.TryParse<BuiltInCategory>(c, out var bic) ? Category.GetCategory(doc, bic) : null)
+                .Where(c => c != null).Select(c => Schedule(doc, c!)).OfType<ViewSchedule>().Select(v => v.Id.Value);
+            var ids = plan.Rename.Select(r => r.Id).Concat(plan.Delete).Concat(plan.Models.Select(m => m.Id)).Concat(schedules).Distinct();
+            foreach (var id in ids)
+                if (Locked(doc, new ElementId(id)) is { } why && doc.GetElement(new ElementId(id)) is { } e)
+                    blocked.Add($"{(e is ElementType t ? t.FamilyName + " : " + t.Name : e is ViewSchedule ? e.Name : UsageKeyScheduleBuilder.KeyRowName(e))}: {why}");
+            return blocked;
+        }
+
+        /// <summary>
+        /// What could not be changed; null when Revit undid the whole transaction at Commit. <see cref="Blocked"/> has let
+        /// it through, so a text, a Description, an instance or a sheet a colleague is editing is listed and left alone.
+        /// </summary>
         private static List<string>? Apply(Document doc, DetailPlan plan)
         {
             var failed = new List<string>();
@@ -324,19 +354,16 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 try { s ??= NewSchedule(doc, cat); }
                 catch (InvalidOperationException ex) { failed.Add(ex.Message); continue; }
                 schedules[category] = s;
-                if (!Free(s.Id.Value, s.Name)) continue; // its rows are still read; new rows and fields wait
                 foreach (var f in DetailField.All.Where(f => f.Parameter != null))
                     if (!UsageKeyScheduleBuilder.TryAddFieldIfMissing(doc, s, f.Parameter, null))
                         failed.Add($"{f.Parameter} can't be shown in {s.Name}, so its texts aren't kept for {cat.Name}.");
             }
 
-            var delete = plan.Delete.Where(id => Free(id, RowName(id))).Select(id => new ElementId(id)).ToList();
-            if (delete.Count > 0) doc.Delete(delete);
+            if (plan.Delete.Count > 0) doc.Delete(plan.Delete.Select(id => new ElementId(id)).ToList());
             // Two passes, so a chain of renames (205 → 206 while 206 → 207) never holds one name twice. The passing name
             // keeps to characters Revit takes in any name (~ is not one).
-            var renames = plan.Rename.Where(r => Free(r.Id, RowName(r.Id))).ToList();
-            foreach (var (id, _) in renames) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), "RVTuk tmp " + id);
-            foreach (var (id, name) in renames) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), name);
+            foreach (var (id, _) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), "RVTuk tmp " + id);
+            foreach (var (id, name) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), name);
 
             void SetText(Element row, DetailField f, string value, string key)
             {
@@ -346,7 +373,7 @@ namespace RVTuk.Revit.DetailSheets.Commands
             }
             foreach (var k in plan.Create)
             {
-                if (!schedules.TryGetValue(k.Category, out var s) || lockedWhy.TryGetValue(s.Id.Value, out var why) && why != null) continue;
+                if (!schedules.TryGetValue(k.Category, out var s)) continue;
                 var before = new HashSet<ElementId>(new FilteredElementCollector(doc, s.Id).ToElementIds());
                 var body = s.GetTableData().GetSectionData(SectionType.Body);
                 body.InsertRow(body.FirstRowNumber);
@@ -361,7 +388,7 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 if (f.Parameter != null && doc.GetElement(new ElementId(id)) is { } row && Free(id, RowName(id)))
                     SetText(row, f, value, UsageKeyScheduleBuilder.KeyRowName(row));
             }
-            foreach (var (id, model) in plan.Models.Where(m => Free(m.Id, TypeName(m.Id))))
+            foreach (var (id, model) in plan.Models)
                 if (doc.GetElement(new ElementId(id))?.get_Parameter(BuiltInParameter.ALL_MODEL_MODEL) is { IsReadOnly: false } p) p.Set(model);
                 else failed.Add($"Model of {TypeName(id)}");
             foreach (var (id, text) in plan.Descriptions.Where(d => Free(d.Id, TypeName(d.Id))))

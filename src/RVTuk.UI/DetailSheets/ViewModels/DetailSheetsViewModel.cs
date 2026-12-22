@@ -162,7 +162,9 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             if (picked.Any(k => DetailRules.SeriesCode(k.Code) != code))
                 return (new List<DetailKey>(), "A series is one whole hundred: select the items of one hundred.");
             if (Project.Keys.FirstOrDefault(k => k.AssemblyCode == ac && k.Category != picked[0].Category && DetailRules.SeriesCode(k.Code) == code) is { } other)
-                return (new List<DetailKey>(), $"{other.Name} is of another category in the same hundred, and a series is one category's: give it a Model outside {ac} {code} first.");
+                return (new List<DetailKey>(), other.IsSeries
+                    ? $"{other.Name} is a series of another category, and a series is one category's: give these items Models outside that hundred."
+                    : $"{other.Name}, of another category, is in the same hundred, and a series is one category's: give it a Model outside {ac} {code} first.");
             var all = Project.Keys.Where(k => k.AssemblyCode == ac && k.Category == picked[0].Category && k.Code.Length == code.Length && k.Code[0] == code[0])
                 .OrderBy(k => k.IsSeries ? 0 : 1).ThenBy(k => k.Code, StringComparer.Ordinal).ToList();
             return (all, null);
@@ -184,6 +186,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             var p = new List<string>();
             if (DetailRules.Members(Project, k).Any(t => DetailRules.DuplicateOf(Project, t) != null)) p.Add("duplicate");
             if (DetailRules.ClashWith(Project, k) is { } s) p.Add("inside " + s.Name);
+            if (Project.Keys.Any(o => o.Category != k.Category && o.Name == k.Name)) p.Add("code in another category too");
             if (!k.HasText) p.Add("no text");
             return string.Join(" · ", p);
         }

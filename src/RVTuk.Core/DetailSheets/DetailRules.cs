@@ -90,7 +90,7 @@ namespace RVTuk.Core.DetailSheets
             {
                 var m = FreeIn(used, d, len);
                 if (m == null) continue;
-                var s = Series(p, ac, m);
+                var s = (category == null ? null : Series(p, ac, m, category)) ?? Series(p, ac, m);
                 if (s != null && category != null && s.Category != category) continue;
                 result.Add(new FreeModel
                 {
@@ -127,7 +127,7 @@ namespace RVTuk.Core.DetailSheets
             if (m == t.Model) return $"It is {m} already.";
             var other = p.Types.FirstOrDefault(x => x != t && x.AssemblyCode == t.AssemblyCode && x.Model == m);
             if (other != null) return $"{t.AssemblyCode} {m} already exists: {other.Name}.";
-            return Series(p, t.AssemblyCode, m) is { } s && s.Category != t.Category
+            return Series(p, t.AssemblyCode, m, t.Category) == null && Series(p, t.AssemblyCode, m) is { } s
                 ? $"{s.Name} is a series of another category, which this type can't join: give it a Model outside that hundred."
                 : null;
         }
@@ -224,7 +224,9 @@ namespace RVTuk.Core.DetailSheets
         {
             if (SheetOf(p, k) is { } s) return $"{k.Name} has sheet {s.Number} already.";
             if (ClashWith(p, k) is { } series)
-                return $"{k.Name} is inside the series {series.Name}, which has the sheet for the whole hundred. Make it part of the series (right-click › Make series), or give it a Model outside that hundred.";
+                return series.Category == k.Category
+                    ? $"{k.Name} is inside the series {series.Name}, which has the sheet for the whole hundred. Make it part of the series (right-click › Make series), or give it a Model outside that hundred."
+                    : $"{k.Name} is inside {series.Name}, a series of another category, which has the sheet for the whole hundred: give it a Model outside that hundred.";
             return null;
         }
 
@@ -237,8 +239,8 @@ namespace RVTuk.Core.DetailSheets
 
         /// <summary>Why Revit would refuse this sheet name, or null.</summary>
         public static string? NameProblem(string name) =>
-            (name ?? "").Trim().Length == 0 ? "A sheet needs a name."
-            : name.Any(c => Forbidden.IndexOf(c) >= 0) ? "Revit refuses these in a name: \\ : { } [ ] | ; < > ? ` ~"
+            name.Trim().Length == 0 ? "A sheet needs a name."
+            : name.Any(c => Forbidden.IndexOf(c) >= 0 || char.IsControl(c)) ? "Revit refuses these in a name: \\ : { } [ ] | ; < > ? ` ~, and line breaks"
             : null;
 
         /// <summary>The fields whose texts differ between an item and a library text, trimmed as OK writes them. Compare and Apply count with this.</summary>

@@ -66,10 +66,13 @@ public class FrozenIdentifierTests
         1|new Guid("5d0e6f8a-3b7c-4b52-9f4e-2a8c1d7e6b30")
         1|SetSchemaName("RVTukRoofHeightText")
         1|AddSimpleField(MarkField, typeof(bool))
-        5|AddSimpleField(FieldName, typeof(string))
-        12|builder.SetVendorId("KnafoKlimor");
-        12|builder.SetReadAccessLevel(AccessLevel.Public);
-        12|builder.SetWriteAccessLevel(AccessLevel.Public);
+        1|new Guid("26caa82b-34a3-44f7-bc57-d4d6e6c0ac3a")
+        1|SchemaName = "RVTukDetailSheet"
+        1|FieldName = "KeyRowUniqueId"
+        6|AddSimpleField(FieldName, typeof(string))
+        13|builder.SetVendorId("KnafoKlimor");
+        13|builder.SetReadAccessLevel(AccessLevel.Public);
+        13|builder.SetWriteAccessLevel(AccessLevel.Public);
         1|OurVendorId = "KnafoKlimor"
         1|new DockablePaneId(new Guid("e5d47b31-2c8a-4f16-b0d9-73a5e91c46f2"))
         1|new DockablePaneId(new Guid("88a9c4fa-9c6a-4b02-b169-701be8358090"))

@@ -246,6 +246,11 @@ public class DetailReviewTests
         p.Types.Add(Of(4, "OST_Furniture", "150"));
         DetailRules.AddMissingKeys(p);
         Assert.Same(p.Keys[0], DetailRules.ClashWith(p, p.Keys.Single(k => k.Code == "150")));
+
+        // Each category with a series of its own in that hundred (typed in Revit): a type joins its own category's.
+        p.Keys.Add(new DetailKey { Id = 12, Category = "OST_Furniture", AssemblyCode = "E-CA", Code = "1XX" });
+        Assert.Null(DetailRules.ModelProblem(p, p.Types[2], "103"));
+        Assert.Contains(DetailRules.FreeModels(p, "E-CA", "OST_Furniture"), f => f.Model == "103");
     }
 
     [Fact]

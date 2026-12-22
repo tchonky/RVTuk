@@ -86,10 +86,12 @@ v1 makes, links and tracks the sheets; the texts' table is drawn on them in v2.
 - On OK, a sheet Revit refuses (a placeholder has its number) is listed and keeps its number. Renumbering passes
   through a temporary number, `RVTuk tmp <id>`, as the rows' renames now do too (`~` is one of the characters
   Revit refuses in a name); a sheet that can't have its old number back says which it kept.
-- In a workshared model, an element a colleague is editing (by Revit's local copy of who borrowed what) is listed
-  and left alone, so one borrowed sheet, row, type or instance no longer undoes the whole OK. When Revit undoes
-  it anyway at Commit (a borrow since the last sync, an element changed in the central model), the window says
-  nothing was written.
+- In a workshared model, OK first looks at the key rows it renames or deletes, the types it gives a Model and the
+  schedules it adds rows to: when a colleague is editing one (by Revit's local copy of who borrowed what), changing
+  the rest would part an item from its row, so the window comes back with its edits kept and says who. A text, a
+  Description, an instance or a sheet a colleague is editing is listed and left alone, so it no longer undoes the
+  whole OK. When Revit undoes it anyway at Commit (a borrow since the last sync, an element changed in the central
+  model), the window says nothing was written. A code in two categories (two key rows of one name) is an error.
 - A copied sheet carries the tag: on reading, the one numbered as the item wins, else the oldest, and the
   rest show as not linked. A tag whose row is gone (deleted, and made again by the window) takes the item
   numbered as the sheet, and is written again on OK.

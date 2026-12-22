@@ -178,6 +178,12 @@ namespace RVTuk.UI.Tests.DetailSheets
             DetailRules.AddMissingKeys(q);
             var other = NoLibrary(q);
             Assert.Contains("another category", other.SeriesOf(new[] { other.Project.Keys[0] }).Problem);
+
+            // One code in two categories is one item too many.
+            q.Types.Add(new DetailType { Id = 5, Category = "OST_Doors", Name = "Door : 80", AssemblyCode = "A-WN", Model = "205", Placed = 1 });
+            DetailRules.AddMissingKeys(q);
+            var both = NoLibrary(q);
+            Assert.Equal("code in another category too", both.Problems(both.Project.Keys[0]));
         });
     }
 }
