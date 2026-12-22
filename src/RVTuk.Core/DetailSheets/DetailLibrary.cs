@@ -196,11 +196,14 @@ namespace RVTuk.Core.DetailSheets
             return null;
         }
 
-        /// <summary>The maintainer's Add: into the library, then the file to Done.</summary>
+        /// <summary>The maintainer's Add: into the library, then the file to Done. Its id is kept, so trying again after a failed move adds it once.</summary>
         public string? Accept(DetailSuggestion s)
         {
+            if (s.Text.Id.Length == 0) s.Text.Id = Guid.NewGuid().ToString("N");
             var error = Save(s.Text);
-            return error ?? MoveToDone(s, null);
+            if (error != null) return error;
+            var moved = MoveToDone(s, null);
+            return moved == null ? null : "It is in the office library now. " + moved;
         }
 
         /// <summary>The maintainer's Decline: the reason goes into the file, which goes to Done.</summary>
@@ -266,7 +269,13 @@ namespace RVTuk.Core.DetailSheets
                 cmd.CommandText = "SELECT Json FROM DetailText";
                 using var r = cmd.ExecuteReader();
                 while (r.Read())
-                    if (Json.Read<DetailText>(r.GetString(0)) is { } t && t.Id.Length > 0) result.Add(t);
+                {
+                    // A row no serializer reads is left out, never the reason the window won't open.
+                    DetailText? t;
+                    try { t = Json.Read<DetailText>(r.GetString(0)); }
+                    catch { continue; }
+                    if (t != null && t.Id.Length > 0) result.Add(t);
+                }
             }
             catch (SqliteException)
             {

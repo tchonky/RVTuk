@@ -74,6 +74,17 @@ public class DetailLibraryTests : IDisposable
         var staff = Staff();
         Assert.Empty(staff.Texts);
         Assert.False(staff.IsAdmin);
+
+        // A row nobody can read is left out; the rest of the library still opens.
+        Assert.Null(Maintainer().Save(Text("A-WN", "Sliding")));
+        using (var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Db, Pooling = false }.ToString()))
+        {
+            c.Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "INSERT INTO DetailText (Id, Json) VALUES ('bad', 'not json')";
+            cmd.ExecuteNonQuery();
+        }
+        Assert.Equal("Sliding", Assert.Single(Staff().Texts).Name);
         Assert.Contains("maintainer", staff.Save(Text("A-WN", "Sliding")));
 
         Assert.False(new DetailLibrary(null, null, true, "daniel").IsAvailable);

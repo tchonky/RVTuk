@@ -150,8 +150,8 @@ namespace RVTuk.Revit.DetailSheets.Commands
         private static IEnumerable<Element> Instances(Document doc, BuiltInCategory bic) =>
             new FilteredElementCollector(doc).OfCategory(bic).WhereElementIsNotElementType().Where(IsInstance);
 
-        /// <summary>A placed item: a family's instance, a railing or a wall, never a sketch line or a sub-part.</summary>
-        private static bool IsInstance(Element e) => e is FamilyInstance || e is Railing || e is Wall;
+        /// <summary>A placed item: a family's instance, a railing or a wall; a stacked wall's own walls are parts of it, not items.</summary>
+        private static bool IsInstance(Element e) => e is FamilyInstance || e is Railing || e is Wall { IsStackedWallMember: false };
 
         private static ViewSchedule? Schedule(Document doc, Category c) =>
             new FilteredElementCollector(doc).OfClass(typeof(ViewSchedule)).Cast<ViewSchedule>()

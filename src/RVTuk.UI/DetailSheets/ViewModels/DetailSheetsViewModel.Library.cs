@@ -149,10 +149,11 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             var was = s.Text;
             s.Text = text;
             var error = Library.Accept(s);
-            if (error != null) { s.Text = was; return error; }
+            // Saved but its file not moved is still added: the lists show it, the dialog says the rest.
+            if (Library.Texts.All(t => t.Id != s.Text.Id)) { s.Text = was; return error; }
             Status = $"\"{text.Name.Trim()}\" from {s.By} is in the office library.";
             LibraryChanged();
-            return null;
+            return error;
         }
 
         public string? Decline(DetailSuggestion s, string reason)

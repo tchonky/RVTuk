@@ -71,4 +71,5 @@ lists are flat under their code headings, with no folding.
 
 - PR 3: Sheets (create/link/track, number = the code, A4 portrait or A3 landscape; title blocks open).
 - To check in Revit first: which of the twelve categories take a key schedule (one that doesn't is
-  reported on OK and left out), keys on instances inside groups, stacked walls' member walls.
+  reported on OK and left out), keys on instances inside groups. A stacked wall is one item; its own
+  walls are skipped.
