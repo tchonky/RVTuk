@@ -1,7 +1,7 @@
 # Detail Sheets
 
 The model's windows, doors, railings, cabinets and metalwork **items** and the texts their detail
-sheets list. Ribbon: Setup panel's slide-out, "Detail Sheets" (`RegisterDetailSheets`). Revit 2024–2027.
+sheets list. Ribbon: Setup panel, "Listing 🦄" (`RegisterDetailSheets`; "Detail Sheets" in its slide-out until 2026-12-22). Revit 2024–2027.
 **Not yet checked in Revit.**
 
 Design: the HTML mock in the Claude project (`/mnt/project-files/detail-sheets/mock-v2.html`, settled
