@@ -136,9 +136,12 @@ namespace RVTuk.Revit.DetailSheets.Commands
             // The item's Description is its types': the first one that has any.
             foreach (var k in project.Keys)
                 k.Values["desc"] = DetailRules.Members(project, k).Select(t => t.Description.Trim()).FirstOrDefault(d => d.Length > 0) ?? "";
+            // Items with no row yet (every item before the first OK): OK makes them.
+            DetailRules.AddMissingKeys(project);
 
             // Instances whose key row isn't their type's.
             var want = project.Types.Where(t => DetailRules.KeyFor(project, t) != null).ToDictionary(t => t.Id, t => DetailRules.KeyFor(project, t)!.Id);
+            // A row OK has still to make (id 0) is never an instance's yet, so its instances count.
             foreach (var bic in Categories)
             {
                 var cat = Category.GetCategory(doc, bic);
@@ -183,35 +186,50 @@ namespace RVTuk.Revit.DetailSheets.Commands
                 doc.Regenerate();
             }
 
+            // Every schedule OK touches, each with the text fields, before any row is written. A category Revit
+            // gives no key schedule (Railings is unchecked) is reported and left out, not the whole OK.
             var schedules = new Dictionary<string, ViewSchedule>();
-            ViewSchedule ScheduleOf(string category)
+            foreach (var bic in Categories)
             {
-                if (schedules.TryGetValue(category, out var s)) return s;
+                var category = bic.ToString();
                 var cat = byCategory[category];
-                s = Schedule(doc, cat) ?? NewSchedule(doc, cat);
+                if (cat == null) continue;
+                var s = Schedule(doc, cat);
+                if (s == null && !used.Contains(category)) continue;
+                try { s ??= NewSchedule(doc, cat); }
+                catch (InvalidOperationException ex) { failed.Add(ex.Message); continue; }
                 foreach (var f in DetailField.All.Where(f => f.Parameter != null))
-                    UsageKeyScheduleBuilder.TryAddFieldIfMissing(doc, s, f.Parameter, null);
-                return schedules[category] = s;
+                    if (!UsageKeyScheduleBuilder.TryAddFieldIfMissing(doc, s, f.Parameter, null))
+                        failed.Add($"{f.Parameter} can't be shown in {s.Name}, so its texts aren't kept for {cat.Name}.");
+                schedules[category] = s;
             }
 
             if (plan.Delete.Count > 0) doc.Delete(plan.Delete.Select(id => new ElementId(id)).ToList());
+            // Two passes, so a chain of renames (205 → 206 while 206 → 207) never holds one name twice.
+            foreach (var (id, _) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), "~" + id);
             foreach (var (id, name) in plan.Rename) UsageKeyScheduleBuilder.SetKeyRowName(doc.GetElement(new ElementId(id)), name);
+
+            void SetText(Element row, DetailField f, string value, string key)
+            {
+                var p = row.LookupParameter(f.Parameter);
+                if (p != null && !p.IsReadOnly) p.Set(value);
+                else if (value.Length > 0) failed.Add($"{key}: {f.English} has nowhere to go");
+            }
             foreach (var k in plan.Create)
             {
-                var s = ScheduleOf(k.Category);
+                if (!schedules.TryGetValue(k.Category, out var s)) continue;
                 var before = new HashSet<ElementId>(new FilteredElementCollector(doc, s.Id).ToElementIds());
                 var body = s.GetTableData().GetSectionData(SectionType.Body);
                 body.InsertRow(body.FirstRowNumber);
                 var row = new FilteredElementCollector(doc, s.Id).ToElements().FirstOrDefault(e => !before.Contains(e.Id))
                           ?? throw new InvalidOperationException("Could not make the key row " + k.Name + ".");
                 UsageKeyScheduleBuilder.SetKeyRowName(row, k.Name);
-                foreach (var f in DetailField.All.Where(f => f.Parameter != null))
-                    row.LookupParameter(f.Parameter)?.Set(k.Value(f.Id));
+                foreach (var f in DetailField.All.Where(f => f.Parameter != null)) SetText(row, f, k.Value(f.Id), k.Name);
             }
             foreach (var (id, field, value) in plan.Write)
             {
                 var f = DetailField.All.First(x => x.Id == field);
-                if (f.Parameter != null) doc.GetElement(new ElementId(id))?.LookupParameter(f.Parameter)?.Set(value);
+                if (f.Parameter != null && doc.GetElement(new ElementId(id)) is { } row) SetText(row, f, value, UsageKeyScheduleBuilder.KeyRowName(row));
             }
             foreach (var (id, model) in plan.Models)
                 if (doc.GetElement(new ElementId(id))?.get_Parameter(BuiltInParameter.ALL_MODEL_MODEL) is { IsReadOnly: false } p) p.Set(model);
@@ -219,22 +237,27 @@ namespace RVTuk.Revit.DetailSheets.Commands
             foreach (var (id, text) in plan.Descriptions)
                 doc.GetElement(new ElementId(id))?.get_Parameter(BuiltInParameter.ALL_MODEL_DESCRIPTION)?.Set(text);
 
-            // Every placed instance to its type's row, found by name now that every row exists.
+            // Every placed instance to its type's row, found by name now that every row exists, once Revit has
+            // put a new schedule's key parameter on the instances.
+            doc.Regenerate();
             var rows = new Dictionary<(string, string), ElementId>();
-            foreach (var category in plan.Keys.Select(k => k.Category).Distinct())
-                foreach (var row in new FilteredElementCollector(doc, ScheduleOf(category).Id).ToElements())
-                    rows[(category, UsageKeyScheduleBuilder.KeyRowName(row))] = row.Id;
+            foreach (var pair in schedules)
+                foreach (var row in new FilteredElementCollector(doc, pair.Value.Id).ToElements())
+                    rows[(pair.Key, UsageKeyScheduleBuilder.KeyRowName(row))] = row.Id;
             var typesOf = plan.Keys.ToDictionary(k => k.TypeId);
             foreach (var bic in Categories)
+            {
+                if (!schedules.TryGetValue(bic.ToString(), out var schedule)) continue;
                 foreach (var i in Instances(doc, bic))
                 {
                     if (!typesOf.TryGetValue(i.GetTypeId().Value, out var k) || !rows.TryGetValue((k.Category, k.Key), out var rowId)) continue;
-                    var p = i.LookupParameter(schedules[k.Category].KeyScheduleParameterName);
-                    if (p == null || p.AsElementId() == rowId) continue;
+                    var p = i.LookupParameter(schedule.KeyScheduleParameterName);
+                    if (p != null && p.AsElementId() == rowId) continue;
                     // ponytail: an instance in a group or borrowed by someone else is listed, not forced.
-                    try { if (p.IsReadOnly || !p.Set(rowId)) failed.Add($"{i.Name} ({i.Id.Value})"); }
+                    try { if (p == null || p.IsReadOnly || !p.Set(rowId)) failed.Add($"{i.Name} ({i.Id.Value})"); }
                     catch (Exception ex) { failed.Add($"{i.Name} ({i.Id.Value}): {ex.Message}"); }
                 }
+            }
 
             tx.Commit();
             return failed;

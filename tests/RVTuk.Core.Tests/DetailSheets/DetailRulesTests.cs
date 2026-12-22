@@ -107,7 +107,7 @@ public class DetailRulesTests
             Types = { T(1, "M-AD", "301"), T(2, "M-AD", "302") },
             Keys = { K(20, "M-AD", "301", "a"), K(21, "M-AD", "302", "b") },
         };
-        var s = DetailRules.MakeSeries(p, "M-AD", "302", new Dictionary<string, string> { ["desc"] = "b" });
+        var s = DetailRules.MakeSeries(p, "M-AD", "302", new Dictionary<string, string> { ["desc"] = "b" }, "Windows");
         Assert.Equal(20, s.Id);
         Assert.Equal("M-AD 3XX", s.Name);
         Assert.Equal("b", s.Value("desc"));
@@ -178,5 +178,64 @@ public class DetailDescriptionTests
         var plan = DetailPlan.Between(before, now);
         Assert.Contains((3L, "Slide"), plan.Descriptions);
         Assert.Contains((1L, ""), plan.Descriptions);
+    }
+}
+
+/// <summary>The cases the code review found (2026-12-22).</summary>
+public class DetailReviewTests
+{
+    [Fact]
+    public void GivingAModelDoesNotWipeTheTypesOwnDescription()
+    {
+        var before = new DetailProject { Types = { new DetailType { Id = 1, Category = "OST_Windows", AssemblyCode = "A-WN", Model = "", Description = "maker's text" } } };
+        var now = before.Copy();
+        var k = DetailRules.SetModel(now, now.Types[0], "101");
+        Assert.Equal("maker's text", k!.Value("desc"));
+        Assert.Empty(DetailPlan.Between(before, now).Descriptions);
+    }
+
+    [Fact]
+    public void ATypeWithAModelAndNoRowGetsOneRowPerItem()
+    {
+        var p = new DetailProject
+        {
+            Types =
+            {
+                new DetailType { Id = 1, Category = "OST_Windows", AssemblyCode = "A-WN", Model = "205", Description = "Slide" },
+                new DetailType { Id = 2, Category = "OST_Windows", AssemblyCode = "A-WN", Model = "205" },
+                new DetailType { Id = 3, Category = "OST_Windows", AssemblyCode = "A-WN", Model = "" },
+            },
+        };
+        Assert.Equal(1, DetailRules.AddMissingKeys(p));
+        Assert.Equal("Slide", DetailRules.KeyFor(p, p.Types[1])!.Value("desc"));
+        Assert.Single(DetailPlan.Between(p, p.Copy()).Create);
+        Assert.Equal(0, DetailRules.AddMissingKeys(p));
+    }
+
+    [Fact]
+    public void ATypeTakesTheRowOfItsOwnCategory()
+    {
+        var p = new DetailProject
+        {
+            Types = { new DetailType { Id = 1, Category = "OST_Windows", AssemblyCode = "A-X", Model = "205" }, new DetailType { Id = 2, Category = "OST_Doors", AssemblyCode = "A-X", Model = "205" } },
+            Keys = { new DetailKey { Id = 10, Category = "OST_Windows", AssemblyCode = "A-X", Code = "205" }, new DetailKey { Id = 11, Category = "OST_Doors", AssemblyCode = "A-X", Code = "205" } },
+        };
+        Assert.Equal("OST_Doors", DetailPlan.Between(p, p.Copy()).Keys.Single(k => k.TypeId == 2).Category);
+        Assert.True(DetailRules.InTwoCategories(p, "A-X"));
+    }
+
+    [Fact]
+    public void ASoleItemMovedOntoAnEmptyRowKeepsItsTextAndItsRow()
+    {
+        var p = new DetailProject
+        {
+            Types = { new DetailType { Id = 1, Category = "OST_Windows", AssemblyCode = "A-WN", Model = "205" } },
+            Keys = { new DetailKey { Id = 10, Category = "OST_Windows", AssemblyCode = "A-WN", Code = "205", Values = { ["frame"] = "steel" } },
+                     new DetailKey { Id = 11, Category = "OST_Windows", AssemblyCode = "A-WN", Code = "206" } },
+        };
+        var k = DetailRules.SetModel(p, p.Types[0], "206");
+        Assert.Equal("steel", k!.Value("frame"));
+        Assert.Equal(10, k.Id);
+        Assert.Single(p.Keys);
     }
 }

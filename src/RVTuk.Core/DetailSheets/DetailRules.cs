@@ -25,15 +25,39 @@ namespace RVTuk.Core.DetailSheets
         /// <summary>The series a Model would belong to: 152 → 1XX, 52 → 5X.</summary>
         public static string SeriesCode(string model) => model[0] + new string('X', model.Length - 1);
 
-        public static DetailKey? Series(DetailProject p, string ac, string model) =>
-            p.Keys.FirstOrDefault(k => k.AssemblyCode == ac && k.IsSeries && k.Code == SeriesCode(model));
+        /// <summary>The series row a Model falls in; of one category's schedule when <paramref name="category"/> is given.</summary>
+        public static DetailKey? Series(DetailProject p, string ac, string model, string? category = null) =>
+            p.Keys.FirstOrDefault(k => k.AssemblyCode == ac && k.IsSeries && k.Code == SeriesCode(model) && (category == null || k.Category == category));
 
-        /// <summary>The key row a type's instances take: its series when there is one, else its own; null without a Model.</summary>
+        /// <summary>
+        /// The key row a type's instances take: its series when there is one, else its own; null without a Model.
+        /// Only a row of its own category's schedule: a key row of another category can't be given to its instances.
+        /// </summary>
         public static DetailKey? KeyFor(DetailProject p, DetailType t)
         {
             if (!IsModel(t.Model)) return null;
-            return Series(p, t.AssemblyCode, t.Model)
-                   ?? p.Keys.FirstOrDefault(k => k.AssemblyCode == t.AssemblyCode && k.Code == t.Model);
+            return Series(p, t.AssemblyCode, t.Model, t.Category)
+                   ?? p.Keys.FirstOrDefault(k => k.AssemblyCode == t.AssemblyCode && k.Code == t.Model && k.Category == t.Category);
+        }
+
+        /// <summary>
+        /// A row for every item that has none yet: a type with a Model in a project before its first OK, or one given its
+        /// Model in Revit. Its Description is the type's. Returns how many were added; OK makes them.
+        /// </summary>
+        public static int AddMissingKeys(DetailProject p)
+        {
+            int added = 0;
+            foreach (var t in p.Types.Where(t => IsModel(t.Model)).OrderBy(t => t.Id))
+            {
+                if (KeyFor(p, t) != null) continue;
+                p.Keys.Add(new DetailKey
+                {
+                    Category = t.Category, AssemblyCode = t.AssemblyCode, Code = t.Model,
+                    Values = new Dictionary<string, string> { ["desc"] = t.Description.Trim() },
+                });
+                added++;
+            }
+            return added;
         }
 
         public static List<DetailType> Members(DetailProject p, DetailKey k) =>
@@ -45,7 +69,7 @@ namespace RVTuk.Core.DetailSheets
             : p.Types.Where(x => x != t && x.AssemblyCode == t.AssemblyCode && x.Model == t.Model && x.Id < t.Id).OrderBy(x => x.Id).FirstOrDefault();
 
         /// <summary>An item of its own inside a series' hundred: 205 while 2XX exists.</summary>
-        public static DetailKey? ClashWith(DetailProject p, DetailKey k) => k.IsSeries ? null : Series(p, k.AssemblyCode, k.Code);
+        public static DetailKey? ClashWith(DetailProject p, DetailKey k) => k.IsSeries ? null : Series(p, k.AssemblyCode, k.Code, k.Category);
 
         /// <summary>One Assembly Code in two categories would be two key rows of one name with two texts.</summary>
         public static bool InTwoCategories(DetailProject p, string ac) =>
@@ -115,13 +139,21 @@ namespace RVTuk.Core.DetailSheets
             bool alone = old != null && !old.IsSeries && Members(p, old).Count == 1;
             t.Model = model;
             var target = KeyFor(p, t);
-            if (target == null && IsModel(model))
+            if (target != null && target != old && !target.IsSeries && Members(p, target).Count == 1)
+            {
+                // A row of that code with no type left (its types were deleted in Revit): the item brings its own text,
+                // and keeps its own row when it was its only type, so its instances stay attached.
+                if (alone) { p.Keys.Remove(target); old!.Code = model; }
+                else if (old != null) target.Values = new Dictionary<string, string>(old.Values);
+            }
+            else if (target == null && IsModel(model))
             {
                 if (alone) old!.Code = model;
-                else p.Keys.Add(target = new DetailKey
+                else p.Keys.Add(new DetailKey
                 {
                     Category = t.Category, AssemblyCode = t.AssemblyCode, Code = model,
-                    Values = old != null ? new Dictionary<string, string>(old.Values) : new Dictionary<string, string>(),
+                    Values = old != null ? new Dictionary<string, string>(old.Values)
+                        : new Dictionary<string, string> { ["desc"] = t.Description.Trim() },
                 });
             }
             var now = KeyFor(p, t);
@@ -134,18 +166,15 @@ namespace RVTuk.Core.DetailSheets
         /// series row, else the first own row of the hundred renamed, else a new row. The own rows of the
         /// hundred go, and their types join the series.
         /// </summary>
-        public static DetailKey MakeSeries(DetailProject p, string ac, string model, Dictionary<string, string> values)
+        public static DetailKey MakeSeries(DetailProject p, string ac, string model, Dictionary<string, string> values, string category)
         {
             var code = SeriesCode(model);
-            var own = p.Keys.Where(k => k.AssemblyCode == ac && !k.IsSeries && k.Code.Length == model.Length && k.Code[0] == model[0])
+            var mine = p.Keys.Where(k => k.AssemblyCode == ac && k.Category == category).ToList();
+            var own = mine.Where(k => !k.IsSeries && k.Code.Length == model.Length && k.Code[0] == model[0])
                 .OrderBy(k => k.Code, StringComparer.Ordinal).ToList();
-            var series = p.Keys.FirstOrDefault(k => k.AssemblyCode == ac && k.Code == code);
+            var series = mine.FirstOrDefault(k => k.Code == code);
             if (series == null && own.Count > 0) { series = own[0]; own.RemoveAt(0); series.Code = code; }
-            if (series == null)
-            {
-                var cat = p.Types.FirstOrDefault(t => t.AssemblyCode == ac)?.Category ?? "";
-                p.Keys.Add(series = new DetailKey { Category = cat, AssemblyCode = ac, Code = code });
-            }
+            if (series == null) p.Keys.Add(series = new DetailKey { Category = category, AssemblyCode = ac, Code = code });
             foreach (var k in own) p.Keys.Remove(k);
             series.Values = new Dictionary<string, string>(values);
             return series;

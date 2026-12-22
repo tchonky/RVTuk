@@ -11,8 +11,10 @@ namespace RVTuk.UI.DetailSheets.ViewModels
     public enum DetailRowKind { Heading, Code, Key, Member, NoModel }
 
     /// <summary>A line of the My Model table: a heading of the assembly code tree, an item or series, a type inside a series, or a type with no Model.</summary>
-    public sealed class DetailRow
+    public sealed class DetailRow : System.ComponentModel.INotifyPropertyChanged
     {
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
         private readonly DetailSheetsViewModel _owner;
 
         internal DetailRow(DetailSheetsViewModel owner, DetailRowKind kind) { _owner = owner; Kind = kind; }
@@ -43,6 +45,9 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             {
                 if (Key == null || Key.Value(field) == (value ?? "").Trim()) return;
                 Key.Values[field] = (value ?? "").Trim();
+                // "no text" comes and goes with the texts; the rest of the table waits for the next rebuild.
+                Problems = _owner.Problems(Key);
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Problems)));
                 _owner.Edited();
             }
         }
@@ -139,11 +144,12 @@ namespace RVTuk.UI.DetailSheets.ViewModels
         {
             if (picked.Count == 0) return (new List<DetailKey>(), "Select one or more items first.");
             var ac = picked[0].AssemblyCode;
-            if (picked.Any(k => k.AssemblyCode != ac)) return (new List<DetailKey>(), "A series holds the items of one Assembly Code.");
+            if (picked.Any(k => k.AssemblyCode != ac || k.Category != picked[0].Category))
+                return (new List<DetailKey>(), "A series holds the items of one Assembly Code, in one category.");
             var code = DetailRules.SeriesCode(picked[0].Code);
             if (picked.Any(k => DetailRules.SeriesCode(k.Code) != code))
                 return (new List<DetailKey>(), "A series is one whole hundred: select the items of one hundred.");
-            var all = Project.Keys.Where(k => k.AssemblyCode == ac && k.Code.Length == code.Length && k.Code[0] == code[0])
+            var all = Project.Keys.Where(k => k.AssemblyCode == ac && k.Category == picked[0].Category && k.Code.Length == code.Length && k.Code[0] == code[0])
                 .OrderBy(k => k.IsSeries ? 0 : 1).ThenBy(k => k.Code, StringComparer.Ordinal).ToList();
             return (all, null);
         }
@@ -151,7 +157,7 @@ namespace RVTuk.UI.DetailSheets.ViewModels
         public void MakeSeries(DetailKey textFrom, IReadOnlyList<DetailKey> all)
         {
             var model = all[0].Code.Replace('X', '1');
-            var s = DetailRules.MakeSeries(Project, textFrom.AssemblyCode, model, new Dictionary<string, string>(textFrom.Values));
+            var s = DetailRules.MakeSeries(Project, textFrom.AssemblyCode, model, new Dictionary<string, string>(textFrom.Values), textFrom.Category);
             _open.Add(s);
             Refresh();
         }
@@ -197,8 +203,12 @@ namespace RVTuk.UI.DetailSheets.ViewModels
             return b;
         }
 
+        /// <summary>Raised before the rows are rebuilt, so the window can end an edit first.</summary>
+        public event Action? Refreshing;
+
         public void Refresh()
         {
+            Refreshing?.Invoke();
             Rows.Clear();
             bool unfoldAll = _search.Trim().Length > 0 || _filter != "All";
             var keysOf = Project.Keys.ToLookup(k => k.AssemblyCode);

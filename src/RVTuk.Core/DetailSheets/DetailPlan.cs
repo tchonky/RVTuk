@@ -49,7 +49,7 @@ namespace RVTuk.Core.DetailSheets
                 if (DetailRules.KeyFor(now, t) is not { } key) continue;
                 plan.Keys.Add((t.Id, key.Category, key.Name));
                 var text = key.Value("desc");
-                bool emptied = key.Id == 0 || was.TryGetValue(key.Id, out var b) && b.Value("desc") != text;
+                bool emptied = was.TryGetValue(key.Id, out var b) && b.Value("desc") != text;
                 if (text != t.Description.Trim() && (text.Length > 0 || emptied)) plan.Descriptions.Add((t.Id, text));
             }
             return plan;

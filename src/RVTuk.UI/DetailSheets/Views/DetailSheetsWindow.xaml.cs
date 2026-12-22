@@ -20,6 +20,8 @@ namespace RVTuk.UI.DetailSheets.Views
             InitializeComponent();
             _vm = vm;
             DataContext = vm;
+            // A rebuild while a text is in edit would lose it, or throw in the grid's view.
+            vm.Refreshing += () => Grid.CommitEdit(DataGridEditingUnit.Row, true);
             NoteBox.Visibility = string.IsNullOrEmpty(vm.Note) ? Visibility.Collapsed : Visibility.Visible;
 
             // One column per field: its Hebrew label over the English, the texts right to left.
